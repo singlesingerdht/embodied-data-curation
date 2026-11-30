@@ -6,11 +6,11 @@ import numpy as np
 import pytest
 
 from edc.data.ir.metadata import TopicInfo
-from edc.algorithms.quality.shared.timing_scope import timing_exclusion_reason
-from edc.algorithms.quality.algorithms.Check_Timestamp import method as timestamp_method
-from edc.algorithms.quality.algorithms.Check_Timestamp.algorithm import alignment
-from edc.algorithms.quality.algorithms.Root_Cause.root_cause import analyze_root_cause, _detect_real_stall
-from edc.algorithms.quality.algorithms.Root_Cause.method import assess as root_assess
+from edc.algorithms.data_quality.shared.timing_scope import timing_exclusion_reason
+from edc.algorithms.data_quality.algorithms.Check_Timestamp import method as timestamp_method
+from edc.algorithms.data_quality.algorithms.Check_Timestamp.algorithm import alignment
+from edc.algorithms.data_quality.algorithms.Root_Cause.root_cause import analyze_root_cause, _detect_real_stall
+from edc.algorithms.data_quality.algorithms.Root_Cause.method import assess as root_assess
 
 
 def timing_info(extra=None):
@@ -83,7 +83,7 @@ def test_metadata_cannot_supply_missing_second_sampled_stream():
 
 def test_metadata_clock_does_not_block_but_sensor_clock_still_matters():
     from edc.data.ir.dataset import Channel
-    from edc.algorithms.quality.adapters.cpu import builtins, preflight
+    from edc.algorithms.data_quality.adapters.cpu import builtins, preflight
     channels = {name: Channel(name, modality, [], 20, '', time_source='container',
                               clock=clock, timestamps=(np.arange(20) * .1).tolist())
                 for name, modality, clock in [('/head/rgb', 'rgb', 'recorder'),
@@ -160,8 +160,8 @@ def test_root_insufficient_intervals_never_pass(axes):
 
 def test_increasing_timestamps_and_repeated_images_are_independent(tmp_path):
     cv2 = pytest.importorskip('cv2'); pytest.importorskip('xxhash')
-    from edc.algorithms.quality.algorithms.Video_Integrity.frame_quality import FrameQualityDetector
-    from edc.algorithms.quality.algorithms.Dedup_Check.method import assess
+    from edc.algorithms.data_quality.algorithms.Video_Integrity.frame_quality import FrameQualityDetector
+    from edc.algorithms.data_quality.algorithms.Dedup_Check.method import assess
     path = tmp_path/'lossless.avi'
     writer = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*'FFV1'), 30, (64, 64))
     assert writer.isOpened()

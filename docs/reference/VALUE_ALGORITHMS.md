@@ -1,15 +1,17 @@
-# Built-in value algorithms
+# Task Value
 
 [简体中文](VALUE_ALGORITHMS.zh-CN.md) · [Run algorithms](../how-to/RUN_AND_SELECT.md) · [Integration](../how-to/ALGORITHM_INTEGRATION.md)
 
-Explicitly select these entries. They retain native distributions, events and experiment estimates, without cross-algorithm scores or automatic quality approval. The ten default quality methods and their order remain unchanged.
+The `task_value` layer contains initial placement assessment, initial state distribution, progress and stagnation attribution, and hand intervention detection. Select each method by ID to obtain its distributions, scores or events and their supporting evidence.
 
-| ID | Scope | Computation |
-|---|---|---|
-| Initial_Placement_Assessment | Episode | First RGB frame against the SOP nine-grid: per-object SOP cell, observed cell and alarm |
-| Initial_State_Distribution | Dataset | SAM3 initial frames, 2D distribution, optional depth geometry |
-| Progress_Stagnation_Attribution | Episode | GRM progress, regression/stagnation, opt-in v8 suggestions |
-| Hand_Intervention | Episode | Intervals where a human hand enters, touches or moves objects; confirmed/needs-review verdicts and evidence sheets |
+| Algorithm and invocation ID | Scope | Inputs | Native outputs |
+|---|---|---|---|
+| [Initial placement assessment](#initial-placement) `Initial_Placement_Assessment` | Episode | First RGB frame, SOP nine-grid requirements, Grounding DINO and SAM2; Qwen3-VL can translate new object names | Required and observed cells, displacement, pass/fail/needs-review verdict and first-frame evidence |
+| [Initial-state distribution](#initial-state-distribution) `Initial_State_Distribution` | Dataset | Initial RGB frames from comparable cameras/scenes, object classes and SAM3 weights; optional depth | Detections, grid distribution, entropy, valid-episode ratio, native scores, heatmaps and optional spatial state |
+| [Progress and stagnation attribution](#progress-attribution) `Progress_Stagnation_Attribution` | Episode | Three-view image sequences, sample/time mappings, task and subtasks, physical signals and calibration, GRM weights | Subtask progress curves, regression/stagnation attribution, component completion and opt-in v8 suggestions |
+| [Hand intervention detection](#hand-intervention) `Hand_Intervention` | Episode | RGB views, usable timestamps, task description and local Qwen3-VL weights | Candidates and reviewed events, pass/fail/needs-review verdict, reasons and evidence sheets |
+
+These four built-in methods belong to the second layer, `task_value`, under `src/edc/algorithms/task_value/algorithms/`. [Lens-smudge detection within Video Integrity](ALGORITHMS.md#video-integrity) belongs to the first layer, `data_quality`. [Sobol coverage planning](#sobol-coverage) is a separately installed local plugin and is not counted among the four built-ins. The third layer, [Policy Value](POLICY_VALUE.md), is reserved for Shapley policy valuation and currently has no callable registered algorithm; augmentation and editing directories are also reserved.
 
 ## Installation and execution
 
@@ -41,6 +43,7 @@ with edc.open_dataset('/path/to/dataset', profile=profile) as dataset:
 
 Follow each AlgorithmSpec.parameter_schema; recommendation and execution must share effective parameters.
 
+<a id="initial-state-distribution"></a>
 ## Initial-state distribution
 
 ### Install the worker and download SAM3
@@ -304,6 +307,7 @@ edc run /path/to/pourtea-episode \
 The repository supplies configuration and instructions, not this real recording; data holders supply it locally. Check the completion conditions above, then review images at the source frames/times in `attribution_report.txt`. A GRM regression candidate is not a confirmed empty grasp; seven-value RMS can also reflect arm motion. `assessment_complete` establishes execution and sufficient input evidence for the selected branches, not the accuracy of every attribution label. Review false positives and missed events against the images rather than adjusting thresholds to force a desired label.
 
 
+<a id="progress-attribution"></a>
 ## Progress and stagnation
 
 EDC supplies original RGB images from three channels: `views` binds `cam_high`, `cam_left_wrist` and `cam_right_wrist`. `Episode.iter_frames()` reads stored images or decodes video. GRM consumes the same reference and before/after image sets for either storage type; only requested original images are cached as PNG. `frame_interval: 10` samples every ten reference frames, independently of playback rate.
@@ -359,20 +363,85 @@ Outputs separately record segmentation, visual evaluation, physical attribution 
 
 ## Evidence and failure
 
-EDC creates edc_record_v1, catalog.json and artifacts. Dataset results normally use artifacts/dataset/; episode files are listed in record manifests. provenance.json precedes model initialization, with parameters, source/model fingerprints, versions and origin. Failures retain evidence. Provenance failure prevents inference. Processing errors, incomplete assessment and recommendations remain distinct.
+EDC creates `edc_record_v1`, `catalog.json` and `artifacts`. Dataset results normally use `artifacts/dataset/`; episode files are listed in record manifests. All four task value algorithms save `provenance.json` before model initialization, including parameters, source/model fingerprints, dependencies and origin; provenance read/write failures prevent inference. Failures retain evidence already written. Processing errors, incomplete assessment and recommendations remain distinct; failure cannot imply a pass or automatic exclusion.
 
 ## HTML result report
 
 `edc run` writes a compact `report.html`: algorithm, object, native score, judgment, execution status, a short reason and detailed-result links. Pass/fail judgments come from the method; scores without pass thresholds have no assigned judgment, and insufficient evidence remains incomplete. Plots, heatmaps, videos and candidate details stay in the native output rather than expanding in HTML. Reports do not generate extra videos. `catalog.json` links each run's HTML; `--no-html` disables HTML while retaining JSON and evidence. Share the full output directory to preserve relative links.
 
+<a id="initial-placement"></a>
 ## Initial placement assessment
 
 Checks whether the objects named in the SOP sit in their SOP nine-grid cells in the first frame. Grounding DINO finds the table and SAM2 segments it; the far edge is fitted, near_y/spread supply the off-screen near edge, and the rectified table is split 3×3. An object's cell is where the bottom centre of its box falls. One object two cells off, or two objects one cell off each, gives FAIL; no table found gives NEEDS_REVIEW. Flat/large objects and duplicate names are not judged.
 
-SOP requirements come from dataset metadata `diversity`, else from `sop_topic` (default `/diversity_data`) in the source MCAP. Object-name translations are cached in `object_names.json` beside the algorithm and may be edited. See the [algorithm README](../../src/edc/algorithms/value/algorithms/Initial_Placement_Assessment/README.md) for parameters, outputs and validation.
+SOP requirements come from dataset metadata `diversity`, else from `sop_topic` (default `/diversity_data`) in the source MCAP. The packaged `object_names.json` is read-only; new translations are saved in the run’s `object-names.json`. See the [algorithm README](../../src/edc/algorithms/task_value/algorithms/Initial_Placement_Assessment/README.md) for parameters, outputs and limitations.
 
+Add these `checks` to a robot YAML already adapted to your data, replacing model paths and camera names while retaining channel and time declarations. Follow the [scene model guide](../how-to/SCENE_MODELS.md) for installation and weight downloads. This method runs in the environment executing `edc`, which needs the matching EDC version, SAM2, Torch, Transformers and image-reading dependencies.
+
+```yaml
+checks:
+  Initial_Placement_Assessment:
+    channel: rgb/head
+    detector: /path/to/models/grounding-dino-tiny
+    segmenter: /path/to/models/sam2.1_hiera_small.pt
+    segmenter_config: configs/sam2.1/sam2.1_hiera_s.yaml
+    model: /path/to/models/Qwen3-VL  # Used to translate new SOP object names
+    sop_topic: /diversity_data
+    near_y: 1.10
+    spread: 1.25
+```
+
+```bash
+edc run /path/to/episode.mcap \
+  --robot /path/to/robot-scene.yaml \
+  --algorithm Initial_Placement_Assessment \
+  --output /path/to/results/initial-placement
+```
+
+Follow `catalog.json` to the episode's `result.json` and `initial_frame.jpg`. Results include `verdict`, `reason`, `assessment_complete`, `sop_diversity` and, for detected objects included in comparison, `sop_cell`, `actual_cell`, `cells_off`, `score` and `box`. The object `score` is detection confidence; `cells_off` describes positional displacement. A missing table, missing required objects, skipped objects or unsupported cells leaves assessment incomplete; confirmed placement violations retain FAIL. `coverage` lists checked and unresolved objects. Missing SOP requirements produce a missing-input diagnostic. Recheck `near_y` and `spread` when the camera or table changes, and inspect which objects were left unjudged.
+
+<a id="hand-intervention"></a>
 ## Hand intervention detection
 
 Checks whether a human hand/arm newly enters the task workspace, or touches or moves a task object, in any configured view. Twelve-second windows of per-view contact sheets go to a local Qwen3-VL for candidates; merged candidates are reviewed with denser frames as confirmed, needs_review or rejected. Any confirmed event gives FAIL; only needs-review events, or a window without a valid model answer, give NEEDS_REVIEW. No depth, intrinsics or arm calibration is needed.
 
-The method is the hand part of the former four-event safety detection (v62), without collision, spill, lid fall or geometry inputs. See the [algorithm README](../../src/edc/algorithms/value/algorithms/Hand_Intervention/README.md) for parameters, outputs and validation.
+This method checks human hand intervention only; it does not assess collisions, spills or falling lids. See the [algorithm README](../../src/edc/algorithms/task_value/algorithms/Hand_Intervention/README.md) for parameters, outputs and limitations.
+
+Use an EDC environment with the `scene` model dependencies installed, and configure actual camera channels and the local model in your robot YAML:
+
+```yaml
+checks:
+  Hand_Intervention:
+    views: {head: rgb/head, left_wrist: rgb/wrist/left, right_wrist: rgb/wrist/right}
+    model: /path/to/models/Qwen3-VL
+    task: Place the cup in its designated position  # Omit to read task_topic
+    task_topic: /instruction_data
+    window_seconds: 12
+    scan_fps: 2
+    review_fps: 4
+```
+
+```bash
+edc run /path/to/episode.mcap \
+  --robot /path/to/robot-scene.yaml \
+  --algorithm Hand_Intervention \
+  --output /path/to/results/hand-intervention
+```
+
+`scan_fps` and `review_fps` control model sampling density, not the required frame rate of the recording. `Episode.iter_frames()` supplies images; inputs need usable timestamps, and joint multi-view use requires a common clock or explicit mapping. Missing configured views are skipped and listed in `missing_views` and the reason; they leave the assessment incomplete, as do incomparable clocks or uncovered intervals. Scans cover the full comparable time range instead of truncating to the shortest view. `input-mapping.json` preserves source frames, timestamps and coverage.
+
+`result.json` contains the episode's `verdict`, `reason`, `assessment_complete`, `events`, `scan_failures` and views used. Events include start/end seconds, `confirmed`/`needs_review`/`rejected`, objects and visual evidence. Contact sheets for non-rejected events are saved as `eventNN_K.jpg`. `scan-responses.json`, `scan-results.json` and `review-results.json` retain raw answers and events. An invalid scan or review answer makes `assessment_complete` false while retaining available events and evidence. Find these files through `catalog.json` and the concise conclusion in `report.html`; review background people, occlusion and uncertain contact against the contact sheets.
+
+<a id="sobol-coverage"></a>
+## Sobol coverage planning (optional local plugin)
+
+`edc__Initial_State_Coverage` belongs to `task_value` and requires a separately obtained local plugin. Its implementation is excluded from the framework's public source and packages; installing EDC alone does not add it to `edc algorithms`. If you have the plugin source, install it into the environment running EDC:
+
+```bash
+python -m pip install --no-deps /path/to/local-coverage-plugin
+edc algorithms
+```
+
+Inputs include initial images, SOP-permitted placement regions, camera calibration, a reference episode and explicit object bindings. Model extraction additionally needs SAM3/depth models and their dependencies. `operation: prepare` creates a configuration page, `recommend` proposes collection layouts, and `compare` compares collected layouts with suggestions. Real-robot mode uses Sobol candidates; simulation mode uses uniform random sampling, then selects suggestions by coverage distance. Configuration, observed layouts, candidates/suggestions and preview pages are discoverable through `catalog.json`.
+
+Workflow stages selecting this plugin use `kind: task_value`. Suggestions are not collected demonstrations and never enter `Initial_State_Distribution` scoring. A successful preview or recommendation does not establish complete value assessment. Verify plugin provenance and licensing separately.

@@ -216,11 +216,11 @@ def overview(d, english=False):
     d.text("Three layers of assessment" if english else "三层递进的数据评估", 338, 244, 420, 38, 25, bold=True)
     layers = [
         ("01  Data quality", "Available", "Trustworthy inputs across robots", "Shared checks; explicit data meaning", BLUE, BLUE_BG),
-        ("02  Task value", "Planned", "Turn task understanding into signals", "Task progress, key actions and recovery", TEAL, TEAL_BG),
+        ("02  Task value", "4 algorithms", "Turn task understanding into signals", "Task progress, key actions and recovery", TEAL, TEAL_BG),
         ("03  Policy value", "Planned", "Bridge human goals and model learning", "Use model feedback to guide selection", TEAL, TEAL_BG),
     ] if english else [
         ("01  数据质量 · Data-centric", "当前能力", "让不同机器人的数据可被正确解释", "统一输入，复用质检；确保表达可信", BLUE, BLUE_BG),
-        ("02  任务价值 · Task-aware", "研究待接入", "把人类理解，转成机器的学习信号", "发现关键动作、任务进展与纠错经验", TEAL, TEAL_BG),
+        ("02  任务价值 · Task-aware", "4 项算法", "把人类理解，转成机器的学习信号", "发现关键动作、任务进展与纠错经验", TEAL, TEAL_BG),
         ("03  策略价值 · Policy-aware", "研究待接入", "用模型反馈，连接人的目标与机器学习", "判断这些经验是否帮助目标模型学习", TEAL, TEAL_BG),
     ]
     for i, (label, status, main, detail, color, fill) in enumerate(layers):
@@ -257,11 +257,11 @@ def overview(d, english=False):
     d.text("Feedback refines the next round of curation" if english else "以任务表现与训练反馈，驱动下一轮数据整理", 615, 699, 680, 36, 22, TEAL, True, PP_ALIGN.CENTER)
     d.rect(64, 753, 1472, 49, PALE, None)
     d.text("Available today: data ingestion · nine quality checks · evidence · selected-data export" if english else
-           "当前工程基础：多格式与多机器人接入  ·  十项质量检查  ·  证据记录  ·  筛选导出", 88, 764, 1424, 34, 22, BLUE)
+           "当前工程基础：多格式与多机器人接入  ·  九项质量检查  ·  证据记录  ·  筛选导出", 88, 764, 1424, 34, 22, BLUE)
     d.footer("Research: STEAM · MGT-QV · RoboDrop; DemoTempo / FLORA inform further work." if english else
              "研究支撑：STEAM、MGT-QV、RoboDrop；数据改进与自动标注参考 DemoTempo、FLORA 等方向。",
-             "Users choose algorithms today. Research integration and autonomous iteration remain future work." if english else
-             "状态说明：当前由用户选择算法与参数；价值方法、自动规则调整和完整自主循环仍待接入与验证。")
+             "Users choose algorithms today. Task value is available; policy value and autonomous iteration remain future work." if english else
+             "当前由用户选择算法与参数；任务价值算法已可用，策略价值、自动规则调整和完整自主循环仍待实现。")
 
 
 def quality(d):
@@ -279,7 +279,7 @@ def quality(d):
         d.text(desc, 286, y, 457, 58, 22, MUTED)
     d.rect(800, 485, 736, 290, TEAL_BG)
     d.text("复用的方法，明确的边界", 826, 508, 680, 42, 28, bold=True)
-    d.text("十项质量检查 → 原始指标与证据 → 筛选导出", 826, 568, 680, 42, 25, TEAL, True)
+    d.text("九项质量检查 → 原始指标与证据 → 筛选导出", 826, 568, 680, 42, 25, TEAL, True)
     d.text("复用检查逻辑；机器人语义、限值与时钟仍需确认。\n通过表示满足已检查条件，策略收益另行验证。", 826, 632, 674, 104, 24, MUTED)
     d.footer("工程依据：仓库机器人配置、docs/how-to/DATA_AND_ROBOT.zh-CN.md、docs/reference/ALGORITHMS.zh-CN.md。",
              "不把能打开文件等同于完整支持；当前配置的适用范围见专题。原始数据只读，输出保留来源。")

@@ -66,7 +66,7 @@ def main(argv=None):
     p.add_argument('--output', help='Report file (default: <robot>_report_<time>.html)')
     p.add_argument('--keep', help='Keep the full run output of every episode under this new folder')
     p.add_argument('--tmp', help='Where temporary run folders go (default: system temp)')
-    sub.add_parser('algorithms', help='List registered quality algorithms')
+    sub.add_parser('algorithms', help='List registered algorithms and their categories')
     p = sub.add_parser('run', help='One source, full output folder')
     p.add_argument('input')
     group = p.add_mutually_exclusive_group()
@@ -85,7 +85,7 @@ def main(argv=None):
     p.add_argument('--include', help='要选择的状态，逗号分隔（默认 keep；可显式选其它状态，原结论保留）')
     p.add_argument('--profile', help='解析 episode 身份/selector 用的机器人 yaml（可选）')
     p.add_argument('--preview', action='store_true', help='只展示选择数量、源路径、目标路径和操作方式，不写入')
-    workflow = sub.add_parser('workflow', help='Finite quality, editing, value and augmentation stages').add_subparsers(dest='action', required=True)
+    workflow = sub.add_parser('workflow', help='Run data_quality, task_value, editing and augmentation stages').add_subparsers(dest='action', required=True)
     p = workflow.add_parser('check', help='Validate stage order, methods and mandatory quality rechecks')
     p.add_argument('config')
     p = workflow.add_parser('run', help='Execute configured stages and save release decisions')
@@ -131,7 +131,7 @@ def main(argv=None):
         elif args.command == 'algorithms':
             from edc.algorithms.registry import algorithms
             for spec in (p.spec for p in algorithms().plugins.values()):
-                print(f'{spec.id:24} {spec.version:8} {spec.name}')
+                print(f'{spec.id:24} {spec.version:8} {spec.category:14} {spec.name}')
         elif args.command == 'run':
             return run_one(args)
         elif args.command == 'regenerate':
@@ -160,7 +160,7 @@ def run_one(args):
     from edc.data.ir.canonical import open_dataset
     from edc.execution.runner import run
     from edc.execution.batch import robot_settings
-    from edc.algorithms.quality.adapters import cpu
+    from edc.algorithms.data_quality.adapters import cpu
     profile = robot_path(args.robot) if args.robot else args.profile
     params = robot_settings(profile)[0] if profile else {}
     if args.algorithm:

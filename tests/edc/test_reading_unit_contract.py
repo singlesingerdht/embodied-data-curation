@@ -13,7 +13,7 @@ import pytest
 from edc import open_dataset
 from edc.data.ir.units import SIDataset, UnitInputError, require_si_field
 from edc.data.readers.timeline import declared_timestamp_unit
-from edc.algorithms.quality.adapters.cpu import builtins, preflight
+from edc.algorithms.data_quality.adapters.cpu import builtins, preflight
 
 
 def profile():

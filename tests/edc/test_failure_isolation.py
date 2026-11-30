@@ -7,8 +7,8 @@ from subprocess import CompletedProcess
 import pytest
 
 from edc.algorithms.base import AlgorithmResult, Item, FAILED, NOT_APPLICABLE, decide, package
-from edc.algorithms.quality.adapters.results import to_result, write_quality
-from edc.algorithms.quality.shared.verdicts import emit
+from edc.algorithms.data_quality.adapters.results import to_result, write_quality
+from edc.algorithms.data_quality.shared.verdicts import emit
 from edc.data.regenerate import regenerate
 from edc.execution import batch
 from edc.reporting.batch import page, summarize
@@ -217,5 +217,5 @@ def test_normal_report_is_unchanged(tmp_path):
     info = {'robot': 'test', 'inputs': 'synthetic', 'finished': 'test', 'seconds': 0,
             'jobs': 1, 'profile': 'robot.yaml'}
     html = page([summary], info)
-    assert html.count('<h2>') == 4 and html.count('<details') == 11
+    assert html.count('<h2>') == 4 and html.count('<details') == 10
     assert '<pre>' not in html and '没跑完' not in html and '未评估完' not in html

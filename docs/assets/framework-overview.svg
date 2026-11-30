@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc">
 <title id="title">EDC: let user goals drive how data evolves</title>
-<desc id="desc">User needs guide quality checks today and planned task and policy assessment. Automation and verifiable choices support the whole process. Autonomous feedback is a long-term goal.</desc>
+<desc id="desc">User needs guide data quality checks and task value assessment. The policy value layer is reserved. Automation and verifiable choices support the whole process. Autonomous feedback is a long-term goal.</desc>
 <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L6,3 L0,6" fill="none" stroke="#68899b" stroke-width="1.4"/></marker></defs>
 <rect width="1600" height="900" rx="22" fill="#ffffff"/>
 <text x="48" y="44.0" font-family="WenQuanYi Zen Hei, sans-serif" font-size="21" font-weight="700" fill="#087f78">EDC / FRAMEWORK VISION</text>

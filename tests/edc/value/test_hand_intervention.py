@@ -1,7 +1,7 @@
 """人手干预：候选合并、扫描过滤和复核规则（用假模型，不加载权重）。"""
 import numpy as np
 
-from edc.algorithms.value.algorithms.Hand_Intervention import method
+from edc.algorithms.task_value.algorithms.Hand_Intervention import method
 
 
 def frames(seconds=30, fps=4):

@@ -16,7 +16,7 @@ Built-in and external algorithms share input preflight, execution, and evidence 
 src/edc/
 ├── data/          # data interfaces, readers, and transforms
 ├── robots/        # configuration compilation, parts, and channel semantics
-├── algorithms/    # registry, preflight, ten quality methods, output base classes
+├── algorithms/    # data quality, task value, policy value (reserved), registry and output contracts
 ├── execution/     # CLI, single and batch execution
 ├── workflows/     # optional stage orchestration and recheck interfaces
 └── reporting/     # reports and evidence
@@ -73,7 +73,7 @@ See [Algorithm Plugins](../how-to/ALGORITHM_PLUGIN.md) and [add a reader plugin]
 - Structure checks do not establish physical semantics, task success, or sensor health.
 - Recommendations describe input conditions, not the best algorithm for the user's goal.
 - Processing failure records an error without assigning a quality verdict.
-- Task-value and policy-value methods are still being integrated; what ships today is data-quality checking, evidence records, and selection/export.
+- EDC provides 9 data quality checks and 4 [task value methods](../reference/VALUE_ALGORITHMS.md). The policy value layer is reserved for OpenPI Episode Shapley and has no runnable algorithm.
 
 ## Related pages
 

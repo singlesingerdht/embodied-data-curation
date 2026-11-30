@@ -12,10 +12,10 @@
 
 | category | 用途 | 必须保留的输出 |
 |---|---|---|
-| quality | 检查缺陷及数据是否满足要求 | 原生指标、分项判断、覆盖范围及证据 |
-| value | 评估覆盖、分布、贡献或指定实验中的价值 | 原生统计、事件、评分或估值及适用实验 |
-| editing | 修复、裁剪或调整既有数据 | 新数据、params、source_mapping |
-| augmentation | 增加样本或生成变化版本 | 新样本、params、source_mapping |
+| `data_quality` | 检查缺陷及数据是否满足要求 | 原生指标、分项判断、覆盖范围及证据 |
+| `task_value` | 对照任务要求评估摆放、分布、进度和干预 | 原生统计、事件、评分及证据 |
+| `editing` | 修复、裁剪或调整既有数据 | 新数据、params、source_mapping |
+| `augmentation` | 增加样本或生成变化版本 | 新样本、params、source_mapping |
 
 内置算法的目录归属约定如下，路径相对仓库根目录：
 
@@ -23,13 +23,16 @@
 src/edc/algorithms/
 ├── registry.py
 ├── contracts.py
-├── quality/algorithms/<Algorithm_Name>/
-├── value/algorithms/<Algorithm_Name>/
-├── augmentation/algorithms/<Algorithm_Name>/
-└── editing/algorithms/<Algorithm_Name>/
+├── data_quality/algorithms/<Algorithm_Name>/
+├── task_value/algorithms/<Algorithm_Name>/
+├── policy_value/algorithms/
+├── augmentation/algorithms/
+└── editing/algorithms/
 ```
 
-**当前加载边界：** 十项质量算法仍由原适配器按原顺序加载。value/algorithms 各目录的 algorithm.py:plugin 通过轻量发现加载，核验目录名与 ID、value 类别。augmentation/editing 仍需插件，尚无内置目录发现。发现不代表真实方法已验收；见[价值算法](../reference/VALUE_ALGORITHMS.zh-CN.md)。
+注册算法的 `AlgorithmSpec.category` 和工作流阶段的 `kind` 使用表中的名称。新配置和插件须将 `quality` 改为 `data_quality`，将 `value` 改为 `task_value`。用 `edc run --algorithm <ID>` 按算法 ID 调用。历史运行记录可直接生成报告。
+
+九项数据质量算法按质检预设的顺序加载。任务价值算法从 `task_value/algorithms/<算法名>/algorithm.py` 加载 `plugin`，并校验目录名、ID 和类别。策略价值目录为 OpenPI Episode Shapley 预留。增强和编辑通过插件接入。[任务价值算法说明](../reference/VALUE_ALGORITHMS.zh-CN.md)
 
 内置实现以 `algorithm.py` 提供轻量声明和执行入口，计算模块按实际需要组织为
 `method.py`、`extractor.py`、`metrics.py` 等文件。附上 `README.md` 和可追溯的 `SOURCE.json`，

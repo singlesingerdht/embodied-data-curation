@@ -2,7 +2,7 @@
 
 **EDC = Embodied Data Curation**. A data curation framework for robot data users and algorithm developers.
 
-[简体中文](README.zh-CN.md) · [EDC · Embodied Data Curation](https://singlesingerdht.github.io/embodied-data-curation/index.en.html) · [Quick Start](https://singlesingerdht.github.io/embodied-data-curation/tutorial/QUICKSTART.html) · [Data and Robot Configuration](https://singlesingerdht.github.io/embodied-data-curation/how-to/DATA_AND_ROBOT.html) · [Built-in Quality Algorithm Reference](https://singlesingerdht.github.io/embodied-data-curation/reference/ALGORITHMS.html) · [Algorithm Plugins](https://singlesingerdht.github.io/embodied-data-curation/how-to/ALGORITHM_PLUGIN.html)
+[简体中文](README.zh-CN.md) · [EDC · Embodied Data Curation](https://singlesingerdht.github.io/embodied-data-curation/index.en.html) · [Quick Start](https://singlesingerdht.github.io/embodied-data-curation/tutorial/QUICKSTART.html) · [Data and Robot Configuration](https://singlesingerdht.github.io/embodied-data-curation/how-to/DATA_AND_ROBOT.html) · [Data Quality](https://singlesingerdht.github.io/embodied-data-curation/reference/ALGORITHMS.html) · [Algorithm Plugins](https://singlesingerdht.github.io/embodied-data-curation/how-to/ALGORITHM_PLUGIN.html)
 
 ## Overview
 
@@ -21,7 +21,7 @@ Across these three levels, the framework pursues two further advantages:
 - **Automation | Learn to assess from experience; improve choices through feedback.** Learn assessment criteria from expert demonstrations and use data and training feedback to guide selection, progressively reducing manual assessment, rule adjustment, and method selection. [Mechanisms and research evidence](https://singlesingerdht.github.io/embodied-data-curation/explanation/QUALITY_VALIDATION.html#quality-validation-automation)
 - **Evidence | Trace the basis of each choice and test its effects.** Connect selection to quality evidence, task progress, and model learning signals; record processing steps and validate choices with independent feedback. [Verifying choices](https://singlesingerdht.github.io/embodied-data-curation/explanation/QUALITY_VALIDATION.html#quality-validation-evidence)
 
-> Ten quality algorithms and explicitly selected initial placement assessment, initial-state distribution, progress attribution and hand intervention value methods are built in; model environments and weights are supplied separately. Other value, augmentation and editing methods can use plugins. Availability depends on inputs, dependencies and calibration. Autonomous curation describes the framework vision, beyond default capabilities.
+> Nine quality algorithms and explicitly selected initial placement assessment, initial-state distribution, progress attribution and hand intervention value methods are built in; model environments and weights are supplied separately. Other task value, augmentation and editing methods can use plugins. Availability depends on inputs, dependencies and calibration. Autonomous curation describes the framework vision, beyond default capabilities.
 
 > **Long-term goal: you set the objective; the framework keeps exploring autonomously—which data to keep, which experience to learn from, and what to improve next.**
 
@@ -29,45 +29,80 @@ See [From Quality Checks to Autonomous Data Curation](https://singlesingerdht.gi
 
 ## What's New
 
-> 🎉 We have released the first version of the EDC repository, featuring 9 data quality algorithms!<br>
-> 🚀 Initial placement (SOP nine-grid) and hand intervention detection now run on local models alongside initial-state distribution and progress attribution; quality checks add view coverage (lens smudge)!
+**Latest releases**
 
-## Value algorithms
+> 🎉 Video Integrity now includes lens-smudge detection; the data quality layer offers 9 algorithms!<br>
+> 🚀 Initial placement assessment and hand intervention detection join initial-state distribution and progress attribution, bringing the task value layer to 4 algorithms!
 
-Alongside ten quality algorithms, initial placement assessment, initial-state distribution, progress attribution and hand intervention detection are built in and explicitly selected through `edc run`. Implementations live in `src/edc/algorithms/value/algorithms/<algorithm>/`; each algorithm README covers model downloads, complete configuration, execution and outputs. Prepare model environments, weights and task-specific calibration separately. `edc algorithms` lists entries; `records.jsonl` records what each run actually assessed.
+**Earlier releases**
+
+> 🚀 Initial-state distribution and progress attribution added, both callable through EDC.<br>
+> 🎉 We released the first version of the EDC repository, featuring 9 data quality algorithms!
+
+## Built-in algorithms
+
+Algorithm reference: [Data Quality](docs/reference/ALGORITHMS.md) · [Task Value](docs/reference/VALUE_ALGORITHMS.md) · [Policy Value](docs/reference/POLICY_VALUE.md).
+
+### Layer 1 · Data quality (`data_quality`)
+
+The default quality collection has nine checks. Each reports its own findings and evidence.
+
+| Algorithm | Checks | Minimum input | Details |
+|---|---|---|---|
+| `Structure_Check` | Channels, cameras, and duration | Channel list and structural requirements | [Structure](https://singlesingerdht.github.io/embodied-data-curation/reference/ALGORITHMS.html#algorithms-structure-check) |
+| `Numeric_Check` | Finite values and configured physical limits | Numeric fields; physical checks also need units and limits | [Numeric validity](https://singlesingerdht.github.io/embodied-data-curation/reference/ALGORITHMS.html#algorithms-numeric-check) |
+| `Action_Smoothness` | End-effector vibration while holding still and stuck readings | XYZ feedback and a usable timeline | [Smoothness](https://singlesingerdht.github.io/embodied-data-curation/reference/ALGORITHMS.html#algorithms-action-smoothness) |
+| `Check_Timestamp` | Timing correspondence between images and other data, and sampling regularity per stream | Valid timestamps with known units | [Timestamps](https://singlesingerdht.github.io/embodied-data-curation/reference/ALGORITHMS.html#algorithms-check-timestamp) |
+| `Sync_Check` | Recording span coverage and clock offsets across streams | Independent acquisition times and comparable clocks; differences also need record times | [Synchronization](https://singlesingerdht.github.io/embodied-data-curation/reference/ALGORITHMS.html#algorithms-sync-check) |
+| `Root_Cause` | Single-stream gaps, simultaneous interruptions, and periodic anomalies | Comparable timelines and source groups | [Timing attribution](https://singlesingerdht.github.io/embodied-data-curation/reference/ALGORITHMS.html#algorithms-root-cause) |
+| `Dedup_Check` | Repeated timestamps or sequence numbers | Original times or sequence information | [Duplicates](https://singlesingerdht.github.io/embodied-data-curation/reference/ALGORITHMS.html#algorithms-dedup-check) |
+| `Reset_Detection` | Distance from Home at the start and end | Position feedback, Home, and tolerances | [Reset](https://singlesingerdht.github.io/embodied-data-curation/reference/ALGORITHMS.html#algorithms-reset-detection) |
+| `Video_Integrity` | Image content, lens smudges and video integrity | Decodable frames or video | [Images and video](https://singlesingerdht.github.io/embodied-data-curation/reference/ALGORITHMS.html#algorithms-video-integrity) |
+
+### Layer 2 · Task value (`task_value`)
+
+Select any of the four methods with `edc run --algorithm <ID>`. Each guide covers the inputs, models, configuration and outputs.
 
 | Algorithm | Inputs and outputs | Scope |
 |---|---|---|
-| [Initial placement assessment](src/edc/algorithms/value/algorithms/Initial_Placement_Assessment/README.md) | First RGB frame and SOP nine-grid placement → per-object SOP cell, observed cell and alarm | Local Grounding DINO + SAM2; SOP read from an MCAP topic or dataset metadata |
-| [Initial-state distribution](src/edc/algorithms/value/algorithms/Initial_State_Distribution/README.md) | Initial RGB frames, object prompts, SAM3 → detections, grids, entropy, valid ratios and heatmaps | Explicit camera/scene grouping; optional depth does not change 2D scores |
-| [Progress attribution](src/edc/algorithms/value/algorithms/Progress_Stagnation_Attribution/README.md) | Three image/video views, subtasks, GRM and physical feedback → progress curves, regression/stagnation attribution and evidence | No fixed FPS requirement; missing physical evidence preserves visual results but leaves full attribution incomplete; review video is off by default |
-| [Hand intervention detection](src/edc/algorithms/value/algorithms/Hand_Intervention/README.md) | Multi-view RGB and task text → intervals where a human hand enters, touches or moves objects, confirmed/needs-review verdicts and evidence sheets | Local Qwen3-VL; no depth or calibration |
+| [Initial placement assessment](src/edc/algorithms/task_value/algorithms/Initial_Placement_Assessment/README.md) | First RGB frame and SOP nine-grid placement → per-object SOP cell, observed cell and alarm | Local Grounding DINO + SAM2; SOP read from an MCAP topic or dataset metadata |
+| [Initial-state distribution](src/edc/algorithms/task_value/algorithms/Initial_State_Distribution/README.md) | Initial RGB frames, object prompts, SAM3 → detections, grids, entropy, valid ratios and heatmaps | Explicit camera/scene grouping; optional depth does not change 2D scores |
+| [Progress attribution](src/edc/algorithms/task_value/algorithms/Progress_Stagnation_Attribution/README.md) | Three image/video views, subtasks, GRM and physical feedback → progress curves, regression/stagnation attribution and evidence | No fixed FPS requirement; missing physical evidence preserves visual results but leaves full attribution incomplete; review video is off by default |
+| [Hand intervention detection](src/edc/algorithms/task_value/algorithms/Hand_Intervention/README.md) | Multi-view RGB and task text → intervals where a human hand enters, touches or moves objects, confirmed/needs-review verdicts and evidence sheets | Local Qwen3-VL; no depth or calibration |
 
-Initial placement assessment and hand intervention share one local Qwen3-VL load per run. Set cameras and model paths under `checks` in the robot yaml; see [x1pro_mcap.yaml](configs/robots/x1pro_mcap.yaml):
+Hand intervention uses a local Qwen3-VL model. Initial placement can reuse that model to translate unfamiliar object names. Follow the [model setup guide](docs/how-to/SCENE_MODELS.md) to create a `scene` environment. Copy [x1pro_mcap.yaml](configs/robots/x1pro_mcap.yaml) to a configuration appropriate for your data, replace cameras and model paths under `checks`, then invoke that environment's `edc`:
 
 ```bash
-edc run /path/to/episode.mcap --robot configs/robots/x1pro_mcap.yaml --algorithm Initial_Placement_Assessment --algorithm Hand_Intervention --output /path/to/results
+/path/to/envs/scene/bin/edc run /path/to/episode.mcap \
+  --robot /path/to/robot-scene.yaml \
+  --algorithm Initial_Placement_Assessment --algorithm Hand_Intervention \
+  --output /path/to/results
 ```
 
-[Installation and invocation](docs/reference/VALUE_ALGORITHMS.md) · [Isolated model environments](docs/reference/MODEL_ENVIRONMENTS.md). Each method requires its documented inputs, model dependencies and applicable calibration.
+[Installation and invocation](docs/reference/VALUE_ALGORITHMS.md) · [Isolated model environments](docs/reference/MODEL_ENVIRONMENTS.md) · [Placement and hand intervention example](docs/how-to/SCENE_MODELS.md). Each method requires its documented inputs, model dependencies and applicable calibration.
 
-Distinguish unreadable data, missing inputs/dependencies and completed evaluation with no events. `catalog.json` indexes records and evidence; successful command exit does not establish complete assessment. More value algorithms are coming soon.
+Distinguish unreadable data, missing inputs/dependencies and completed evaluation with no events. `catalog.json` indexes records and evidence; successful command exit does not establish complete assessment.
 
-Value and quality methods have separate directories and share execution and result contracts:
+### Layer 3 · Policy value (`policy_value`)
+
+This layer measures a demonstration’s contribution to training a particular policy. The directory is reserved for methods such as `OpenPI_Episode_Shapley`. There are currently no runnable policy value algorithms.
+
+## Algorithm directories
 
 ```text
 src/edc/algorithms/
-├── quality/algorithms/          # 10 quality methods
-├── value/algorithms/
+├── data_quality/algorithms/      # 9 data quality checks
+├── task_value/algorithms/
 │   ├── Initial_Placement_Assessment/
 │   ├── Initial_State_Distribution/
 │   ├── Progress_Stagnation_Attribution/
 │   └── Hand_Intervention/
-├── augmentation/algorithms/     # augmentation ownership directory
-└── editing/algorithms/          # editing ownership directory
+├── policy_value/algorithms/      # policy value, reserved
+├── augmentation/algorithms/      # augmentation, reserved
+└── editing/algorithms/           # editing, reserved
 ```
 
-Augmentation and editing directories describe ownership conventions. Use `edc algorithms` for actual callable entries.
+Augmentation and editing plugins can generate or revise data. Run `edc algorithms` to list registered algorithms, categories and IDs.
 
 ## Architecture and Modules
 
@@ -155,18 +190,6 @@ edc run /path/to/dataset/episode.mcap \
 
 The example writes `/path/to/results/selected/report.html`, using the same four sections as batch. `--no-html` disables single-run HTML while preserving JSON and evidence. Batch produces one combined HTML report and a `report.json` for export; `--keep` retains full per-recording results. [Reports and evidence](https://singlesingerdht.github.io/embodied-data-curation/how-to/RUN_AND_SELECT.html#run-and-select-results)
 
-| Algorithm | Checks | Minimum input | Details |
-|---|---|---|---|
-| `Structure_Check` | Channels, cameras, and duration | Channel list and structural requirements | [Structure](https://singlesingerdht.github.io/embodied-data-curation/reference/ALGORITHMS.html#algorithms-structure-check) |
-| `Numeric_Check` | Finite values and configured physical limits | Numeric fields; physical checks also need units and limits | [Numeric validity](https://singlesingerdht.github.io/embodied-data-curation/reference/ALGORITHMS.html#algorithms-numeric-check) |
-| `Action_Smoothness` | End-effector vibration while holding still and stuck readings | XYZ feedback and a usable timeline | [Smoothness](https://singlesingerdht.github.io/embodied-data-curation/reference/ALGORITHMS.html#algorithms-action-smoothness) |
-| `Check_Timestamp` | Timing correspondence between images and other data, and sampling regularity per stream | Valid timestamps with known units | [Timestamps](https://singlesingerdht.github.io/embodied-data-curation/reference/ALGORITHMS.html#algorithms-check-timestamp) |
-| `Sync_Check` | Recording span coverage and clock offsets across streams | Independent acquisition times and comparable clocks; differences also need record times | [Synchronization](https://singlesingerdht.github.io/embodied-data-curation/reference/ALGORITHMS.html#algorithms-sync-check) |
-| `Root_Cause` | Single-stream gaps, simultaneous interruptions, and periodic anomalies | Comparable timelines and source groups | [Timing attribution](https://singlesingerdht.github.io/embodied-data-curation/reference/ALGORITHMS.html#algorithms-root-cause) |
-| `Dedup_Check` | Repeated timestamps or sequence numbers | Original times or sequence information | [Duplicates](https://singlesingerdht.github.io/embodied-data-curation/reference/ALGORITHMS.html#algorithms-dedup-check) |
-| `Reset_Detection` | Distance from Home at the start and end | Position feedback, Home, and tolerances | [Reset](https://singlesingerdht.github.io/embodied-data-curation/reference/ALGORITHMS.html#algorithms-reset-detection) |
-| `Video_Integrity` | Image content and video integrity | Decodable frames or video | [Images and video](https://singlesingerdht.github.io/embodied-data-curation/reference/ALGORITHMS.html#algorithms-video-integrity) |
-
 Each algorithm retains its own metrics and evidence, without a combined score. [From Quality Checks to Autonomous Data Curation](https://singlesingerdht.github.io/embodied-data-curation/explanation/QUALITY_VALIDATION.html)
 
 ## Developers and Project Structure
@@ -181,7 +204,7 @@ Quality algorithms can inherit `QualityAlgorithm` and return a list of `Item` ob
 src/edc/
 ├── data/          # Data interfaces, readers, and transforms
 ├── robots/        # Configuration, parts, and channel meanings
-├── algorithms/    # Registration, preflight, ten quality methods, and output classes
+├── algorithms/    # Algorithm layers, registration, preflight, and output interfaces
 ├── execution/     # CLI, single-run, and batch execution
 ├── workflows/     # Optional stages and quality recheck interfaces
 └── reporting/     # Reports and evidence

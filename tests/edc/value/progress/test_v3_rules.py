@@ -1,8 +1,8 @@
 import json
 from pathlib import Path
 
-from edc.algorithms.value.algorithms.Progress_Stagnation_Attribution.decision_export_v4 import convert_progress_episode
-from edc.algorithms.value.algorithms.Progress_Stagnation_Attribution.offline_v3 import _refine_early_regression
+from edc.algorithms.task_value.algorithms.Progress_Stagnation_Attribution.decision_export_v4 import convert_progress_episode
+from edc.algorithms.task_value.algorithms.Progress_Stagnation_Attribution.offline_v3 import _refine_early_regression
 
 
 def _episode(tmp_path: Path, attr: dict, evaluation: dict) -> tuple[Path, Path]:

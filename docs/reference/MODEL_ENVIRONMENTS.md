@@ -2,7 +2,7 @@
 
 [中文](MODEL_ENVIRONMENTS.zh-CN.md) · [Value algorithms](VALUE_ALGORITHMS.md)
 
-EDC provides one command interface for optional model environments. The lightweight base handles data, execution and results. Model packages are installed in new Python environments selected with each algorithm's `python` parameter. Compatible components may share a worker; OpenPI keeps its training stack and modified Transformers in a separate environment.
+EDC provides one command interface for optional model environments. The lightweight base handles data, execution and results. Model packages are installed in new Python environments. Distribution and progress select a worker through `python`; placement and hand intervention run with the model environment’s own `bin/edc`. Compatible components may share a worker; OpenPI keeps its training stack and modified Transformers in a separate environment.
 
 The OpenPI environment profile supports separately supplied valuation implementations; preparing an environment does not register a valuation algorithm.
 
@@ -13,7 +13,7 @@ The OpenPI environment profile supports separately supplied valuation implementa
 | `vision` | `progress`, `initial-state`, `scene`, individually or together | Python 3.12, Torch 2.8.0, TorchVision 0.23.0, Transformers 4.57.1, NumPy 1.26.4 | GRM adds vLLM 0.11.0; `scene` (initial placement, hand intervention) uses a SAM2 source wheel |
 | `openpi` | `shapley` | Python 3.12, Torch 2.7.1, Transformers 4.53.2, JAX 0.5.3, Flax 0.10.2 | Supply OpenPI, openpi-client and LeRobot wheels; apply that OpenPI's bundled Transformers replacements |
 
-The `scene` component serves both initial placement and hand intervention, which share one local Qwen3-VL. Model paths go under `checks` in the robot yaml; see the [value algorithm guide](VALUE_ALGORITHMS.md#initial-placement-assessment).
+The `scene` component serves both initial placement and hand intervention, which share one local Qwen3-VL. Model paths go under `checks` in the robot yaml; see the [value algorithm guide](VALUE_ALGORITHMS.md#initial-placement).
 
 These Linux x86_64 recipes do not certify every model combination. Installation success proves neither model accuracy nor complete attribution. Model weights are never downloaded by this installer. Some native SAM3 builders allocate CUDA position-encoding tensors even when CPU is selected; successful imports do not certify GPU-free inference. Verify the supplied source separately.
 
@@ -81,3 +81,5 @@ Initial distribution and progress attribution support a separate process selecte
 Execution separately verifies matching caller/worker method sources and saves model/configuration provenance before model initialization. GRM respects checkpoint-declared output-head sharing without patching global Transformers classes. The known incompatible vLLM 0.11 / Transformers 5 combination fails dependency checks. Environment management does not change scoring, clocks, quality thresholds or assessment completion rules.
 
 Initial placement and hand intervention use `--with scene` with a SAM2 source wheel; download Grounding DINO, SAM2 and Qwen3-VL weights separately.
+
+For complete placement and hand-intervention setup, downloads and invocation, follow the [scene model guide](../how-to/SCENE_MODELS.md).

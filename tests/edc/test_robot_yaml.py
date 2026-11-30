@@ -134,8 +134,8 @@ def record(report, status='completed', reason=None):
 
 
 def test_builtin_reports_carry_four_verdicts():
-    from edc.algorithms.quality.shared.verdicts import emit
-    from edc.algorithms.quality.adapters.results import to_result
+    from edc.algorithms.data_quality.shared.verdicts import emit
+    from edc.algorithms.data_quality.adapters.results import to_result
 
     def result(algo, report, notes=None):
         return to_result(algo, [record(emit(algo, report, {}))], notes)
@@ -155,7 +155,7 @@ def test_builtin_reports_carry_four_verdicts():
 
 def test_new_algorithm_returns_common_result():
     from edc.algorithms.base import QualityAlgorithm
-    from edc.algorithms.quality.adapters.results import to_result
+    from edc.algorithms.data_quality.adapters.results import to_result
 
     class Demo(QualityAlgorithm):
         class spec:

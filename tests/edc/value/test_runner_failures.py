@@ -9,14 +9,14 @@ import pytest
 
 from edc import open_dataset, run
 from edc.algorithms.registry import Registry
-from edc.algorithms.value import runtime
+from edc.algorithms.task_value import runtime
 
 
 @pytest.mark.parametrize('name,jitter', [('Progress_Stagnation_Attribution', False),
                                        ('Progress_Stagnation_Attribution', True)])
 def test_failed_episode_retains_provenance_and_next_episode_runs(tmp_path, monkeypatch, name, jitter):
     from importlib import import_module
-    method = import_module(f'edc.algorithms.value.algorithms.{name}.algorithm')
+    method = import_module(f'edc.algorithms.task_value.algorithms.{name}.algorithm')
     h5py = pytest.importorskip('h5py')
     source = tmp_path / 'source.h5'
     with h5py.File(source, 'w') as handle:

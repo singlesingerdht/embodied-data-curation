@@ -35,16 +35,16 @@ def generate(output):
         'id': 'synthetic_workflow', 'version': '1', 'episodes': entries,
         'tasks': ['合成接口验证，不是真实采集或训练收益验证']}, allow_unicode=True))
     stages = [
-        {'id': 'quality', 'kind': 'quality', 'input': 'source', 'algorithms': ['Structure_Check']},
+        {'id': 'quality', 'kind': 'data_quality', 'input': 'source', 'algorithms': ['Structure_Check']},
         {'id': 'edit', 'kind': 'editing', 'input': 'quality',
             'algorithms': ['team_example__image_edit'], 'select': {'all': True}},
-        {'id': 'recheck', 'kind': 'quality', 'input': 'edit', 'algorithms': ['Structure_Check']},
-        {'id': 'value', 'kind': 'value', 'input': 'recheck',
+        {'id': 'recheck', 'kind': 'data_quality', 'input': 'edit', 'algorithms': ['Structure_Check']},
+        {'id': 'value', 'kind': 'task_value', 'input': 'recheck',
             'algorithms': ['team_example__dataset_inventory']},
         {'id': 'augment', 'kind': 'augmentation', 'input': 'value', 'select': {'all': True},
             'algorithms': ['team_example__image_augment'],
             'params': {'team_example__image_augment': {'variants': 2}}},
-        {'id': 'aug_recheck', 'kind': 'quality', 'input': 'augment', 'algorithms': ['Structure_Check']}]
+        {'id': 'aug_recheck', 'kind': 'data_quality', 'input': 'augment', 'algorithms': ['Structure_Check']}]
     config = {'schema_version': 'edc_workflow_v1', 'id': 'synthetic_curation',
               'dataset': {'path': 'source'}, 'stages': stages}
     target = root / 'workflow.yaml'

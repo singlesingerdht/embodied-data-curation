@@ -1,5 +1,5 @@
 """首帧摆放：透视九宫格和报警规则（不加载模型）。"""
-from edc.algorithms.value.algorithms.Initial_Placement_Assessment import method
+from edc.algorithms.task_value.algorithms.Initial_Placement_Assessment import method
 
 CORNERS = ((.2, .3), (.8, .3))
 

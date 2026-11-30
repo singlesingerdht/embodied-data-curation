@@ -1,8 +1,8 @@
 # 算法运行
 
-[返回主页](../../README.zh-CN.md) · [English](RUN_AND_SELECT.md) · [内置质量算法参考](../reference/ALGORITHMS.zh-CN.md)
+[返回主页](../../README.zh-CN.md) · [English](RUN_AND_SELECT.md) · [Data Quality（数据质量）](../reference/ALGORITHMS.zh-CN.md)
 
-通过推荐确认输入条件，选择算法并运行检查。算法参数见[内置质量算法参考](../reference/ALGORITHMS.zh-CN.md)。
+通过推荐确认输入条件，选择算法并运行检查。算法参数见[Data Quality（数据质量）](../reference/ALGORITHMS.zh-CN.md)。
 
 <a id="selection"></a>
 ## 1. 查看推荐
@@ -76,4 +76,4 @@ HTML 提供整体结论、逐条一览、按算法看问题和逐条详情。先
 ## 下一步
 
 - 按报告筛选并导出数据：[筛选与导出](SELECTION.md)。
-- 想让某项检查更严格或跳过某项检查：[内置质量算法参考](../reference/ALGORITHMS.zh-CN.md) 与[检查范围与证据参数参考](../reference/EVIDENCE_AND_SCOPE.md)。
+- 想让某项检查更严格或跳过某项检查：[Data Quality（数据质量）](../reference/ALGORITHMS.zh-CN.md) 与[检查范围与证据参数参考](../reference/EVIDENCE_AND_SCOPE.md)。

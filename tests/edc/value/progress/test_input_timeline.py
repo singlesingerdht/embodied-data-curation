@@ -3,9 +3,9 @@ from types import SimpleNamespace as NS
 import numpy as np
 import pytest
 from edc.execution.frames import inspect_frames, cache_frames, PreparedFrames
-from edc.algorithms.value import runtime
-from edc.algorithms.value.algorithms.Progress_Stagnation_Attribution.algorithm import plugin, progress_views
-from edc.algorithms.value.algorithms.Progress_Stagnation_Attribution.timeline import FrameTimeline, normalize_subtasks
+from edc.algorithms.task_value import runtime
+from edc.algorithms.task_value.algorithms.Progress_Stagnation_Attribution.algorithm import plugin, progress_views
+from edc.algorithms.task_value.algorithms.Progress_Stagnation_Attribution.timeline import FrameTimeline, normalize_subtasks
 
 ROLES=('cam_high','cam_left_wrist','cam_right_wrist')
 
@@ -151,7 +151,7 @@ def test_source_and_playback_clip_choices_are_independent():
 
 
 def test_v8_uses_source_seconds_for_nearby_closes_and_next_action():
-    from edc.algorithms.value.algorithms.Progress_Stagnation_Attribution import training_filter_v8 as v8
+    from edc.algorithms.task_value.algorithms.Progress_Stagnation_Attribution import training_filter_v8 as v8
     times=np.arange(300)/100
     t=FrameTimeline(times,count=300)
     event={'event_id':'p','source_type':'failed_grasp_blocked','arm':'right','decision':'keep','label':'old',
@@ -166,8 +166,8 @@ def test_v8_uses_source_seconds_for_nearby_closes_and_next_action():
 
 
 def test_inclusive_event_window_cannot_include_first_sample_past_boundary():
-    from edc.algorithms.value.algorithms.Progress_Stagnation_Attribution.offline_v3 import _bound
-    from edc.algorithms.value.algorithms.Progress_Stagnation_Attribution.decision_export_v4 import _regression
+    from edc.algorithms.task_value.algorithms.Progress_Stagnation_Attribution.offline_v3 import _bound
+    from edc.algorithms.task_value.algorithms.Progress_Stagnation_Attribution.decision_export_v4 import _regression
     t=FrameTimeline([0,.1,1,3,3.2,3.5],count=6)
     a=NS(timeline=t)
     assert _bound(a,1,90,inclusive_end=True)==3 # upper target3.1; frame4 is too late
@@ -176,7 +176,7 @@ def test_inclusive_event_window_cannot_include_first_sample_past_boundary():
 
 
 def test_segmentation_derivatives_use_recorded_time():
-    from edc.algorithms.value.algorithms.Progress_Stagnation_Attribution import segmenter
+    from edc.algorithms.task_value.algorithms.Progress_Stagnation_Attribution import segmenter
     times=np.array([0,.1,.3,.4,.8,1.,1.2])
     rows=[{'follow_left_position':[2*t,0,0],'follow_right_position':[0,t,0]} for t in times]
     speed=segmenter.compute_end_effector_speed(rows,30,times=times)
@@ -194,7 +194,7 @@ def test_declared_rows_bind_video_time_without_guessing_rate(tmp_path):
 
 
 def test_deprecated_gap_ignored_and_recorded_in_actual_adapter(tmp_path,monkeypatch):
-    from edc.algorithms.value.algorithms.Progress_Stagnation_Attribution import algorithm
+    from edc.algorithms.task_value.algorithms.Progress_Stagnation_Attribution import algorithm
     from edc.execution.runner import Context
     ep=episode(tmp_path);cfg=params(tmp_path);cfg['max_frame_gap_sec']=.001
     cfg.update(frame_interval=2,mode='forward',filter_policy='none')

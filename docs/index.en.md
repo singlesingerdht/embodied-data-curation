@@ -28,7 +28,19 @@ Click the image to view it at full size.
 
 From learning progress signals through demonstrations to guiding selection with model feedback, **STEAM** and **RoboDrop** provide research foundations for this path toward automation. See [From Quality Checks to Autonomous Data Curation](explanation/QUALITY_VALIDATION.md).
 
-Ten quality algorithms and selection/export are available, alongside initial placement, initial-state distribution, progress attribution and hand intervention detection. Value methods require separate model environments, weights and applicable configuration; see the [value algorithm guide](reference/VALUE_ALGORITHMS.md).
+Nine quality algorithms and selection/export are available, alongside initial placement, initial-state distribution, progress attribution and hand intervention detection. Value methods require separate model environments, weights and applicable configuration; see the [value algorithm guide](reference/VALUE_ALGORITHMS.md).
+
+## What's New
+
+**Latest releases**
+
+> 🎉 Video Integrity now includes lens-smudge detection; the data quality layer offers 9 algorithms!<br>
+> 🚀 Initial placement assessment and hand intervention detection join initial-state distribution and progress attribution, bringing the task value layer to 4 algorithms!
+
+**Earlier releases**
+
+> 🚀 Initial-state distribution and progress attribution added, both callable through EDC.<br>
+> 🎉 We released the first version of the EDC repository, featuring 9 data quality algorithms!
 
 ## Start here
 

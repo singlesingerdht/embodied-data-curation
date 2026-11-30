@@ -54,7 +54,7 @@ payload = AlgorithmResult('team_example__joint_jump', items).to_dict()
 <a id="plugins"></a>
 ## 通用插件与运行上下文
 
-插件注册到 `edc.algorithms`。`AlgorithmSpec` 定义 ID、版本、类别、粒度、输入条件、参数 schema、依赖及设备；类别为 quality／value／editing／augmentation。外部 ID 使用 `team__algorithm`，重复 ID 或不兼容接口版本明确失败。模型与 GPU 依赖按需加载。
+插件注册到 `edc.algorithms`。`AlgorithmSpec` 定义 ID、版本、类别、粒度、输入条件、参数 schema、依赖及设备；可注册的类别为 `data_quality`、`task_value`、`editing` 和 `augmentation`。外部 ID 使用 `team__algorithm`，重复 ID 或不兼容接口版本明确失败。模型与 GPU 依赖按需加载。
 
 `run(context, params)` 读取当前 episode 或 dataset；工作流通过只读 `context.upstream` 提供上游记录。dataset 方法对当前集合运行一次，需在 `preflight_dataset()` 中核对集合条件。
 
@@ -109,4 +109,4 @@ EDC 使用 `edc_*_v1` 标识输出格式，读取时校验受支持的版本。
 - [算法扩展](../how-to/ALGORITHM_PLUGIN.zh-CN.md)
 - [读取器扩展](../how-to/READER_PLUGIN.zh-CN.md)
 - [框架设计](../explanation/ARCHITECTURE.zh-CN.md)
-- [内置质量算法参考](ALGORITHMS.zh-CN.md)
+- [Data Quality（数据质量）](ALGORITHMS.zh-CN.md)

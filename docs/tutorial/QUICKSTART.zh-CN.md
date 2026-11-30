@@ -50,7 +50,7 @@ python examples/quickstart/recommend.py /path/to/dataset/episode.mcap \
   --robot configs/robots/x1pro_mcap.yaml
 ```
 
-首次查看完整十项质量集合，生成 HTML：
+首次查看完整九项质量集合，生成 HTML：
 
 ```bash
 edc batch /path/to/dataset/episode.mcap \
@@ -86,4 +86,4 @@ edc batch /path/to/dataset/episode.mcap \
 
 - 换成自己的数据：先按[数据与机器人配置](../how-to/DATA_AND_ROBOT.zh-CN.md)核对字段与配置。
 - 只运行部分检查或调整范围：[算法运行](../how-to/RUN_AND_SELECT.zh-CN.md)。
-- 查某项算法的参数、判断与边界：[内置质量算法参考](../reference/ALGORITHMS.zh-CN.md)。
+- 查某项算法的参数、判断与边界：[Data Quality（数据质量）](../reference/ALGORITHMS.zh-CN.md)。

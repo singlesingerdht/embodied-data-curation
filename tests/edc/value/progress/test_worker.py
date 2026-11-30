@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 cv2=pytest.importorskip('cv2')
 from edc.reporting.results import write_json
-from edc.algorithms.value.algorithms.Progress_Stagnation_Attribution import worker,evaluator
+from edc.algorithms.task_value.algorithms.Progress_Stagnation_Attribution import worker,evaluator
 
 
 def request(tmp_path):
@@ -115,7 +115,7 @@ def test_v8_is_explicit_and_missing_native_calibration_cannot_exclude(tmp_path,m
 
 def test_verified_native_units_preserve_proactive_rule_events(tmp_path):
     from types import SimpleNamespace as NS
-    from edc.algorithms.value.algorithms.Progress_Stagnation_Attribution import attributor
+    from edc.algorithms.task_value.algorithms.Progress_Stagnation_Attribution import attributor
     n=100;grip=np.full(n,20.);load=np.ones(n);load[20:25]=12.
     curve={i:(.5 if i<40 else .3) for i in range(n)}
     def scan(calibrated):
@@ -278,7 +278,7 @@ def test_same_rgb_images_and_variable_rate_video_reach_model_unchanged(tmp_path,
 def test_automatic_segmentation_maps_display_video_back_to_source_frames(tmp_path,monkeypatch):
     import sys
     from types import SimpleNamespace as NS
-    from edc.algorithms.value.algorithms.Progress_Stagnation_Attribution import segmenter
+    from edc.algorithms.task_value.algorithms.Progress_Stagnation_Attribution import segmenter
     req=prepared_request(tmp_path);install_double(monkeypatch,Model())
     req['params'].pop('subtasks')
     req['params']['segmentation']={'method':'gemini','model':'double','api_key_env':'EDC_TEST_SEGMENT_KEY',
@@ -333,8 +333,8 @@ def test_edc_cli_reads_native_images_and_preserves_incomplete_attribution(tmp_pa
     import hashlib
     import h5py
     from edc.execution.cli import main
-    from edc.algorithms.value import runtime
-    from edc.algorithms.value.algorithms.Progress_Stagnation_Attribution import algorithm
+    from edc.algorithms.task_value import runtime
+    from edc.algorithms.task_value.algorithms.Progress_Stagnation_Attribution import algorithm
     source=tmp_path/'images.h5'
     with h5py.File(source,'w') as handle:
         handle['rgb']=np.stack([np.full((16,16,3),i,np.uint8) for i in range(40)])
@@ -369,7 +369,7 @@ def test_edc_cli_reads_native_images_and_preserves_incomplete_attribution(tmp_pa
 def test_invalid_segmentation_intervals_preserve_raw_response_without_inventing_bounds(tmp_path,monkeypatch):
     import sys
     from types import SimpleNamespace as NS
-    from edc.algorithms.value.algorithms.Progress_Stagnation_Attribution import segmentation,segmenter
+    from edc.algorithms.task_value.algorithms.Progress_Stagnation_Attribution import segmentation,segmenter
     signals=NS(timestamps=np.arange(40)*.1,arms={})
     cfg={'task':'test','segmentation':{'method':'gemini','model':'double','api_key_env':'EDC_TEST_KEY',
         'allow_remote_upload':True,'description':'test','subtasks':[{'step':0,'query':'move'}]}}

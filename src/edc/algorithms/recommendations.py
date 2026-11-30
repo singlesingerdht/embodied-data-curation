@@ -1,7 +1,7 @@
 """算法推荐：按元数据和依赖预检每条 episode 能跑哪些算法；不运行算法，也不判断数据质量。"""
 
 from edc.schemas import RECOMMENDATIONS, RECOMMENDATION_POOL
-from edc.algorithms.quality.adapters.cpu import preflight
+from edc.algorithms.data_quality.adapters.cpu import preflight
 from edc.data.ir.units import SIDataset
 from edc.algorithms.registry import algorithms
 from edc.algorithms.contracts import resolve_parameters, evaluate_requirements, bind_parameters

@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 import yaml
 from edc.data.ir.dataset import open_dataset
-from edc.algorithms.quality.adapters.cpu import builtins, preflight
+from edc.algorithms.data_quality.adapters.cpu import builtins, preflight
 from edc.execution.runner import run
 
 
@@ -31,7 +31,7 @@ def test_internal_imports_do_not_mutate_search_path():
     import edc.data.ir.dataset
     import edc.data.ir.dataset
     assert edc.data.ir.dataset.Episode is edc.data.ir.dataset.Episode
-    from edc.algorithms.quality.algorithms.Numeric_Check import method
+    from edc.algorithms.data_quality.algorithms.Numeric_Check import method
     assert before == sys.path
 
 

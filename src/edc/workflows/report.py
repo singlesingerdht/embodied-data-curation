@@ -3,10 +3,13 @@ import html
 import json
 from pathlib import Path
 
+from edc.algorithms.registry import FORMER_CATEGORIES
+
 
 def render_workflow(root, manifest, output):
     esc = lambda value: html.escape(str(value), quote=True)
-    labels = {'quality': '质量评估', 'editing': '数据编辑', 'value': '价值评估', 'augmentation': '数据增强'}
+    labels = {'data_quality': '数据质量', 'editing': '数据编辑', 'task_value': '任务价值', 'augmentation': '数据增强'}
+    labels.update({old: labels[new] for old, new in FORMER_CATEGORIES.items()})
     flow = '<span>统一接入</span>' + ''.join(
         '→<span>' + esc(labels[stage['kind']]) + ' · ' + esc(stage['id']) + '</span>'
         for stage in manifest['stages'])

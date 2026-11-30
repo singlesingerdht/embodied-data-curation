@@ -9,7 +9,7 @@
 - 时间来源必须区分 acquisition/container/playback/synthetic/unknown；跨通道比较必须有共同 clock 或显式映射。不得用合成时间证明采集同步。
 - 状态与动作、电流与力矩不能自动互换。单位、维度、坐标系、指令/反馈及校准状态明确登记；未知值保持未知。
 - 新算法通过 `AlgorithmSpec` 与 `run(context, params)` 注册，安装插件使用 `edc.algorithms`；新格式插件使用 `edc.readers`。禁止为新算法修改核心写死分发表。
-- 自有正式算法按用途归入 `src/edc/algorithms/{quality,value,augmentation,editing}/algorithms/<算法名>/`；外部方法先以插件交付。接入、内化和回退遵循 `docs/how-to/ALGORITHM_INTEGRATION.zh-CN.md`。四类目录是归属约定；当前加载能力以实际注册和发现为准，不将未实现的目录发现写成已支持。
+- 自有正式算法按用途归入 `src/edc/algorithms/{data_quality,task_value,policy_value,augmentation,editing}/algorithms/<算法名>/`；外部方法先以插件交付。接入、内化和回退遵循 `docs/how-to/ALGORITHM_INTEGRATION.zh-CN.md`。三层评估分别归入 data_quality、task_value 和 policy_value，第三层预留给策略价值。增强和编辑各有独立预留目录；当前加载能力以实际注册和发现为准，不将未实现的目录发现写成已支持。
 - 内化必须冻结方法与输入基线、登记旧/新 ID、更新当前配置、退役旧入口并验证单一实现；历史结果只读。结构迁移不夹带公式、阈值或 clock 行为变更；模型依赖继续可选和延迟加载。
 - README 面向数据使用者与算法开发者，说明用途、实际能力、安装运行、输入输出、使用边界及开发入口；不写团队迭代过程、内部待办或本机验证流水。中英文及随包提供的算法／插件 README 遵循同一要求。
 - 公开文档仅保留通用开发说明、实际支持范围及必要来源信息；内部迁移计划、人员分工、执行日志和本机审计材料保存在仓库外，不提交、不链接或打包进发布内容。

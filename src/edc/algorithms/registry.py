@@ -5,6 +5,17 @@ import os
 import re
 
 
+# Earlier runs used these labels in their saved metadata.
+FORMER_CATEGORIES = {"quality": "data_quality", "value": "task_value"}
+
+
+def validate_category(category):
+    if category in FORMER_CATEGORIES:
+        raise ValueError(f"Replace {category!r} with {FORMER_CATEGORIES[category]!r}")
+    if category not in {"data_quality", "task_value", "editing", "augmentation"}:
+        raise ValueError(f"Invalid category: {category!r}")
+
+
 @dataclass(frozen=True)
 class AlgorithmSpec:
     id: str
@@ -12,7 +23,7 @@ class AlgorithmSpec:
     name: str
     author: str
     description: str
-    category: str = "quality"
+    category: str = "data_quality"
     granularity: str = "episode"
     required_inputs: tuple[str, ...] = ()
     optional_inputs: tuple[str, ...] = ()
@@ -63,8 +74,7 @@ class Registry:
                     raise ValueError("input_requirements entries require channel, field and SI unit")
                 if si_unit(requirement["unit"]) != requirement["unit"]:
                     raise ValueError("input_requirements unit must be SI")
-            if spec.category not in {"quality", "value", "editing", "augmentation"}:
-                raise ValueError(f"Invalid category: {spec.category}")
+            validate_category(spec.category)
             if spec.granularity not in {"episode", "dataset"}:
                 raise ValueError("This executor supports episode or dataset granularity")
             if not callable(getattr(plugin, "run", None)):
@@ -100,11 +110,11 @@ class Registry:
 
 
 def algorithms():
-    from edc.algorithms.quality.adapters.cpu import builtins
+    from edc.algorithms.data_quality.adapters.cpu import builtins
     registry = Registry("edc.algorithms")
     for plugin in builtins():
         registry.register(plugin)
-    from edc.algorithms.value.discovery import builtins as value_builtins
+    from edc.algorithms.task_value.discovery import builtins as value_builtins
     for plugin in value_builtins():
         registry.register(plugin)
     registry.discover()

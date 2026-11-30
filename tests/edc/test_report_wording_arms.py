@@ -5,8 +5,8 @@ import json
 import pytest
 
 from edc.algorithms.base import AlgorithmResult, Item, FAILED, NOT_APPLICABLE, decide
-from edc.algorithms.quality.adapters.results import to_result
-from edc.algorithms.quality.shared.verdicts import emit
+from edc.algorithms.data_quality.adapters.results import to_result
+from edc.algorithms.data_quality.shared.verdicts import emit
 from edc.reporting.batch import page
 
 
@@ -76,7 +76,7 @@ def test_finiteness_only_complete_remains_a_pass():
 
 @pytest.mark.parametrize('short', [True, False])
 def test_dedup_missing_sibling_time_is_not_a_fault_on_first_channel(short):
-    from edc.algorithms.quality.algorithms.Dedup_Check.method import assess
+    from edc.algorithms.data_quality.algorithms.Dedup_Check.method import assess
     raw = ({'verdict': 'NOT_APPLICABLE', 'score': None, 'assessment_complete': False,
             'reasons': ['At least two recorded samples are required']} if short else assess([1, 2, 3]))
     raw.update(input_channel='/config', assessment_complete=False,
@@ -115,7 +115,7 @@ def test_machine_json_log_compact_but_original_saved_and_actual_errors_visible()
     assert '检测进程退出码：1' in html and 'status_counts' not in html
     assert 'DecoderError' in html and '/camera' in html and '怎么复核：' not in html
     assert json.loads(log)['status_counts'] == {'processing_error': 1}
-    assert html.count('<h2>') == 4 and html.count('<details') == 11
+    assert html.count('<h2>') == 4 and html.count('<details') == 10
     assert 'record_header_differences' not in html and '已检查明细' not in html
     for actual in ('Traceback: worker crash', 'edc run 异常退出（退出码 7）', '{bad json'):
         assert actual in render(results, log=actual)

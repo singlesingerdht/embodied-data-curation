@@ -4,13 +4,13 @@ import copy
 import numpy as np
 import pytest
 
-from edc.algorithms.value.algorithms.Progress_Stagnation_Attribution.algorithm import physical_inputs
-from edc.algorithms.value.algorithms.Progress_Stagnation_Attribution.attributor import WindowAnalyzer
-from edc.algorithms.value.algorithms.Progress_Stagnation_Attribution.load_rules import (
+from edc.algorithms.task_value.algorithms.Progress_Stagnation_Attribution.algorithm import physical_inputs
+from edc.algorithms.task_value.algorithms.Progress_Stagnation_Attribution.attributor import WindowAnalyzer
+from edc.algorithms.task_value.algorithms.Progress_Stagnation_Attribution.load_rules import (
     load_rules, validate_load_configuration,
 )
-from edc.algorithms.value.algorithms.Progress_Stagnation_Attribution.physical_features import PhysicalFeatures
-from edc.algorithms.value.algorithms.Progress_Stagnation_Attribution.signals import PhysicalSignals
+from edc.algorithms.task_value.algorithms.Progress_Stagnation_Attribution.physical_features import PhysicalFeatures
+from edc.algorithms.task_value.algorithms.Progress_Stagnation_Attribution.signals import PhysicalSignals
 
 
 def current_signals():

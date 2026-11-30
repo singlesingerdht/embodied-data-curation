@@ -3,10 +3,10 @@ import json
 from types import SimpleNamespace
 import numpy as np
 from edc import open_dataset, run
-from edc.algorithms.quality.adapters.cpu import too_short
-from edc.algorithms.quality.algorithms.Check_Timestamp.algorithm import timestamp_scoring
-from edc.algorithms.quality.shared.clock import clock_diagnosis, clock_shift, shift_note, derived_copies
-from edc.algorithms.quality.shared.timing_scope import recorded_timelines
+from edc.algorithms.data_quality.adapters.cpu import too_short
+from edc.algorithms.data_quality.algorithms.Check_Timestamp.algorithm import timestamp_scoring
+from edc.algorithms.data_quality.shared.clock import clock_diagnosis, clock_shift, shift_note, derived_copies
+from edc.algorithms.data_quality.shared.timing_scope import recorded_timelines
 
 T0 = 1773741605.0  # 2026-03-17
 
@@ -165,7 +165,7 @@ def test_too_short_uses_each_channels_own_span():
     ep.channels['a'].timestamps = [T0, T0 + 2.0]
     ep.profile = {}
     assert too_short(ep) is None  # Library default: no rule.
-    from edc.algorithms.quality.adapters import cpu
+    from edc.algorithms.data_quality.adapters import cpu
     from edc.execution.cli import CLI_MIN_DURATION_S
     cpu.DEFAULT_MIN_DURATION_S = CLI_MIN_DURATION_S  # What `edc run` does for every robot and format.
     try:

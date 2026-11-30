@@ -221,7 +221,7 @@ def run(dataset, preset="quality_cpu", output="results", algorithm_ids=None, par
                     records.append(record)
             finally:
                 episode.close()
-            quality = [r for r in records if registry.plugins[r["algorithm"]["id"]].spec.category == "quality"]
+            quality = [r for r in records if registry.plugins[r["algorithm"]["id"]].spec.category == "data_quality"]
             from edc.execution.completeness import record_complete
             from edc.workflows.gates import quality_gate
             complete = bool(quality) and all(record_complete(r) for r in quality)
@@ -254,7 +254,7 @@ def run(dataset, preset="quality_cpu", output="results", algorithm_ids=None, par
             'discovery_errors': registry.discovery_errors})
         summary = {"run_id": run_id, "episodes": len(selection), "status_counts": counts,
             "status": "partial_success" if any(k != "completed" for k in counts) else "completed"}
-        from edc.algorithms.quality.adapters.results import write_quality
+        from edc.algorithms.data_quality.adapters.results import write_quality
         quality = write_quality(root, [s["episode_id"] for s in selection],
                                 (dataset.profile or {}).get('notes'))
         write_json(root / "summary.json", summary)

@@ -4,9 +4,9 @@ from pathlib import Path
 from types import SimpleNamespace as NS
 import numpy as np
 import pytest
-from edc.algorithms.value import runtime
-from edc.algorithms.value.algorithms.Initial_State_Distribution import spatial
-from edc.algorithms.value.algorithms.Progress_Stagnation_Attribution.segmentation import validate_intervals
+from edc.algorithms.task_value import runtime
+from edc.algorithms.task_value.algorithms.Initial_State_Distribution import spatial
+from edc.algorithms.task_value.algorithms.Progress_Stagnation_Attribution.segmentation import validate_intervals
 
 
 def episode(times=(10.,10.1,10.2),clock='camera'):
@@ -41,7 +41,7 @@ def test_different_clock_needs_explicit_mapping():
 
 
 def test_provenance_failure_prevents_worker_and_source_hashes_are_present(tmp_path,monkeypatch):
-    from edc.algorithms.value.algorithms.Progress_Stagnation_Attribution import algorithm
+    from edc.algorithms.task_value.algorithms.Progress_Stagnation_Attribution import algorithm
     model=tmp_path/'model';model.mkdir();(model/'weights').write_bytes(b'weights')
     monkeypatch.setattr(runtime,'runtime_info',lambda *a:{'package':str(Path(algorithm.__file__).with_name('__init__.py')),'versions':{'torch':'test'},
         'source_files':{p.relative_to(Path(algorithm.__file__).parent).as_posix():runtime.sha256(p) for p in Path(algorithm.__file__).parent.rglob('*') if p.is_file() and p.suffix in {'.py','.json','.yaml'}},

@@ -30,7 +30,7 @@ def load_profile(value=None, *, base=None):
                 or not modalities or any(m not in {"rgb", "depth", "infrared"} for m in modalities)
                 or len(modalities) != len(set(modalities))):
             raise ValueError(f"Invalid camera_requirements: {sensor}")
-    from edc.algorithms.quality.algorithms.Numeric_Check.review import numeric_review
+    from edc.algorithms.data_quality.algorithms.Numeric_Check.review import numeric_review
     numeric_review(profile)  # Validate editable thresholds and confirmation structure.
     for name, channel in profile.get("channels", {}).items():
         if not isinstance(channel, dict):

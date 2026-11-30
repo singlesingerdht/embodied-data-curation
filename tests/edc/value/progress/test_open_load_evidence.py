@@ -9,7 +9,7 @@ from object_drop_by_release (severity 3, EXCLUDE) to unconfirmed_drop_by_release
 
 import numpy as np
 
-from edc.algorithms.value.algorithms.Progress_Stagnation_Attribution.attributor import (
+from edc.algorithms.task_value.algorithms.Progress_Stagnation_Attribution.attributor import (
     GlobalFeatures,
     WindowAnalyzer,
     detect_grip_events,

@@ -191,7 +191,7 @@ def test_read_values_cannot_bypass_dof_validation(tmp_path):
 def test_video_missing_timeline_is_missing_input_not_processing_error(tmp_path):
     from edc.data.ir.dataset import Channel
     from edc.algorithms.registry import algorithms
-    from edc.algorithms.quality.adapters.cpu import preflight
+    from edc.algorithms.data_quality.adapters.cpu import preflight
     from types import SimpleNamespace
     ep=SimpleNamespace(format='hdf5',profile={},selector={},channels={'rgb':Channel(
         'rgb','rgb',[],2,'source.hdf5',image_available=True)})

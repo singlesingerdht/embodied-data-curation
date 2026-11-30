@@ -7,9 +7,9 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from edc.algorithms.quality.adapters.cpu import builtins
-from edc.algorithms.quality.algorithms.Numeric_Check.method import assess
-from edc.algorithms.quality.algorithms.Numeric_Check.settings import thresholds
+from edc.algorithms.data_quality.adapters.cpu import builtins
+from edc.algorithms.data_quality.algorithms.Numeric_Check.method import assess
+from edc.algorithms.data_quality.algorithms.Numeric_Check.settings import thresholds
 from edc.data.ir.dataset import Channel, open_dataset
 from edc.execution.runner import run
 from edc.workflows.gates import quality_gate

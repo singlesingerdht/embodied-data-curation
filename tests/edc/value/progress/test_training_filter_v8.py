@@ -1,4 +1,4 @@
-from edc.algorithms.value.algorithms.Progress_Stagnation_Attribution.training_filter_v8 import classify, bounds, convert, training_segments
+from edc.algorithms.task_value.algorithms.Progress_Stagnation_Attribution.training_filter_v8 import classify, bounds, convert, training_segments
 
 def event(kind='failed_grasp_close', recovered=False):
     return dict(event_id='proactive_0',source_type=kind,arm='right',decision='keep',label='old',

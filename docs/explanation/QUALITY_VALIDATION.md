@@ -22,9 +22,9 @@ EDC turns supported requirements into checks, locating problems and retaining ev
 
 | Level | Question and evidence | Current status |
 |---|---|---|
-| **Data-centric: data quality** | Is the record reliable? Compare fields, values, and temporal relationships with explicit input requirements | Shared ingestion, ten CPU quality checks, evidence recording, and selected-data export are available |
-| **Task-aware: task value** | What experience is worth learning? Derive local progress, key-operation, and recovery signals from expert demonstrations and task requirements | Research foundations exist; methods await integration |
-| **Policy-aware: policy value** | Does this experience suit the target model? Use model learning feedback and reliable references | Research foundations exist; methods await integration |
+| **Data-centric: data quality** | Is the record reliable? Compare fields, values, and temporal relationships with explicit input requirements | Shared ingestion, nine CPU quality checks, evidence recording, and selected-data export are available |
+| **Task-aware: task value** | What experience is worth learning? Derive local progress, key-operation, and recovery signals from expert demonstrations and task requirements | Initial placement, initial state distribution, progress attribution and hand intervention are available on demand |
+| **Policy-aware: policy value** | Does this experience suit the target model? Use model learning feedback and reliable references | Directory reserved, with no runnable built-in method |
 
 Cross-robot reuse rests on configuration and shared reading/precheck interfaces. Robots map their respective parts, fields, and units to reuse checks; semantics, physical thresholds, and calibration still require individual confirmation. [Supported formats and conditions](../reference/DATA_AND_ROBOTS.md#formats) specify the boundaries.
 
@@ -68,7 +68,7 @@ A proposed example is adding recovery experience for a grasping policy. Task sig
 
 Today, EDC provides shared reading, [applicability recommendations and execution](../how-to/RUN_AND_SELECT.md#selection), evidence recording, and finite-stage workflows. Recommendations check inputs, parameters, and dependencies; they do not identify the optimal algorithm for a user's goal. Workflows require provenance and consistency validation followed by quality rechecks on editing/augmentation branches; outputs that fail checks cannot proceed. Arbitrary segment scheduling and general resampling transforms are not currently supported.
 
-Value methods will be integrated progressively. Beyond the core mechanisms above, [FLORA](https://arxiv.org/abs/2610.31779) offers an external reference for annotation using outcome, process, and timestamped description signals. MGT-QV informs segment curation, while DemoTempo informs demonstration resampling and data improvement. Public links and experimental results for MGT-QV and DemoTempo remain unverified.
+Beyond the core mechanisms above, [FLORA](https://arxiv.org/abs/2610.31779) offers an external reference for annotation using outcome, process, and timestamped description signals. MGT-QV informs segment curation, while DemoTempo informs demonstration resampling and data improvement. Public links and experimental results for MGT-QV and DemoTempo remain unverified.
 
 **The long-term goal is to compare and adapt curation plans through feedback, enabling continuous autonomous improvement.** Users set goals, necessary quality requirements, and budgets; EDC will explore selection among allowed algorithms, rules, and processing methods, and eventually generate new algorithms for validation before integration. Each iteration should retain plan versions, evidence, costs, and outcomes. Necessary quality requirements must not be relaxed merely to increase retention. The research supports individual parts; complete autonomous decision-making and combined benefits remain to be implemented and validated.
 

@@ -1,8 +1,8 @@
-# 内置质量算法参考
+# Data Quality（数据质量）
 
 [返回主页](../../README.zh-CN.md) · [English](ALGORITHMS.md) · [算法运行](../how-to/RUN_AND_SELECT.zh-CN.md)
 
-本页逐项说明十项内置质量算法的**输入条件、参数、输出与判断、适用边界**，用于查询，不包含运行步骤。
+本页逐项说明九项内置质量算法的**输入条件、参数、输出与判断、适用边界**，用于查询，不包含运行步骤。
 如何确认输入、选择算法、执行并阅读报告，见[算法运行](../how-to/RUN_AND_SELECT.zh-CN.md)；输出对象的字段见[接口与输出参考](OUTPUTS.zh-CN.md)。
 
 所有参数以安装版算法元数据及源码为准，示例参数不作为跨设备通用标定。共同结果表示为通过、复核、可救、排除；没有检查条件和执行失败与质量判断分开。
@@ -14,7 +14,7 @@
 - **参数：** 卡片 `data.min_duration_s` 默认3秒；缺失要求由配置决定。
 - **输出／判断：** 结构评分、缺失项与时长问题；缺少要求内容或过短会影响结论，过短轨迹可阻止其余检查。
 - **边界：** 检查通道、相机与时长等结构条件。
-- [实现](../../src/edc/algorithms/quality/algorithms/Structure_Check/)
+- [实现](../../src/edc/algorithms/data_quality/algorithms/Structure_Check/)
 
 <a id="numeric-check"></a>
 ## Numeric_Check · 数值检查
@@ -23,7 +23,7 @@
 - **参数：** `freeze_min_duration_s` 默认5；卡片可提供 `range`；关节限位和速度上限只读 URDF，没写 URDF 就不查并在报告中写明；`joint_stuck` 需要同臂关节和末端反馈。
 - **输出／判断：** 逐字段有限值、超限与冻结事件；NaN／Inf 或明确超限可排除，冻结线索需复核；关节卡住且末端运动可给出可救项及处理建议。
 - **边界：** 物理检查按已配置的单位、标定和阈值执行。
-- [实现](../../src/edc/algorithms/quality/algorithms/Numeric_Check/)
+- [实现](../../src/edc/algorithms/data_quality/algorithms/Numeric_Check/)
 
 <a id="action-smoothness"></a>
 ## Action_Smoothness · 动作平滑度
@@ -33,7 +33,7 @@
 - **参数：** `band_hz: [2, 10]`、`band_rate_ratio: 0.4`、`min_rate_hz: 10`；`still_speed_m_s: 0.01`、`still_min_s: 0.3`；`still_review_m_s2: 1.0`。
 - **输出／判断：** 各臂保持段 RMS 加速度（m/s²）、事件和冻结线索；只有通过、复核、不适用。运动段数值供参考，不用于排除。
 - **边界：** 振动检查需要有效时间和保持段；频段受采样率限制，阈值需场景标定。
-- [方法与全部参数](../../src/edc/algorithms/quality/algorithms/Action_Smoothness/README.md)
+- [方法与全部参数](../../src/edc/algorithms/data_quality/algorithms/Action_Smoothness/README.md)
 
 <a id="check-timestamp"></a>
 ## Check_Timestamp · 时间戳检查
@@ -42,7 +42,7 @@
 - **参数：** `shared_row_max_gap_s` 默认按中位行间隔的3倍；评分标准所有机型统一：误差下限取最快彩色相机帧间隔的 1/3，帧间隔波动系数 0.3 起扣分、0.6 扣到 0。
 - **输出／判断：** 时间间隔、断档和可用配对指标；可只检查单路／共享行时间，不把该范围报告为跨设备同步通过。每路和参考相机的录制时间段（按采集时间）重合低于 95% 时，每少 1 个百分点扣 2 分；完全不重合才记 0 分。参考相机（头部）不和自己比，只按同样的节奏规则单独打一行分，低于其他路的平均分时才计入平均（只扣分、不加分）；它时间倒退、重复或算不出采样周期时不能当基准，整项记 0 分（排除）。
 - **边界：** 跨通道检查需要独立时间、明确单位及可比较时钟。
-- [实现](../../src/edc/algorithms/quality/algorithms/Check_Timestamp/)
+- [实现](../../src/edc/algorithms/data_quality/algorithms/Check_Timestamp/)
 
 <a id="sync-check"></a>
 ## Sync_Check · 采集同步
@@ -51,7 +51,7 @@
 - **参数：** 没有可调参数（不再有 `primary`、`weights`）。
 - **输出／判断：** 两项，没有分数。① 起止和交集（按录包时间，没有录包时间才按采集时间）：共同时段低于全程 80% 排除，低于 95% 或某路晚开始／早结束超过 5 秒复核，并点名差几秒。② 各路时钟（每路自己的“录包时间 − 采集时间”）：各路差出 1 秒以上为时钟没对准，固定偏差可救、偏差在变排除；同一路在数据中变化超过 100 毫秒复核（漂移或跳变）。没有录包时间时第②项没评估完。
 - **边界：** 需要独立采集时间；录包延迟按 1 秒／100 毫秒门限评估。逐帧对齐见 Check_Timestamp。
-- [实现](../../src/edc/algorithms/quality/algorithms/Sync_Check/)
+- [实现](../../src/edc/algorithms/data_quality/algorithms/Sync_Check/)
 
 <a id="root-cause"></a>
 ## Root_Cause · 时间异常归因
@@ -60,7 +60,7 @@
 - **参数：** `families` 描述哪些通道属于同组来源。
 - **输出／判断：** 三项，写明第几秒到第几秒。① 多路同时中断（100 毫秒内至少 3 个来源一起断，有一路断 0.5 秒以上）：整机卡顿，排除；② 单路断档（只有一路断 0.5 秒以上，其他来源没有一起断）：那一路设备的问题，复核；③ 周期性丢帧：排除。时钟漂移／跳变不在这里查，由 Sync_Check 按每路“录包时间 − 采集时间”查（2026-11-04）。
 - **边界：** 需要可比较的多源时间；输出用于定位异常来源。
-- [实现](../../src/edc/algorithms/quality/algorithms/Root_Cause/)
+- [实现](../../src/edc/algorithms/data_quality/algorithms/Root_Cause/)
 
 三个时间算法的可选 `record_header_deviation_threshold_ms` 与原时间差证据见[范围与证据参考](EVIDENCE_AND_SCOPE.md)。默认 `null`；补充证据不自动改分。
 
@@ -71,7 +71,7 @@
 - **参数：** 按已选通道与算法声明执行，不把图像重复参数传给本方法。
 - **输出／判断：** 重复计数、连续重复片段和已有重复评分。
 - **边界：** 检查时间或序号重复；内容重复需另行检查。
-- [实现](../../src/edc/algorithms/quality/algorithms/Dedup_Check/)
+- [实现](../../src/edc/algorithms/data_quality/algorithms/Dedup_Check/)
 
 <a id="reset-detection"></a>
 ## Reset_Detection · 复位检测
@@ -80,24 +80,20 @@
 - **参数：** 卡片 `home` 可使用关节rad或末端m；双臂须保持同类型和相同卡片容差。完整 profile 也支持明确的逐通道标定。`home` 只填采集团队确认过的姿态；给不出或数据是剪出来的片段时，用 `checks.skip: [Reset_Detection]` 跳过。
 - **输出／判断：** 开头／结尾与参考的偏差及复位判断，超出条件需复核。
 - **边界：** Home 须匹配关节数、单位、零位和坐标系，并符合任务的初末状态要求。
-- [实现](../../src/edc/algorithms/quality/algorithms/Reset_Detection/)
+- [实现](../../src/edc/algorithms/data_quality/algorithms/Reset_Detection/)
 
 <a id="video-integrity"></a>
+<a id="view-coverage"></a>
 ## Video_Integrity · 图像／视频完整性
 
 - **输入：** 所选腕部及明确共享相机的可解码帧／视频。
-- **参数：** `input_mode` 为 `auto`／`frames`／`video`；`sample_step` 默认5，`downscale` 控制检查尺度；`freeze_motion_review` 默认空映射。
-- **输出／判断：** 黑白屏、模糊、异常画面、冻结等候选与计数；当前画面规则中某类问题占抽检帧30%及以上可排除，低比例仍可通过并附数量。评分与人工复核线索可以并存。
-- **边界：** 按抽样帧评估画面；容器检查仅适用于视频。运动联合证据供人工复核。[联合复核参数](EVIDENCE_AND_SCOPE.md)
-- [实现](../../src/edc/algorithms/quality/algorithms/Video_Integrity/)
+- **参数：** `input_mode` 为 `auto`／`frames`／`video`；`sample_step` 默认5，`downscale` 控制检查尺度；`freeze_motion_review` 默认空映射；`lens_smudge.frames` 默认 30，`lens_smudge.min_dark` 默认 0.2。
+- **输出／判断：** 黑白屏、模糊、异常画面、冻结等候选与计数；当前画面规则中某类问题占抽检帧30%及以上可排除，低比例仍可通过并附数量。镜头污渍采用独立的均匀抽帧：固定位置的柔边圆形暗斑达到暗度阈值时判复核，保留位置、暗度和红框证据；暗度不计入综合分。已有排除结论优先。
+- **边界：** 按抽样帧评估画面；容器检查仅适用于视频。污渍子项失败时整体未完成，不判通过；污渍阈值仅针对一种胸部相机污渍校准，固定柔边深色物体可能误报。本方法不检查操作出画或相机朝向。运动联合证据供人工复核。[联合复核参数](EVIDENCE_AND_SCOPE.md)
+- [实现](../../src/edc/algorithms/data_quality/algorithms/Video_Integrity/)
 
-## View_Coverage · 拍摄视角覆盖
+镜头污渍通过 `Video_Integrity` 调用。已有 `View_Coverage` 配置须显式将 `frames`、`min_dark` 移入 `Video_Integrity.lens_smudge`，并用 `channels` 选择相机。旧 ID 不再注册，不提供静默别名；历史结果保持原样。
 
-- **输入：** 每路可解码的 RGB 相机。
-- **参数：** `frames` 每路均匀抽几帧，默认 30；`min_dark` 暗斑中心比周围暗多少才报，默认 0.2。
-- **输出／判断：** 第一版只查镜头污渍：同一位置 90% 以上的帧都偏暗、中心浓往外变淡且边缘发虚、8 个方向都变淡的一团暗斑，达到 `min_dark` 判复核，附位置、暗度和红框证据图。
-- **边界：** 阈值只在胸部相机的一种污渍（24 条，同一任务同一天）上定过；桌布上固定不动、边缘发虚的深色污点可能误报。操作出画、相机没对准暂不检查。
-- [实现](../../src/edc/algorithms/quality/algorithms/View_Coverage/)
 
 ## 相关页面
 

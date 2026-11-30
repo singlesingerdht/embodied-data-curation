@@ -31,17 +31,17 @@ python -m build
 
 参考 [插件模板](examples/plugins/algorithm)（新算法继承 `edc.algorithms.base.QualityAlgorithm`，见 `joint_jump/`）、[读取器模板](examples/plugins/reader)、[输出基类与完整示例](docs/how-to/ALGORITHM_PLUGIN.zh-CN.md)。先通过独立安装、可用／缺输入／缺依赖／失败隔离测试，再登记支持范围。
 
-质量、价值、编辑、增强类别独立；dataset 粒度需 `preflight_dataset(dataset, params)`，对当前子集调用一次。真实价值方法必须保留原输出，不以盘点数量代替实验收益。
+可注册的类别为 `data_quality`、`task_value`、`editing`、`augmentation`；dataset 粒度需 `preflight_dataset(dataset, params)`，对当前子集调用一次。真实价值方法必须保留原输出，不以盘点数量代替实验收益。
 
 ## 算法接入与内化
 
 自有算法按质量、价值、增强、编辑分别进入
-`src/edc/algorithms/{quality,value,augmentation,editing}/algorithms/<算法名>/`。
+`src/edc/algorithms/{data_quality,task_value,policy_value,augmentation,editing}/algorithms/<算法名>/`。
 外部算法先作为插件验证，再决定内化或独立维护；两者共用同一输入、执行和结果接口。
 接入步骤、验证要求、ID切换、旧入口处置及回退见[算法接入与内化流程](docs/how-to/ALGORITHM_INTEGRATION.zh-CN.md)。
 
 贡献应包含实现、输入输出与参数说明、依赖及来源许可、使用示例和测试。内化时验证方法等价性、
-唯一注册和源码外安装。四类目录是归属约定；当前尚无四类统一自动发现，创建目录不等于接入完成。
+唯一注册和源码外安装。三层评估分别归入 data_quality、task_value 和 policy_value，第三层预留给策略价值。增强和编辑各有独立预留目录。增强和编辑通过插件接入，创建目录不等于接入完成。
 
 README 面向使用者与算法开发者，说明用途、实际能力、安装运行、输入输出、使用边界和开发入口。中英文、算法和插件 README 均不记录团队迭代、内部待办或本机验证流水。
 

@@ -5,7 +5,7 @@ from edc.data.transforms import RobotTransforms
 
 class ClockMappedEpisode:
     def __init__(self, episode, target):
-        from edc.algorithms.quality.shared.timing_scope import timing_exclusion_reason
+        from edc.algorithms.data_quality.shared.timing_scope import timing_exclusion_reason
         self._episode = episode
         self.channels = copy.deepcopy(episode.channels)
         self.evidence = []

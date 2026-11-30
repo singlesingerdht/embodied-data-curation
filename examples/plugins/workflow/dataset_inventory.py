@@ -5,7 +5,7 @@ from edc.algorithms.registry import AlgorithmSpec
 class DatasetInventory:
     spec = AlgorithmSpec('team_example__dataset_inventory', '0.1.0', '数据集输入盘点示例',
         'Example team', 'Demonstrate one result for multiple episodes; no quality or value score.',
-        category='value', granularity='dataset',
+        category='task_value', granularity='dataset',
         parameter_schema={'type': 'object', 'additionalProperties': False, 'properties': {
             'min_episodes': {'type': 'integer', 'minimum': 1, 'default': 2}}},
         input_descriptions=('至少 min_episodes 条显式轨迹；仅展示数据集级调度契约，不做估值。',))

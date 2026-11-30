@@ -133,3 +133,23 @@ def test_scene_uses_sam2_source_wheel_without_vllm():
     assert 'transformers==4.57.1' in scene['requirements']
     assert not any(requirement.startswith('vllm') for requirement in scene['requirements'])
     assert {'sam2.build_sam', 'transformers.models.qwen3_vl'} <= set(scene['imports'])
+
+def test_scene_installs_actual_source_wheel_name(tmp_path, monkeypatch):
+    edc_wheel = tmp_path / 'embodied_data_curation-0.0-py3-none-any.whl'
+    sam_wheel = tmp_path / 'sam_2-1.0-py3-none-any.whl'
+    edc_wheel.write_bytes(b'fixture'); sam_wheel.write_bytes(b'fixture')
+    monkeypatch.setattr(manager, '_verify_edc_wheel', lambda _: None)
+    monkeypatch.setattr(manager, 'check', lambda *a, **kw: {'ok': True})
+    installs = []
+    def run(args, **kw):
+        if '-c' in args:
+            return json.dumps({'python': '3.12', 'platform': 'linux-x86_64'})
+        if 'install' in args:
+            installs.append([str(x) for x in args])
+        return '{}' if 'snapshot' in args else ''
+    monkeypatch.setattr(manager, '_run', run)
+    result = manager.create('vision', ['scene'], target=tmp_path/'env', python='python',
+                            edc_wheel=edc_wheel, sources=[f'sam2={sam_wheel}'])
+    assert result['status'] == 'installation_checked'
+    assert sam_wheel.as_uri() in installs[-1]
+    assert not any(x.startswith('sam2 @') for x in installs[-1])

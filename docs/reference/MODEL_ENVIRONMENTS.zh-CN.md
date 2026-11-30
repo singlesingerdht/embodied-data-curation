@@ -2,7 +2,7 @@
 
 [English](MODEL_ENVIRONMENTS.md) · [价值算法](VALUE_ALGORITHMS.zh-CN.md)
 
-EDC 使用统一命令管理可选模型环境。基础安装只负责数据、调度和结果；模型依赖安装在新建的 Python 环境中，通过算法参数 `python` 选择。相容的算法可共用一个环境，OpenPI 的训练依赖和 Transformers 修改版使用独立环境。
+EDC 使用统一命令管理可选模型环境。基础安装只负责数据、调度和结果；模型依赖安装在新建的 Python 环境中，初始分布和进度归因通过参数 `python` 选择环境；首帧摆放和人手干预使用模型环境的 `bin/edc` 直接运行。相容的算法可共用一个环境，OpenPI 的训练依赖和 Transformers 修改版使用独立环境。
 
 OpenPI 环境配置供另行提供的估值实现使用；准备环境本身不会注册估值算法。
 
@@ -13,7 +13,7 @@ OpenPI 环境配置供另行提供的估值实现使用；准备环境本身不�
 | `vision` | `progress`、`initial-state`、`scene`，可组合 | Python 3.12、Torch 2.8.0、TorchVision 0.23.0、Transformers 4.57.1、NumPy 1.26.4 | GRM 另固定 vLLM 0.11.0；`scene`（首帧摆放、人手干预）使用 SAM2 源码 wheel |
 | `openpi` | `shapley` | Python 3.12、Torch 2.7.1、Transformers 4.53.2、JAX 0.5.3、Flax 0.10.2 | 本地 OpenPI、openpi-client、LeRobot wheel，并应用该 OpenPI 随附的 Transformers 替换文件 |
 
-`scene` 组件同时服务首帧摆放检查和人手干预检测，两者共用一份本地 Qwen3-VL。模型路径写在机器人 yaml 的 `checks` 里，见[价值算法指南](VALUE_ALGORITHMS.zh-CN.md#首帧摆放检查)。
+`scene` 组件同时服务首帧摆放检查和人手干预检测，两者共用一份本地 Qwen3-VL。模型路径写在机器人 yaml 的 `checks` 里，见[价值算法指南](VALUE_ALGORITHMS.zh-CN.md#initial-placement)。
 
 这些是 Linux x86_64 的安装配置，不代表每个组合都完成了真实模型验收。不能仅凭安装成功宣称算法准确率或完整归因已通过。模型权重不随安装下载。部分原生 SAM3 构建器即使指定 CPU 也会在初始化位置编码时创建 CUDA 张量；导入成功不能证明支持无 GPU 推理，需按所提供源码单独验证。
 
@@ -83,3 +83,5 @@ edc run /path/to/data --robot /path/to/robot.yaml \
 运行时另外核对主进程和子进程的方法源码，并在模型初始化前保存模型和配置来源。GRM 按检查点声明决定输出层是否共享权重，不修改 Transformers 全局类；已知不兼容的 vLLM 0.11／Transformers 5 组合在依赖检查时报告错误。环境安装不改变评分、时间轴、质量门槛或完整评估条件。
 
 首帧摆放和人手干预使用 `--with scene`，提供 SAM2 源码 wheel；Grounding DINO、SAM2 和 Qwen3-VL 权重另行下载。
+
+首帧摆放和人手干预的完整安装、模型下载与调用步骤见[场景模型指南](../how-to/SCENE_MODELS.zh-CN.md)。

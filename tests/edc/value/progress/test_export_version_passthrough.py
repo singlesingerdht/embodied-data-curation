@@ -10,7 +10,7 @@ import json
 import tempfile
 from pathlib import Path
 
-from edc.algorithms.value.algorithms.Progress_Stagnation_Attribution.decision_export_v4 import (
+from edc.algorithms.task_value.algorithms.Progress_Stagnation_Attribution.decision_export_v4 import (
     convert_progress_episode as convert_v4,
 )
 def _episode(tmp: Path, rule_version: str) -> Path:

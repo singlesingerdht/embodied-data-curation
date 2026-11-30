@@ -178,7 +178,7 @@ def sections(output, run_dir, report_dir, loaded):
                        f'<p>{" · ".join(links)}</p></details>')
     rows = ['<tr><th>' + esc(obj) + '</th>' + ''.join('<td>' + '<hr>'.join(cells.get(ident, [])) + '</td>'
             for ident in columns) + '</tr>' for obj, cells in objects.items()]
-    return ('<section class="value-report"><h2>价值算法结果</h2><p>分数与判定沿用算法原始输出；未设通过阈值时不补造判定，'
+    return ('<section class="value-report"><h2>任务价值算法结果</h2><p>分数与判定沿用算法原始输出；未设通过阈值时不补造判定，'
             '评估未完成不等于数据不合格。详细指标、图表和证据见完整结果。</p>'
             '<h3>逐条一览</h3><div class="scroll"><table class="value-summary"><thead><tr><th>数据</th>' +
             ''.join(f'<th>{esc(name)}</th>' for name in columns.values()) +
@@ -188,8 +188,8 @@ def sections(output, run_dir, report_dir, loaded):
 
 def page(content, metadata):
     return f'''<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1"><title>价值评估报告</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>任务价值评估报告</title>
 <style>body{{background:#f3f6f8;color:#192d3d;font:15px/1.6 system-ui,sans-serif}}
 main{{max-width:1300px;margin:24px auto;padding:0 16px}}a{{color:#155f83}}
 .scroll{{overflow:auto}}table{{border-collapse:collapse;width:100%}}td,th{{padding:8px;text-align:left;border-bottom:1px solid #dce5eb}}
-{STYLE}</style></head><body><main><h1>价值评估报告</h1><p>运行：{esc(metadata['run_id'])}</p>{content}</main></body></html>'''
+{STYLE}</style></head><body><main><h1>任务价值评估报告</h1><p>运行：{esc(metadata['run_id'])}</p>{content}</main></body></html>'''

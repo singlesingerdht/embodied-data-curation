@@ -5,9 +5,9 @@ import json
 import numpy as np
 import pytest
 
-from edc.algorithms.value.algorithms.Progress_Stagnation_Attribution.attributor import EpisodeAttributor
-from edc.algorithms.value.algorithms.Progress_Stagnation_Attribution.physical_features import PhysicalFeatures
-from edc.algorithms.value.algorithms.Progress_Stagnation_Attribution import worker
+from edc.algorithms.task_value.algorithms.Progress_Stagnation_Attribution.attributor import EpisodeAttributor
+from edc.algorithms.task_value.algorithms.Progress_Stagnation_Attribution.physical_features import PhysicalFeatures
+from edc.algorithms.task_value.algorithms.Progress_Stagnation_Attribution import worker
 from edc.reporting.results import write_json
 from test_load_rules import current_signals
 
@@ -100,7 +100,7 @@ def test_explicit_torque_rules_keep_rms_and_rule_values_without_conversion(tmp_p
 @pytest.mark.parametrize('rules', [{'unit': 'N*m'}, {'unit': 'N*m', 'close_delta': .3},
                                   {'unit': 'N*m', 'stagnation_empty_delta': .2}])
 def test_torque_cannot_inherit_current_defaults(rules):
-    from edc.algorithms.value.algorithms.Progress_Stagnation_Attribution.load_rules import load_rules
+    from edc.algorithms.task_value.algorithms.Progress_Stagnation_Attribution.load_rules import load_rules
     with pytest.raises(ValueError, match='explicit'):
         load_rules(rules)
 
@@ -138,7 +138,7 @@ def test_robot_metadata_reference_survives_reader_and_si_conversion(tmp_path):
     from test_io_contract import signal_fixture
     from edc.data.ir.dataset import open_dataset
     from edc.data.ir.units import SIEpisode
-    from edc.algorithms.value.algorithms.Progress_Stagnation_Attribution.algorithm import physical_inputs
+    from edc.algorithms.task_value.algorithms.Progress_Stagnation_Attribution.algorithm import physical_inputs
     source, profile, params = signal_fixture(tmp_path)
     params['physical_signals']['right']['hand_position']['calibration_reference'] = 'Cannot override robot metadata'
     with open_dataset(source, profile=profile) as dataset:

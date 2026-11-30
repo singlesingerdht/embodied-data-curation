@@ -11,8 +11,8 @@ import unittest
 from types import SimpleNamespace
 from unittest import mock
 
-import edc.algorithms.value.algorithms.Progress_Stagnation_Attribution.attributor as attributor_mod
-from edc.algorithms.value.algorithms.Progress_Stagnation_Attribution.attributor import (
+import edc.algorithms.task_value.algorithms.Progress_Stagnation_Attribution.attributor as attributor_mod
+from edc.algorithms.task_value.algorithms.Progress_Stagnation_Attribution.attributor import (
     AttributeResult,
     EpisodeAttributor,
 )

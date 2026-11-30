@@ -14,10 +14,10 @@ maintained. Internal development may start in its category directory with equiva
 
 | category | Purpose | Required outputs |
 |---|---|---|
-| quality | Check defects and fitness for stated requirements | Native metrics, verdicts, coverage and evidence |
-| value | Assess coverage, distribution, contribution or experiment-specific value | Native statistics, events, scores or estimates and their experimental scope |
-| editing | Repair, trim or adjust existing data | New data, params and source_mapping |
-| augmentation | Add samples or create variations | New samples, params and source_mapping |
+| `data_quality` | Check defects and fitness for stated requirements | Native metrics, verdicts, coverage and evidence |
+| `task_value` | Assess placement, distributions, progress and interventions in a task | Native statistics, events, scores and evidence |
+| `editing` | Repair, trim or adjust existing data | New data, params and source_mapping |
+| `augmentation` | Add samples or create variations | New samples, params and source_mapping |
 
 The directory convention for built-in algorithms is relative to the repository root:
 
@@ -25,13 +25,16 @@ The directory convention for built-in algorithms is relative to the repository r
 src/edc/algorithms/
 ├── registry.py
 ├── contracts.py
-├── quality/algorithms/<Algorithm_Name>/
-├── value/algorithms/<Algorithm_Name>/
-├── augmentation/algorithms/<Algorithm_Name>/
-└── editing/algorithms/<Algorithm_Name>/
+├── data_quality/algorithms/<Algorithm_Name>/
+├── task_value/algorithms/<Algorithm_Name>/
+├── policy_value/algorithms/
+├── augmentation/algorithms/
+└── editing/algorithms/
 ```
 
-**Current loading support:** The ten quality algorithms retain their adapter/order. Lightweight discovery loads algorithm.py:plugin under value/algorithms, validating directory/ID equality and category. Augmentation/editing still use plugins, without built-in directory discovery. Discovery does not establish real-method validation; see [value algorithms](../reference/VALUE_ALGORITHMS.md).
+Use the category names in the table for both `AlgorithmSpec.category` and workflow stage `kind`. Update `quality` to `data_quality` and `value` to `task_value` in configurations and plugins before running them. Select methods by ID with `edc run --algorithm <ID>`. Reports can read historical run records directly.
+
+The nine data quality checks load in preset order. Task value discovery loads `plugin` from each `task_value/algorithms/<Algorithm_Name>/algorithm.py` and verifies its category and directory/ID match. The policy value directory is reserved for OpenPI Episode Shapley. Editing and augmentation use plugins. [Task value methods](../reference/VALUE_ALGORITHMS.md)
 
 Use `algorithm.py` for lightweight declarations and execution entry points. Organize computation
 in files such as `method.py`, `extractor.py` and `metrics.py` as needed. Include `README.md` and

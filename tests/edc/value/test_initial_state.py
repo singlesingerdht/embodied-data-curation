@@ -12,8 +12,8 @@ import pytest
 from edc import open_dataset, run
 from edc.algorithms.contracts import resolve_parameters
 from edc.algorithms.registry import Registry
-from edc.algorithms.value.algorithms.Initial_State_Distribution import algorithm as method
-from edc.algorithms.value.algorithms.Initial_State_Distribution.metrics import (
+from edc.algorithms.task_value.algorithms.Initial_State_Distribution import algorithm as method
+from edc.algorithms.task_value.algorithms.Initial_State_Distribution.metrics import (
     compute_distribution_summary, normalize_config)
 
 
@@ -116,8 +116,8 @@ def test_raw_frame_dataset_identity_native_stats_and_unassessed_selection(fixtur
 
 @pytest.mark.parametrize('fail,no_detections', [(False, False), (False, True), (True, False)])
 def test_prepared_worker_matches_inprocess_pixels_mapping_scores_and_failures(fixture, monkeypatch, fail, no_detections):
-    from edc.algorithms.value import runtime
-    from edc.algorithms.value.algorithms.Initial_State_Distribution import worker
+    from edc.algorithms.task_value import runtime
+    from edc.algorithms.task_value.algorithms.Initial_State_Distribution import worker
     calls = []
     monkeypatch.setattr(method, '_backend', backend(calls, fail=fail, no_detections=no_detections))
     direct, _, _ = evaluate(fixture)

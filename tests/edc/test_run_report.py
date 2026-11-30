@@ -183,7 +183,7 @@ def test_batch_generates_only_one_html_with_real_child_processes(sample, tmp_pat
     assert list(tmp_path.rglob('*.html')) == [output]
     rows = json.loads(output.with_suffix('.json').read_text())['results']
     expected = {ident for ident, plugin in algorithms().plugins.items()
-                if plugin.spec.category == 'quality' and 'quality_cpu' in plugin.spec.presets}
+                if plugin.spec.category == 'data_quality' and 'quality_cpu' in plugin.spec.presets}
     assert len(rows) == 2 and all(set(row['algos']) == expected for row in rows)
     if kept:
         for row in rows:

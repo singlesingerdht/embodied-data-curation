@@ -7,8 +7,8 @@ import pytest
 
 pytest.importorskip("cv2")
 
-from edc.algorithms.value.algorithms.Progress_Stagnation_Attribution import evaluator
-from edc.algorithms.value.algorithms.Progress_Stagnation_Attribution.timeline import FrameTimeline
+from edc.algorithms.task_value.algorithms.Progress_Stagnation_Attribution import evaluator
+from edc.algorithms.task_value.algorithms.Progress_Stagnation_Attribution.timeline import FrameTimeline
 
 
 def detector(times=None, *, fps=10, interval=10):
@@ -204,7 +204,7 @@ def test_attribution_stagnation_boundaries_include_final_hop_on_source_path_only
 
 def test_uniform_prepared_images_retain_frozen_decisions_without_playback_rate():
     from types import SimpleNamespace as NS
-    from edc.algorithms.value.algorithms.Progress_Stagnation_Attribution.attributor import WindowAnalyzer
+    from edc.algorithms.task_value.algorithms.Progress_Stagnation_Attribution.attributor import WindowAnalyzer
     sample_hops=hops([.4]+[0]*25+[.2]+[0]*5)
     indices=list(range(0,(len(sample_hops)+1)*7,7));times=np.arange(indices[-1]+1)/30
     legacy=detector(fps=30,interval=7)

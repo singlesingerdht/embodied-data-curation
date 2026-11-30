@@ -54,7 +54,7 @@ payload = AlgorithmResult('team_example__joint_jump', items).to_dict()
 <a id="plugins"></a>
 ## General plugins and context
 
-Plugins register under `edc.algorithms`. `AlgorithmSpec` declares ID, version, category, granularity, input conditions, parameter schemas, dependencies, and device; categories are quality, value, editing, and augmentation. External IDs use `team__algorithm`; duplicate IDs and incompatible interfaces fail explicitly. Load model/GPU dependencies lazily.
+Plugins register under `edc.algorithms`. `AlgorithmSpec` declares ID, version, category, granularity, input conditions, parameter schemas, dependencies, and device; supported categories are `data_quality`, `task_value`, `editing`, and `augmentation`. External IDs use `team__algorithm`; duplicate IDs and incompatible interfaces fail explicitly. Load model/GPU dependencies lazily.
 
 `run(context, params)` reads the current episode or dataset. Workflows expose upstream records through read-only `context.upstream`. A dataset method runs once on the current collection and checks collection requirements in `preflight_dataset()`.
 
@@ -111,4 +111,4 @@ For steps and installation, see [Reader Plugins](../how-to/READER_PLUGIN.md).
 - [Algorithm Plugins](../how-to/ALGORITHM_PLUGIN.md)
 - [Reader Plugins](../how-to/READER_PLUGIN.md)
 - [Framework Design](../explanation/ARCHITECTURE.md)
-- [Built-in quality algorithm reference](ALGORITHMS.md)
+- [Data Quality](ALGORITHMS.md)

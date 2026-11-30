@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from edc.algorithms.value.algorithms.Progress_Stagnation_Attribution import model_config
+from edc.algorithms.task_value.algorithms.Progress_Stagnation_Attribution import model_config
 
 
 @pytest.mark.parametrize('tie', [False, True])
@@ -38,7 +38,7 @@ def test_known_incompatible_versions_fail_without_patching(monkeypatch):
 
 def test_grm_passes_checkpoint_override_to_engine(tmp_path, monkeypatch):
     import sys
-    from edc.algorithms.value.algorithms.Progress_Stagnation_Attribution.grm_inference import GRMInference
+    from edc.algorithms.task_value.algorithms.Progress_Stagnation_Attribution.grm_inference import GRMInference
     calls = []
     (tmp_path / 'config.json').write_text(json.dumps({'tie_word_embeddings': False}))
     monkeypatch.setattr(model_config, 'check_versions', lambda: None)

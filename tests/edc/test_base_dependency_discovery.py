@@ -12,7 +12,7 @@ def checked(name, *args, **kwargs):
         raise ModuleNotFoundError('Optional execution dependency unavailable: ' + name)
     return original(name, *args, **kwargs)
 builtins.__import__ = checked
-from edc.algorithms.quality.adapters.cpu import builtins as plugins
-assert len(plugins()) == 10
+from edc.algorithms.data_quality.adapters.cpu import builtins as plugins
+assert len(plugins()) == 9
 '''], capture_output=True, text=True)
     assert result.returncode == 0, result.stderr

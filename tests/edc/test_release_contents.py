@@ -53,6 +53,10 @@ def test_tracked_value_plugin_is_rejected_even_with_clean_packages(repo):
 
 
 @pytest.mark.parametrize(('wheel_extra', 'sdist_extra'), [
+    (['edc/algorithms/data_quality/algorithms/View_Coverage/method.py'], []),
+    ([], ['src/edc/algorithms/data_quality/algorithms/View_Coverage/algorithm.py']),
+    (['edc/algorithms/quality/__init__.py'], []),
+    ([], ['src/edc/algorithms/value/discovery.py']),
     (['edc_value/initial_state.py'], []),
     (['edc_value_assessment-1.0.dist-info/METADATA'], []),
     ([], ['plugins/value_assessment/src/edc_value/initial_state.py']),
@@ -73,7 +77,7 @@ def test_missing_archives_cannot_pass(repo):
 
 
 def test_internalized_methods_must_ship_source_and_usage(repo):
-    owned=repo/'src/edc/algorithms/value/algorithms/Example'
+    owned=repo/'src/edc/algorithms/task_value/algorithms/Example'
     owned.mkdir(parents=True);(owned/'algorithm.py').write_text('owned')
     make_archives(repo/'dist')
     errors,_=release.check_release(repo,repo/'dist')
@@ -82,6 +86,6 @@ def test_internalized_methods_must_ship_source_and_usage(repo):
 
 
 def test_model_weights_cannot_enter_framework_package(repo):
-    make_archives(repo/'dist',wheel_extra=['edc/algorithms/value/model.pt'])
+    make_archives(repo/'dist',wheel_extra=['edc/algorithms/task_value/model.pt'])
     errors,_=release.check_release(repo,repo/'dist')
     assert any('bundled model or data' in x for x in errors)

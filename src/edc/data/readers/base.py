@@ -229,7 +229,7 @@ def make_ir_report(module_name: str, module_key: str, exc: Exception) -> dict:
     DependencyMissing (环境问题, pip install 可修)                → NEEDS_REVIEW
     两者均 score=None, passed=True, 不计入数据不合格。
     """
-    from edc.algorithms.quality.shared.attribution import format_report
+    from edc.algorithms.data_quality.shared.attribution import format_report
 
     reason = str(exc)
     ir_info = {}

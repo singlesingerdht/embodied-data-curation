@@ -1,4 +1,4 @@
-from edc.algorithms.value.algorithms.Progress_Stagnation_Attribution.attributor import (
+from edc.algorithms.task_value.algorithms.Progress_Stagnation_Attribution.attributor import (
     _is_progress_recovered,
 )
 

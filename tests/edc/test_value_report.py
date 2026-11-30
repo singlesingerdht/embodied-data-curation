@@ -27,9 +27,9 @@ def setup_run(tmp_path, reports, *, status='completed', scope='episode', mixed=F
     artifacts.mkdir(parents=True)
     for name in ('native-result.json', 'provenance.json', 'progress_chart.png', 'cup-probability.png', 'review.mp4'):
         (artifacts / name).write_text('{}')
-    spec = {'id': 'test__value', 'version': '1', 'category': 'value'}
+    spec = {'id': 'test__value', 'version': '1', 'category': 'task_value'}
     metadata = {'schema_version': 'edc_run_v1', 'run_id': 'test',
-                'algorithms': [spec] + ([{'id': 'test__quality', 'category': 'quality'}] if mixed else []),
+                'algorithms': [spec] + ([{'id': 'test__quality', 'category': 'data_quality'}] if mixed else []),
                 'dataset': {'source': '/synthetic', 'episodes': [{'id': 'ep', 'source': '/synthetic/ep'}]},
                 'profile': {'id': 'synthetic'}}
     (root / 'run.json').write_text(json.dumps(metadata))
@@ -146,7 +146,7 @@ def test_edc_cli_value_report_catalog_and_no_html(tmp_path, monkeypatch, capsys)
     from edc.execution.cli import main
 
     class Plugin:
-        spec = AlgorithmSpec('test__native', '1', 'native', 'test', 'synthetic', category='value')
+        spec = AlgorithmSpec('test__native', '1', 'native', 'test', 'synthetic', category='task_value')
 
         def run(self, context, params):
             context.write_result('provenance.json', {'synthetic': True})
@@ -194,3 +194,17 @@ def test_invalid_scope_does_not_release_or_break_the_report(tmp_path, scope):
         {'assessment_complete': True, 'verdict': 'PASS', 'assessment_scope': scope}])
     assert not record_complete(record)
     assert '评估未完成' in render(output, root)
+
+
+def test_historical_mixed_run_can_render_both_categories(tmp_path):
+    output, root, _, records = setup_run(tmp_path, [{'assessment_complete': True, 'score': 42}], mixed=True)
+    run_file = root / 'run.json'
+    metadata = json.loads(run_file.read_text())
+    metadata['algorithms'][0]['category'] = 'value'
+    metadata['algorithms'][1]['category'] = 'quality'
+    run_file.write_text(json.dumps(metadata))
+    original = (run_file.read_bytes(), records.read_bytes())
+
+    html = render(output, root, mixed=True)
+    assert '质检报告' in html and '任务价值算法结果' in html and '原生分数：42' in html
+    assert (run_file.read_bytes(), records.read_bytes()) == original

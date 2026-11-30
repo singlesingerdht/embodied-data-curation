@@ -7,8 +7,8 @@ import numpy as np
 import pytest
 
 cv2 = pytest.importorskip('cv2')
-from edc.algorithms.value.algorithms.Progress_Stagnation_Attribution import evaluator
-from edc.algorithms.value.algorithms.Progress_Stagnation_Attribution.timeline import FrameTimeline
+from edc.algorithms.task_value.algorithms.Progress_Stagnation_Attribution import evaluator
+from edc.algorithms.task_value.algorithms.Progress_Stagnation_Attribution.timeline import FrameTimeline
 from edc.data.ir.dataset import open_dataset
 from edc.execution.frames import inspect_frames
 

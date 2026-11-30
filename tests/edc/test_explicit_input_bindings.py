@@ -8,8 +8,8 @@ import pytest
 from edc import open_dataset, recommend, run
 from edc.execution.runner import Context
 from edc.data.ir.dataset import Channel, Episode
-from edc.algorithms.quality.adapters.cpu import builtins, preflight
-from edc.algorithms.quality.adapters.selection import ChannelSelection
+from edc.algorithms.data_quality.adapters.cpu import builtins, preflight
+from edc.algorithms.data_quality.adapters.selection import ChannelSelection
 
 
 def plugin(name):
@@ -78,7 +78,7 @@ def test_explicit_action_rejects_command_instead_of_feedback(tmp_path):
 
 
 def test_source_frame_mode_never_encodes_or_applies_container_metrics(tmp_path,monkeypatch):
-    from edc.algorithms.quality.algorithms.Video_Integrity.inputs import assess
+    from edc.algorithms.data_quality.algorithms.Video_Integrity.inputs import assess
     c=Channel('/chest/rgb','rgb',[],4,'source.mcap',image_available=True,
         representation={'camera_role':'chest','camera_role_status':'confirmed'})
     def forbidden(*args,**kwargs):raise AssertionError('Source-frame path must not materialize video')
@@ -95,8 +95,8 @@ def test_source_frame_mode_never_encodes_or_applies_container_metrics(tmp_path,m
 
 
 def test_video_path_uses_robot_camera_role_and_single_evidence_input(tmp_path,monkeypatch):
-    from edc.algorithms.quality.algorithms.Video_Integrity.inputs import assess
-    from edc.algorithms.quality.algorithms.Video_Integrity import method
+    from edc.algorithms.data_quality.algorithms.Video_Integrity.inputs import assess
+    from edc.algorithms.data_quality.algorithms.Video_Integrity import method
     c=Channel('/misleading/wrist/head','rgb',[],4,'source.mcap',image_available=True,
         representation={'camera_role':'chest','camera_role_status':'confirmed'})
     seen=[]
@@ -131,7 +131,7 @@ def test_materialized_video_reused_for_evidence_and_other_algorithm(tmp_path):
 @pytest.mark.parametrize('step',[1,3])
 def test_same_pixels_frame_entry_matches_existing_video_detector(tmp_path,step):
     import cv2
-    from edc.algorithms.quality.algorithms.Video_Integrity.frame_quality import FrameQualityDetector
+    from edc.algorithms.data_quality.algorithms.Video_Integrity.frame_quality import FrameQualityDetector
     path=tmp_path/'sample.avi';writer=cv2.VideoWriter(str(path),cv2.VideoWriter_fourcc(*'MJPG'),30,(64,48))
     rng=np.random.default_rng(3)
     for i in range(40):writer.write(rng.integers(0,256,(48,64,3),dtype=np.uint8))
@@ -150,7 +150,7 @@ def test_same_pixels_frame_entry_matches_existing_video_detector(tmp_path,step):
     ([],2),([{'index':1,'image':np.zeros((4,4,3),dtype=np.uint8)}],1),
     ([{'index':0,'image':np.zeros((4,4),dtype=np.uint16)}],1)])
 def test_bad_source_frames_fail_instead_of_quality_pass(frames,count):
-    from edc.algorithms.quality.algorithms.Video_Integrity.frame_quality import FrameQualityDetector
+    from edc.algorithms.data_quality.algorithms.Video_Integrity.frame_quality import FrameQualityDetector
     with pytest.raises(ValueError):FrameQualityDetector().detect_frames(frames,count)
 
 
@@ -192,7 +192,7 @@ def test_materialized_original_video_keeps_evidence_and_frame_boundaries(tmp_pat
 
 
 def test_frame_decode_failure_is_neutral_and_isolated_per_channel(tmp_path):
-    from edc.algorithms.quality.algorithms.Video_Integrity.inputs import assess
+    from edc.algorithms.data_quality.algorithms.Video_Integrity.inputs import assess
     channels={n:Channel(n,'rgb',[],2,'source.mcap',image_available=True) for n in ('broken','good')}
     def frames(name):
         if name=='broken':raise ValueError('corrupt source image')
@@ -202,5 +202,6 @@ def test_frame_decode_failure_is_neutral_and_isolated_per_channel(tmp_path):
     assert len(reports)==2
     assert reports[0]['processing_status']=='processing_error'
     assert reports[0]['score'] is None and reports[0]['passed'] is None
-    assert reports[0]['verdict']=='NOT_APPLICABLE' and 'error' in reports[0]['ir_unavailable']
+    assert reports[0]['verdict'] is None and 'error' in reports[0]['ir_unavailable']
+    assert reports[0]['assessment_complete'] is False
     assert reports[1]['frame_quality']['real_frames']==2

@@ -9,10 +9,10 @@ import pytest
 from edc.data.ir.metadata import TopicInfo
 from edc.data.ir.dataset import open_dataset
 from edc.robots.profiles import load_profile
-from edc.algorithms.quality.adapters.cpu import builtins, preflight
-from edc.algorithms.quality.algorithms.Structure_Check.structure_check import check_camera_configuration
-from edc.algorithms.quality.algorithms.Structure_Check.method import assess as structure_assess
-from edc.algorithms.quality.algorithms.Numeric_Check.numeric_check import check_joint_anomaly
+from edc.algorithms.data_quality.adapters.cpu import builtins, preflight
+from edc.algorithms.data_quality.algorithms.Structure_Check.structure_check import check_camera_configuration
+from edc.algorithms.data_quality.algorithms.Structure_Check.method import assess as structure_assess
+from edc.algorithms.data_quality.algorithms.Numeric_Check.numeric_check import check_joint_anomaly
 
 
 def plugin(name):
@@ -160,7 +160,7 @@ def test_missing_headers_never_fallback_or_drop_rows():
 
 
 def test_dedup_observes_short_runs_and_preserves_legacy_scoring_boundary():
-    from edc.algorithms.quality.algorithms.Dedup_Check.dedup_check import check_timestamp_dedup
+    from edc.algorithms.data_quality.algorithms.Dedup_Check.dedup_check import check_timestamp_dedup
     short=check_timestamp_dedup([0,.1,.1,.2])
     assert short['duplicate_count']==0 and short['extra_duplicate_count']==1
     r=check_timestamp_dedup([0,.1,.1,.1,.1,.1,.2])
@@ -196,7 +196,7 @@ def test_ros_reader_zero_header_is_unavailable_with_exact_raw_evidence(tmp_path,
 
 
 def test_static_text_excluded_from_native_cadence():
-    from edc.algorithms.quality.algorithms.Check_Timestamp.cadence import cadence_report
+    from edc.algorithms.data_quality.algorithms.Check_Timestamp.cadence import cadence_report
     from edc.data.ir.dataset import Channel
     t=TopicInfo('/instruction_data',msg_type='std_msgs/msg/String',count=1)
     c=Channel(t.name,'other',[],1,'')

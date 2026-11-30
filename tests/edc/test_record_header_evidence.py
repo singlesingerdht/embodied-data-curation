@@ -2,7 +2,7 @@
 from types import SimpleNamespace
 import pytest
 from edc.data.ir.dataset import Channel
-from edc.algorithms.quality.shared.record_header import paired_time_evidence, evidence_sentences
+from edc.algorithms.data_quality.shared.record_header import paired_time_evidence, evidence_sentences
 
 
 def episode(deltas):

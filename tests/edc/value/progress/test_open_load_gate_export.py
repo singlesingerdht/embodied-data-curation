@@ -8,7 +8,7 @@ evidence the event becomes an unconfirmed_drop_by_release REVIEW.
 import json
 from pathlib import Path
 
-from edc.algorithms.value.algorithms.Progress_Stagnation_Attribution.decision_export_v4 import convert_progress_episode
+from edc.algorithms.task_value.algorithms.Progress_Stagnation_Attribution.decision_export_v4 import convert_progress_episode
 
 
 def _episode(tmp_path: Path, attr: dict, evaluation: dict, raw_current: float | None,

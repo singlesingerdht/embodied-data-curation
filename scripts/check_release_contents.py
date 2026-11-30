@@ -14,6 +14,11 @@ def forbidden_reason(name):
            for i in range(len(parts) - 1)) or any(
             part == 'edc_value' or part.startswith('edc_value_assessment') for part in parts):
         return 'local value plugin'
+    if any(parts[i:i + 2] == ('edc', 'algorithms') and parts[i + 2] in {'quality', 'value'}
+           for i in range(len(parts) - 2)):
+        return 'retired algorithm package'
+    if 'View_Coverage' in parts:
+        return 'retired standalone lens-smudge algorithm'
     if path.name == 'STATUS.md' or any(fnmatchcase(path.name, pattern) for pattern in (
             '*_INTEGRATION_PLAN_*.md', '*_MIGRATION_PLAN_*.md', '*_VALIDATION_*.md')):
         return 'internal work record'
@@ -46,7 +51,7 @@ def check_release(root, dist):
                       if (reason := forbidden_reason(name)))
     # Discover owned implementations from source; every published method must
     # carry its callable entry, origin statement and user documentation.
-    value_root = root / 'src/edc/algorithms/value/algorithms'
+    value_root = root / 'src/edc/algorithms/task_value/algorithms'
     expected = [p.parent.name for p in value_root.glob('*/algorithm.py')]
     for archive in archives:
         if archive.suffix == '.whl':
@@ -57,7 +62,7 @@ def check_release(root, dist):
                 names = package.getnames()
         for method in expected:
             for resource in ('algorithm.py', 'SOURCE.json', 'README.md', 'README.zh-CN.md'):
-                suffix = f'edc/algorithms/value/algorithms/{method}/{resource}'
+                suffix = f'edc/algorithms/task_value/algorithms/{method}/{resource}'
                 if not any(name.endswith('/' + suffix) or name == suffix for name in names):
                     errors.append(f'{archive.name}: missing built-in resource {method}/{resource}')
         errors.extend(f'{archive.name}: bundled model or data {name}' for name in names

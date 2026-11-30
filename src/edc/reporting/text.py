@@ -4,7 +4,7 @@ import html
 import re
 
 def algorithm_names():
-    """算法 id → 报告里显示的名字：各算法 spec 里写的 name（内置十项是中文名，新算法用它自己写的）。"""
+    """算法 id → 报告里显示的名字：各算法 spec 里写的 name（内置九项是中文名，新算法用它自己写的）。"""
     from edc.algorithms.registry import algorithms
     return {ident: plugin.spec.name or ident for ident, plugin in algorithms().plugins.items()}
 
@@ -24,7 +24,7 @@ def reports(record):
 
 
 def findings(item, *, include_time_evidence=True):
-    from edc.algorithms.quality.shared.record_header import evidence_sentences
+    from edc.algorithms.data_quality.shared.record_header import evidence_sentences
     result = evidence_sentences(item.get('record_header_differences')) if include_time_evidence else []
     if item.get('supplemental_verdict') == 'DO_NOT_USE':
         result.append('动作指令超出已确认的独立限位：筛选建议排除，原算法评分保留。')

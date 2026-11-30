@@ -29,14 +29,10 @@ JSON `record_header_differences` retains the full statistics; individual evidenc
 
 > /arm, message 151: time difference 500 ms (typical 20 ms, deviation +480 ms)
 
-Batch HTML retains its four columns. Each algorithm cell shows its judgment, short note, and reasons for non-pass results; it adds no checked-item details, standalone time-difference table, scope description, or duplicate table for missing paired times.
-Median values, difference ranges, source rows, thresholds, over-threshold messages, and the complete input scope remain in JSON. Rendering does not rewrite records, scores, or quality judgments.
-Reports retain existing labels and judgment rules, without adding labels such as “undetermined” or “evaluation incomplete,” or artificial failure examples. Actual execution errors retain their reasons.
+HTML summarizes each algorithm's judgment, score and reason, with execution failures and incomplete checks identified separately. Full time-difference statistics, source rows, thresholds and input scope remain in JSON, discoverable through `catalog.json`. Time-difference evidence supports review without adding a score or release condition.
 
-In a controlled synthetic ROS2 MCAP comparison, both the normal input and the input with one spike scored 99.844 for timestamps, 100 for synchronization, and 100 for root-cause analysis.
-These values only show that the added evidence did not change scores for that synthetic input; they are neither real-robot validation nor performance metrics.
-A fixed 2 s difference is still reported by existing logic; its added deviation is 0, so a stable offset is not presented as a local spike.
-See the [scope result example](../examples/arm_scope_after.json).
+A fixed 2 s difference has zero deviation from its median; a stable offset and a local spike are different observations.
+The [synthetic arm-scope example](../examples/arm_scope.json) illustrates selected and unchecked fields. Its paths are placeholders.
 
 ## Arm scope: data declarations and algorithm selection
 

@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from edc.algorithms.quality.adapters.results import to_result
+from edc.algorithms.data_quality.adapters.results import to_result
 
 EXAMPLE = Path(__file__).resolve().parents[2] / 'examples/plugins/algorithm'
 

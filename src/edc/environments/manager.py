@@ -132,7 +132,8 @@ def create(profile, components, *, target, python, edc_wheel, sources=()):
         _run([worker, '-m', 'pip', 'install', 'pip==25.3'], log=log)
         requirements = evidence / 'requirements.txt'
         requirements.write_text('\n'.join(data['requirements']) + '\n')
-        install = [wheel.as_uri()] + [f'{name} @ {Path(item["path"]).as_uri()}' for name, item in data['sources'].items()]
+        # Recipe keys identify components; upstream distribution names can differ (sam2 -> SAM-2).
+        install = [wheel.as_uri()] + [Path(item['path']).as_uri() for item in data['sources'].values()]
         _run([worker, '-m', 'pip', 'install', '--report', evidence / 'install-report.json',
               '-r', requirements, *install], log=log)
         if data['transformers_patch']:

@@ -6,7 +6,7 @@
 from pathlib import Path
 import unittest
 
-from edc.algorithms.value.algorithms.Progress_Stagnation_Attribution.evaluator import (
+from edc.algorithms.task_value.algorithms.Progress_Stagnation_Attribution.evaluator import (
     FilterConfig,
     SubtaskTrajectoryEvaluator,
 )

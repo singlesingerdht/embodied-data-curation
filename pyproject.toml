@@ -31,8 +31,8 @@ namespaces = true
 "edc.data" = ["channel_registry.yaml"]
 "edc.environments" = ["profiles.json"]
 
-"edc.algorithms.value.algorithms.Initial_State_Distribution" = ["SOURCE.json", "*.yaml", "*.json", "*.md", "LICENSE*"]
-"edc.algorithms.value.algorithms.Initial_Placement_Assessment" = ["*.json", "*.md"]
-"edc.algorithms.value.algorithms.Hand_Intervention" = ["*.md"]
-"edc.algorithms.value.algorithms.Progress_Stagnation_Attribution" = ["SOURCE.json", "*.yaml", "*.json", "*.md", "LICENSE*"]
+"edc.algorithms.task_value.algorithms.Initial_State_Distribution" = ["SOURCE.json", "*.yaml", "*.json", "*.md", "LICENSE*"]
+"edc.algorithms.task_value.algorithms.Initial_Placement_Assessment" = ["*.json", "*.md"]
+"edc.algorithms.task_value.algorithms.Hand_Intervention" = ["*.md", "SOURCE.json"]
+"edc.algorithms.task_value.algorithms.Progress_Stagnation_Attribution" = ["SOURCE.json", "*.yaml", "*.json", "*.md", "LICENSE*"]
 

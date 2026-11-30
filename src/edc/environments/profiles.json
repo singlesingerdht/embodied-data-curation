@@ -64,11 +64,13 @@
           ],
           "requirements": [
             "av>=14,<17",
+            "h5py>=3.8,<4",
             "mcap>=1.1",
             "rosbags>=0.10"
           ],
           "imports": [
             "sam2.build_sam",
+            "h5py",
             "transformers.models.qwen3_vl",
             "transformers.models.grounding_dino",
             "mcap",

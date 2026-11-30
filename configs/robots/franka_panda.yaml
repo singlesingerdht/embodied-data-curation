@@ -1,5 +1,5 @@
 # franka_panda：Franka Emika Panda 单臂 + 二指夹爪
-# 数据：robomimic（robosuite 仿真），/mnt/public/datasets/robomimic/datasets/<任务>/<ph|mh>/low_dim.hdf5
+# 数据：robomimic（robosuite 仿真），目录布局为 datasets/<任务>/<ph|mh>/low_dim.hdf5
 #   一个 hdf5 里有多条演示（data/demo_0、data/demo_1……），每条一个子组；20 Hz 控制，没有采集时间
 
 robot:

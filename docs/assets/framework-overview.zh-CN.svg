@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc">
 <title id="title">EDC：让需求决定数据如何进化</title>
-<desc id="desc">用户需求指导当前质量检查及待接入的任务与策略评估。自动化与有理有据共同支撑整理过程；完整自主反馈是长期目标。</desc>
+<desc id="desc">用户需求指导数据质量检查与任务价值评估，策略价值层暂时预留。自动化与有理有据共同支撑整理过程；完整自主反馈是长期目标。</desc>
 <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L6,3 L0,6" fill="none" stroke="#68899b" stroke-width="1.4"/></marker></defs>
 <rect width="1600" height="900" rx="22" fill="#ffffff"/>
 <text x="48" y="44.0" font-family="WenQuanYi Zen Hei, sans-serif" font-size="21" font-weight="700" fill="#087f78">EDC / 以用户需求驱动数据进化</text>

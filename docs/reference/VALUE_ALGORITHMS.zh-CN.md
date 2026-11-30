@@ -1,15 +1,17 @@
-# 内置价值算法
+# Task Value（任务价值）
 
 [English](VALUE_ALGORITHMS.md) · [算法运行](../how-to/RUN_AND_SELECT.zh-CN.md) · [算法接入与内化](../how-to/ALGORITHM_INTEGRATION.zh-CN.md)
 
-价值算法保留原分布、事件和实验估值，不生成跨算法总分，也不自动判为质量通过。各算法须显式选择，十项质量算法的默认集合和顺序不变。
+`task_value` 包含首帧摆放检查、初始状态分布、任务进度归因和人手干预检测。按 ID 选择算法，每项分别保存分布、评分或事件以及对应证据。
 
-| ID | 粒度 | 实际计算 |
-|---|---|---|
-| Initial_Placement_Assessment | 轨迹 | 首帧 RGB 与 SOP 九宫格摆放要求，输出每个物体的 SOP 格子、实际格子与是否报警 |
-| Initial_State_Distribution | 数据集 | SAM3 初始帧检测、二维分布；显式开启的深度几何 |
-| Progress_Stagnation_Attribution | 轨迹 | GRM 进度、回退／停滞归因，显式启用的 v8 建议 |
-| Hand_Intervention | 轨迹 | 人手入镜、接触或移动物体的时间段，确认／需复核结论与证据拼图 |
+| 算法与调用 ID | 粒度 | 输入 | 原生输出 |
+|---|---|---|---|
+| [首帧摆放检查](#initial-placement) `Initial_Placement_Assessment` | 轨迹 | 首帧 RGB、SOP 九宫格要求、Grounding DINO 与 SAM2；新物体名可用 Qwen3-VL 翻译 | 每个物体的要求格子与实际格子、位置偏差、通过／未通过／需复核及首帧证据 |
+| [初始状态分布](#initial-state-distribution) `Initial_State_Distribution` | 数据集 | 可比较相机／场景内的初始 RGB 帧、目标类别与 SAM3 权重；深度可选 | 检测、网格分布、熵、有效轨迹比例、原生评分、热力图；可选空间状态 |
+| [任务进度与停滞归因](#progress-attribution) `Progress_Stagnation_Attribution` | 轨迹 | 三视角图片序列、样本与时间映射、任务及子任务、物理信号与标定、GRM 权重 | 子任务进度曲线、回退／停滞归因、各分支完成情况；显式启用的 v8 建议 |
+| [人手干预检测](#hand-intervention) `Hand_Intervention` | 轨迹 | RGB 视角、可用时间轴、任务说明与本地 Qwen3-VL 权重 | 干预候选与复核事件、通过／未通过／需复核、理由及证据拼图 |
+
+以上四项属于第二层 `task_value`，实现在 `src/edc/algorithms/task_value/algorithms/`。[视频完整性中的镜头污渍检测](ALGORITHMS.zh-CN.md#video-integrity)属于第一层 `data_quality`。[Sobol 补覆盖](#sobol-coverage)是另行安装的本地可选插件，不计入四项内置算法。第三层 [Policy Value（策略价值）](POLICY_VALUE.zh-CN.md) 为 Shapley 策略价值预留，当前未注册可调用算法；增强与编辑目录也仅为预留。
 
 ## 安装与调用
 
@@ -41,6 +43,7 @@ with edc.open_dataset('/path/to/dataset', profile=profile) as dataset:
 
 参数遵守各 AlgorithmSpec.parameter_schema，推荐和执行使用同一套参数。
 
+<a id="initial-state-distribution"></a>
 ## 初始状态分布
 
 ### 安装环境和下载 SAM3
@@ -306,6 +309,7 @@ edc run /path/to/pourtea-episode \
 仓库提供配置与运行步骤，不附带这条真实轨迹；需由数据持有者在本机提供。运行后按上面的完成条件检查，并对照 `attribution_report.txt` 中的原始帧／源时间查看画面。GRM 回退候选不等于已确认空抓；七维 RMS 也可能受机械臂运动影响。`assessment_complete` 表示所选分支已执行且证据满足要求，不能证明每个归因标签准确。误报和漏报应通过画面复核，不以修改阈值强行复现某个标签。
 
 
+<a id="progress-attribution"></a>
 ## 任务进度与停滞归因
 
 EDC 提供三路原始 RGB 图片，`views` 将 `cam_high`、`cam_left_wrist`、`cam_right_wrist` 绑定到实际通道。`Episode.iter_frames()` 直接读取图片或解码视频；两种存储都向 GRM 提供相同的参考图与前后图像组，仅按需缓存原始图片为 PNG。`frame_interval: 10` 始终表示每隔十个参考帧取样，与播放帧率无关。
@@ -361,20 +365,85 @@ Gemini 自动分段需显式配置 method: gemini、model、api_key_env、allow_
 
 ## 证据与失败
 
-EDC 生成 edc_record_v1、catalog.json 和 artifacts。数据集方法通常写 artifacts/dataset/，逐轨迹位置以文件清单为准。模型初始化前保存 provenance.json：参数、源码／模型指纹、依赖和来源。初始化或后续失败保留已有证据；来源读取／写入失败不启动模型。processing_error、未完成、使用建议分离，失败不能改为通过或自动排除。
+EDC 生成 `edc_record_v1`、`catalog.json` 和 `artifacts`。数据集方法通常写 `artifacts/dataset/`，逐轨迹位置以文件清单为准。四项任务价值算法均在模型初始化前保存 `provenance.json`，包含参数、源码／模型指纹、依赖和来源；来源读取／写入失败不启动模型。各算法发生异常时保留已写出的证据；处理失败、未完成和使用建议分离，失败不能改为通过或自动排除。
 
 ## HTML 结果报告
 
 `edc run` 默认生成简洁的 `report.html`：算法、对象、原生分数、判定、执行状态、简短理由和详细结果链接。通过／未通过沿用算法已有判定；未配置通过阈值时显示“未设判定”，缺信息则显示“未完成”。曲线、热力图、视频和候选明细保留在原始输出中，不在 HTML 展开，也不为报告额外生成视频。`catalog.json` 指向各次运行的 HTML；`--no-html` 可关闭 HTML，JSON 与证据仍保留。分享报告时保留整个输出目录，以保持相对链接有效。
 
+<a id="initial-placement"></a>
 ## 首帧摆放检查
 
 检查首帧里 SOP 写的物体是否放在 SOP 指定的桌面九宫格。Grounding DINO 框出桌子、SAM2 抠出桌面，拟合远边、用 near_y／spread 补上画面外的近边，透视后均分 3×3；物体框底边中点落在哪一格就是实际位置。任一物体差 2 格及以上、或 2 个及以上物体各差 1 格判未通过（FAIL）；首帧里找不到桌子判需复核。扁平／大件物体和同名物体不判。
 
-SOP 要求优先取数据集 metadata 的 `diversity`，否则读源 MCAP 里的 `sop_topic`（默认 `/diversity_data`）。物体名翻译缓存在算法目录的 `object_names.json`，可人工修改。参数、输出和江西数据上的验证结果见[算法说明](../../src/edc/algorithms/value/algorithms/Initial_Placement_Assessment/README.zh-CN.md)。
+SOP 要求优先取数据集 metadata 的 `diversity`，否则读源 MCAP 里的 `sop_topic`（默认 `/diversity_data`）。随包词表 `object_names.json` 只读；新物体名翻译保存在本次运行的 `object-names.json`。参数、输出和使用边界见[算法说明](../../src/edc/algorithms/task_value/algorithms/Initial_Placement_Assessment/README.zh-CN.md)。
 
+在已适配数据的机器人 YAML 中加入以下 `checks`，替换模型路径和相机名，保留原通道与时间声明。安装与权重下载见[场景模型运行指南](../how-to/SCENE_MODELS.zh-CN.md)；本算法在执行 `edc` 的环境中运行，需在该环境安装相同版本的 EDC、SAM2、Torch、Transformers 和图片读取依赖。
+
+```yaml
+checks:
+  Initial_Placement_Assessment:
+    channel: rgb/head
+    detector: /path/to/models/grounding-dino-tiny
+    segmenter: /path/to/models/sam2.1_hiera_small.pt
+    segmenter_config: configs/sam2.1/sam2.1_hiera_s.yaml
+    model: /path/to/models/Qwen3-VL  # 翻译新的 SOP 物体名时使用
+    sop_topic: /diversity_data
+    near_y: 1.10
+    spread: 1.25
+```
+
+```bash
+edc run /path/to/episode.mcap \
+  --robot /path/to/robot-scene.yaml \
+  --algorithm Initial_Placement_Assessment \
+  --output /path/to/results/initial-placement
+```
+
+通过 `catalog.json` 查找该轨迹的 `result.json` 和 `initial_frame.jpg`。结果包含 `verdict`、`reason`、`assessment_complete`、`sop_diversity`，以及已检测并参与比较的物体的 `sop_cell`、`actual_cell`、`cells_off`、`score`、`box`。`score` 是目标检测置信度，位置偏差用 `cells_off` 表示。未找到桌面、要求检查的物体未检出、被跳过或位置规则不支持时，评估未完成，不能显示完整通过；已确认的位置违规仍保留 FAIL。`coverage` 列出已检查与未完成的物体。缺少 SOP 时报告缺输入。换机位或桌面后应核对 `near_y`、`spread`，并查看哪些物体未参与判定。
+
+<a id="hand-intervention"></a>
 ## 人手干预检测
 
 检查多路相机里有没有人的手／手臂新进入任务区，或碰到、移动任务物体。12 秒一个窗口把每路相机抽帧拼图，交给本地 Qwen3-VL 列候选；相近候选合并后再用更密的帧复核为确认／需复核／排除。有确认判未通过（FAIL），只有需复核或某窗口模型没答出有效结果判需复核。不需要深度、内参和手臂标定。
 
-方法取自原四事件安全检测（v62）的人手部分，去掉了碰撞、洒漏、盖子跌落和几何输入。参数、输出和江西数据上的验证结果见[算法说明](../../src/edc/algorithms/value/algorithms/Hand_Intervention/README.zh-CN.md)。
+本方法只检查人手干预，不检查碰撞、洒漏或盖子跌落。参数、输出和使用边界见[算法说明](../../src/edc/algorithms/task_value/algorithms/Hand_Intervention/README.zh-CN.md)。
+
+使用已安装 `scene` 模型依赖的 EDC 环境，在机器人 YAML 中配置实际可用的相机和本地模型：
+
+```yaml
+checks:
+  Hand_Intervention:
+    views: {head: rgb/head, left_wrist: rgb/wrist/left, right_wrist: rgb/wrist/right}
+    model: /path/to/models/Qwen3-VL
+    task: 将杯子放到指定位置  # 不填时读取 task_topic
+    task_topic: /instruction_data
+    window_seconds: 12
+    scan_fps: 2
+    review_fps: 4
+```
+
+```bash
+edc run /path/to/episode.mcap \
+  --robot /path/to/robot-scene.yaml \
+  --algorithm Hand_Intervention \
+  --output /path/to/results/hand-intervention
+```
+
+`scan_fps`、`review_fps` 控制模型抽帧密度，不要求原始视频采用该帧率。画面由 `Episode.iter_frames()` 提供；输入需有可用时间，多视角联合使用须有共同 clock 或明确映射。缺少配置的某个视角时使用其余视角，并在 `missing_views` 与理由中注明；缺失视角、不可比较的 clock 或时间覆盖不完整都会令整体评估未完成。扫描覆盖可比较视角的完整时间范围，不按最短视角截断。`input-mapping.json` 保留原始帧、时间和覆盖信息。
+
+`result.json` 包含整条轨迹的 `verdict`、`reason`、`assessment_complete`、`events`、`scan_failures` 和实际使用视角。事件包含起止秒、`confirmed`／`needs_review`／`rejected`、相关物体及画面依据；未排除事件的拼图保存为 `eventNN_K.jpg`。`scan-responses.json`、`scan-results.json`、`review-results.json` 保留原始回答与事件。扫描或复核没有有效模型回答时，`assessment_complete` 为 `false`，已有事件与证据仍保留。通过 `catalog.json` 查找这些文件，在 `report.html` 查看简洁结论；背景行人、遮挡和疑似接触需要结合拼图复核。
+
+<a id="sobol-coverage"></a>
+## Sobol 补覆盖（本地可选插件）
+
+`edc__Initial_State_Coverage` 属于 `task_value`，需单独取得并安装本地插件。框架公开源码与安装包不包含其实现；仅安装 EDC 时，`edc algorithms` 不会列出它。已有插件源码时，在运行 EDC 的环境中安装：
+
+```bash
+python -m pip install --no-deps /path/to/local-coverage-plugin
+edc algorithms
+```
+
+输入为初始画面、SOP 允许摆放区域、相机标定、参考轨迹及明确的物体绑定；模型提取另需 SAM3／深度模型与对应依赖。`operation: prepare` 生成配置页面，`recommend` 生成补采建议，`compare` 比较已采摆放与建议。真机模式用 Sobol 生成候选，仿真模式用均匀随机采样，再按覆盖距离选择建议。输出配置、已观察摆放、候选／建议及预览页面，均由 `catalog.json` 发现。
+
+工作流选择此插件时使用 `kind: task_value`。建议不是已采示范，不进入 `Initial_State_Distribution` 的评分；预览或建议生成成功也不等于完整价值评估。插件来源与许可需单独核实。

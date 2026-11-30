@@ -7,9 +7,9 @@ import pytest
 
 from edc.data.ir.dataset import open_dataset
 from edc.robots.card import compile_card
-from edc.algorithms.value.algorithms.Progress_Stagnation_Attribution.algorithm import physical_inputs
-from edc.algorithms.value.algorithms.Progress_Stagnation_Attribution.physical_features import PhysicalFeatures
-from edc.algorithms.value.algorithms.Progress_Stagnation_Attribution.cache import finalize_cache
+from edc.algorithms.task_value.algorithms.Progress_Stagnation_Attribution.algorithm import physical_inputs
+from edc.algorithms.task_value.algorithms.Progress_Stagnation_Attribution.physical_features import PhysicalFeatures
+from edc.algorithms.task_value.algorithms.Progress_Stagnation_Attribution.cache import finalize_cache
 from edc.reporting.results import write_json
 
 
@@ -95,7 +95,7 @@ def test_cache_finalization_references_and_original_files(tmp_path, keep):
 
 def test_optional_video_failure_retains_native_prediction_and_cache(tmp_path, monkeypatch):
     from test_worker import prepared_request, install_double, Model
-    from edc.algorithms.value.algorithms.Progress_Stagnation_Attribution import worker, evaluator
+    from edc.algorithms.task_value.algorithms.Progress_Stagnation_Attribution import worker, evaluator
     request = prepared_request(tmp_path); request['params']['export_video'] = True
     install_double(monkeypatch, Model())
     def fail(*args):
@@ -109,7 +109,7 @@ def test_optional_video_failure_retains_native_prediction_and_cache(tmp_path, mo
 
 def test_incomplete_candidates_have_conclusions_without_fabricated_normality(tmp_path, monkeypatch):
     from test_worker import prepared_request, install_double, Model
-    from edc.algorithms.value.algorithms.Progress_Stagnation_Attribution import worker
+    from edc.algorithms.task_value.algorithms.Progress_Stagnation_Attribution import worker
     request = prepared_request(tmp_path)
     data = json.loads((tmp_path/'physical-signals.json').read_text())
     data['arms'] = {'left': {}, 'right': {}}
@@ -129,8 +129,8 @@ def test_incomplete_candidates_have_conclusions_without_fabricated_normality(tmp
 
 
 def test_native_relative_gripper_uses_original_scale_and_event_rules():
-    from edc.algorithms.value.algorithms.Progress_Stagnation_Attribution.signals import hand_rule_values
-    from edc.algorithms.value.algorithms.Progress_Stagnation_Attribution.attributor import detect_grip_events
+    from edc.algorithms.task_value.algorithms.Progress_Stagnation_Attribution.signals import hand_rule_values
+    from edc.algorithms.task_value.algorithms.Progress_Stagnation_Attribution.attributor import detect_grip_events
     raw = np.r_[np.zeros(10), np.linspace(0, 2.16, 30), np.linspace(2.16, .2, 30), np.full(10, .2)]
     cfg = {'grip_mode': 'native_relative', 'calibration_status': 'confirmed',
            'opening_direction': 'increasing', 'direction_reference': 'synthetic fixture'}
@@ -148,7 +148,7 @@ def test_native_relative_gripper_uses_original_scale_and_event_rules():
 
 def test_attribution_preserves_task_identity_at_shared_boundary(tmp_path, monkeypatch):
     from types import SimpleNamespace as NS
-    from edc.algorithms.value.algorithms.Progress_Stagnation_Attribution import attributor as module
+    from edc.algorithms.task_value.algorithms.Progress_Stagnation_Attribution import attributor as module
     seen = []
     class Analyzer:
         def __init__(self, *args, **kwargs): pass
@@ -196,7 +196,7 @@ def test_cache_delete_failure_is_visible_and_reference_retained(tmp_path, monkey
 
 
 def test_text_report_links_full_mapping_without_dumping_it(tmp_path):
-    from edc.algorithms.value.algorithms.Progress_Stagnation_Attribution.reporting import write_text_report
+    from edc.algorithms.task_value.algorithms.Progress_Stagnation_Attribution.reporting import write_text_report
     data = {'assessment_complete': False, 'rule_version': 'fixture',
         'physical_component': {'status': 'incomplete'}, 'candidates': [{
         'candidate_id': 'task_0:regression:0', 'description': 'synthetic',

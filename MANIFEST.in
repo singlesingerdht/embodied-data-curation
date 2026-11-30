@@ -1,6 +1,9 @@
 include README.md README.zh-CN.md CONTRIBUTING.md AGENTS.md
 recursive-include src/edc *.py *.yaml *.md SOURCE.json LICENSE*
 include src/edc/environments/profiles.json
+include src/edc/algorithms/policy_value/algorithms/.gitkeep
+include src/edc/algorithms/augmentation/algorithms/.gitkeep
+include src/edc/algorithms/editing/algorithms/.gitkeep
 recursive-include configs *.yaml *.json *.urdf
 recursive-include examples *.py *.toml
 recursive-include tests *.yaml
@@ -15,6 +18,7 @@ prune examples/plugins/reader/build
 global-exclude *.egg-info
 
 recursive-include docs *.md *.svg *.json
+include docs/assets/framework-overview.png docs/assets/framework-overview.zh-CN.png
 include requirements-docs.txt docs/conf.py docs/search-dictionary.txt
 recursive-include docs/_ext *.py
 recursive-include docs/_templates *.html

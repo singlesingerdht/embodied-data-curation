@@ -4,8 +4,8 @@ from collections import Counter
 from pathlib import Path
 
 from edc.algorithms.base import AlgorithmResult, decide
-from edc.algorithms.quality.adapters.cpu import ORDER
-from edc.algorithms.quality.adapters.results import guide
+from edc.algorithms.data_quality.adapters.cpu import ORDER
+from edc.algorithms.data_quality.adapters.results import guide
 from edc.reporting.text import algorithm_names, clean_reason, esc
 
 # Worst first: (word, colour, meaning).

@@ -7,13 +7,13 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from edc.algorithms.value.algorithms.Progress_Stagnation_Attribution.attributor import (
+from edc.algorithms.task_value.algorithms.Progress_Stagnation_Attribution.attributor import (
     EpisodeAttributor,
     GlobalFeatures,
     WindowAnalyzer,
     generate_text_report,
 )
-from edc.algorithms.value.algorithms.Progress_Stagnation_Attribution.timeline import FrameTimeline
+from edc.algorithms.task_value.algorithms.Progress_Stagnation_Attribution.timeline import FrameTimeline
 
 
 def _features(n=200, timeline=None):
