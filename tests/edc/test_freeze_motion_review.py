@@ -1,9 +1,9 @@
-"""Association is evidence only: static/occluded/out-of-view motion has no automatic verdict."""
+"""画面冻结和手臂运动的关联只作证据：静止、遮挡、出画面时的运动都不自动下结论。"""
 from types import SimpleNamespace
 import copy
 import numpy as np
 import pytest
-from edc.algorithms.quality.adapters.video import assess
+from edc.algorithms.data_quality.algorithms.Video_Integrity.inputs import assess
 from edc.algorithms.channel_names import resolve_channel_parameters, channel_parameter_bindings
 from edc.data.ir.dataset import Channel
 from edc.execution.runner import Context
@@ -50,7 +50,7 @@ def fixture(tmp_path, storage='frames', motion='moving', clock='common'):
 
 
 def run_video(ep, tmp_path, params):
-    from edc.algorithms.quality.adapters.selection import ChannelSelection
+    from edc.algorithms.data_quality.adapters.selection import ChannelSelection
     context = Context(None, ep, tmp_path)
     if ep.image_storage('/camera') == 'video':
         context.materialize_video = ep.materialize_video

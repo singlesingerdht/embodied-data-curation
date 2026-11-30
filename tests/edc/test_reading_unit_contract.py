@@ -1,4 +1,4 @@
-"""Cross-format read contracts; synthetic values never stand for real acceptance."""
+"""跨格式的读取约定（时间单位、数值类型、字段语义确认）；合成数据只测约定，不代表真实数据验收。"""
 import copy
 import hashlib
 import json
@@ -13,7 +13,7 @@ import pytest
 from edc import open_dataset
 from edc.data.ir.units import SIDataset, UnitInputError, require_si_field
 from edc.data.readers.timeline import declared_timestamp_unit
-from edc.algorithms.quality.adapters.cpu import builtins, preflight
+from edc.algorithms.data_quality.adapters.cpu import builtins, preflight
 
 
 def profile():
@@ -50,7 +50,7 @@ def test_unconfirmed_timestamp_units_preserve_raw_evidence_and_disable_physics(t
     if declaration != 'omitted': p['timestamp_unit'] = declaration
     with open_dataset(path, profile=p) as dataset:
         with next(dataset.iter_episodes()).opened() as ep:
-            c = ep.channels['joint_pos']; topic = ep.describe_legacy().topics[c.name]
+            c = ep.channels['joint_pos']; topic = ep.raw(c.name)
             assert c.timestamps is None and c.time_source == 'unknown' and c.clock is None
             assert topic.recorded_timestamp_values == raw and topic.recorded_timestamp_unit == 'unknown'
             assert c.time_evidence['timestamp_unit_source'] == 'unconfirmed'

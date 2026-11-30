@@ -1,4 +1,4 @@
-"""Applicability is configuration evidence, never a substitute for algorithm results."""
+"""推荐里的“能不能跑”只是按配置得出的证据，不能代替算法结果。"""
 import copy
 import json
 from pathlib import Path
@@ -93,13 +93,13 @@ def test_explicit_head_tilt_and_extension_split_convert_independently(tmp_path, 
 
 def test_video_preflight_does_not_depend_on_unknown_numeric_units(tmp_path, monkeypatch):
     from edc.data.ir.dataset import Channel
-    from edc.algorithms.quality.adapters.cpu import builtins, preflight
-    VisualQuality = pytest.importorskip('edc.algorithms.quality.adapters.vision', reason='GPU extension is outside CPU distribution').VisualQuality
+    from edc.algorithms.data_quality.adapters.cpu import builtins, preflight
+    VisualQuality = pytest.importorskip('edc.algorithms.data_quality.adapters.vision', reason='GPU extension is outside CPU distribution').VisualQuality
     ep = SimpleNamespace(format='episode', profile={}, selector={}, image_storage=lambda _: 'video', channels={
         'video': Channel('video', 'rgb', [], 60, str(tmp_path / 'video.mp4'), image_available=True),
         'hand': Channel('hand', 'other', ['recorded_values'], 60, '', value_available=True, unit=None)})
-    monkeypatch.setattr('edc.algorithms.quality.adapters.cpu.util.find_spec', lambda _: object())
-    monkeypatch.setattr('edc.algorithms.quality.adapters.cpu.shutil.which', lambda _: '/synthetic/tool')
+    monkeypatch.setattr('edc.algorithms.data_quality.adapters.cpu.util.find_spec', lambda _: object())
+    monkeypatch.setattr('edc.algorithms.data_quality.adapters.cpu.shutil.which', lambda _: '/synthetic/tool')
     video = next(p for p in builtins() if p.spec.id == 'Video_Integrity')
     assert preflight(video, ep) == ('runnable', '')
     status, reason = preflight(VisualQuality(), ep)

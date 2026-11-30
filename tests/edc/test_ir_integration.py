@@ -1,4 +1,4 @@
-"""Behavioral checks across canonical IR, old adapters and public format libraries."""
+"""跨统一读取层（IR）、旧适配器和公开格式库的行为测试：HDF5、ROS、LeRobot、Parquet、MCAP 都能读对，CPU 算法都能跑。"""
 import json
 import sys
 from types import SimpleNamespace
@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 import yaml
 from edc.data.ir.dataset import open_dataset
-from edc.algorithms.quality.adapters.cpu import builtins, preflight
+from edc.algorithms.data_quality.adapters.cpu import builtins, preflight
 from edc.execution.runner import run
 
 
@@ -31,7 +31,7 @@ def test_internal_imports_do_not_mutate_search_path():
     import edc.data.ir.dataset
     import edc.data.ir.dataset
     assert edc.data.ir.dataset.Episode is edc.data.ir.dataset.Episode
-    from edc.algorithms.quality.algorithms.Numeric_Check import run_check
+    from edc.algorithms.data_quality.algorithms.Numeric_Check import method
     assert before == sys.path
 
 
@@ -158,7 +158,7 @@ def test_ros_clocks_values_and_images(tmp_path,backend):
         np.testing.assert_allclose(ep.read_signal('/joint_states','position')[1],[.01,.02])
         assert len(list(ep.iter_frames('/head_rgb')))==40
         if backend != 'ros1':
-            assert ep.describe_legacy().topics['/joint_states'].seqs is None
+            assert ep.raw('/joint_states').seqs is None
     mapping=profile({'*':{'time_source':'acquisition','clock':'robot'}})
     ep=next(open_dataset(source,profile=mapping).iter_episodes())
     with ep.opened():

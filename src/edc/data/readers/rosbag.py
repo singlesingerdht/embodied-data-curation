@@ -1,4 +1,4 @@
-"""Public ROS1/ROS2 reader: storage directories, recorded clocks, lazy payloads."""
+"""ROS1／ROS2 录包读取器：支持存储目录、录下的两种时钟，数据用到时才读。"""
 from pathlib import Path
 import numpy as np
 from .base import DataReader, DependencyMissing
@@ -23,14 +23,6 @@ def _reader(path):
     except ImportError as exc:
         raise DependencyMissing('ROS containers require rosbags') from exc
     return AnyReader(_paths(path))
-
-
-def _header_time(message):
-    header = getattr(message, 'header', None)
-    stamp = getattr(header, 'stamp', None)
-    if stamp is None:
-        return None
-    return float(stamp.sec) + float(stamp.nanosec) * 1e-9
 
 
 def decode_ros_image(message, msgtype, decoders=None):
@@ -149,7 +141,6 @@ class RosBagReader(DataReader):
         return 'frames' if self._topics_cache[name].image_available else 'unknown'
 
     def iter_frames(self, name):
-        from edc.data.readers.video import decode_image
         topic = self._topics_cache[name]
         if not topic.image_available:
             raise ValueError(f'{name}: image decoding unavailable')
@@ -190,7 +181,7 @@ class RosBagReader(DataReader):
         if not files:
             files = [p] if p.is_file() else sorted(p.rglob('*.mcap'))
         mcaps = [f for f in files if f.suffix == '.mcap' and f.exists()]
-        if len(mcaps) == 1:
+        if len(files) == 1 and len(mcaps) == 1:
             from .mcap import McapReader
             r = McapReader()
             r.open(str(mcaps[0]))

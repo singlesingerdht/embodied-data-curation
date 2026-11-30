@@ -277,4 +277,3 @@ class McapReader(DataReader):
                 if idx in want_set:
                     out[idx] = decode_ros_image(m, tn, decoders)
         return out
-

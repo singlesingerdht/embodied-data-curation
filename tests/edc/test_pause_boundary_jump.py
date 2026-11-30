@@ -1,15 +1,32 @@
 """子任务切换跳帧：相机空档前后两帧画面显著变化（frac>0.26）判不合格（图像法）。
 
 另覆盖已弃用的末端位移数值法（_pause_boundary_pose_jumps，3cm）的边界行为，
-该函数保留兼容但不再参与 assess_from_ir 评分。"""
+该函数保留兼容，正式评分使用图像比较。"""
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
-from edc.algorithms.quality.algorithms.Check_Timestamp.run_check import (
+from edc.algorithms.data_quality.algorithms.Check_Timestamp.method import (
     DEFAULT_PAUSE_JUMP_THRESHOLD_M, _detect_pause_windows,
-    _pause_boundary_pose_jumps, _pause_jump_reasons, assess_from_ir)
+    _pause_boundary_pose_jumps, _pause_jump_reasons)
+
+
+from edc.algorithms.data_quality.algorithms.Check_Timestamp import method
+from edc.algorithms.data_quality.algorithms.Check_Timestamp.algorithm import alignment
+
+
+def cameras_of(info):
+    return {name for name, topic in info.topics.items() if topic.modality in {'image', 'rgb'}}
+
+
+def assess_from_ir(info, reader, **params):
+    # Exercise the public Episode adapter with synthetic channel metadata and frames.
+    for topic in info.topics.values():
+        topic.capability_summary = lambda: 'synthetic test fixture: timestamps and frames'
+    episode = SimpleNamespace(channels=info.topics, raw=info.topics.get,
+                              format=info.format, frames_at=reader.frames_at)
+    return alignment(episode, method, **params)
 
 
 def timeline(rate_hz=30.0, samples=120, pause_index=60, pause_s=0.5):
@@ -233,19 +250,19 @@ def test_invalid_image_threshold_is_rejected():
 
 
 def test_image_jump_default_threshold():
-    from edc.algorithms.quality.algorithms.Check_Timestamp.run_check import DEFAULT_PAUSE_JUMP_IMAGE_FRAC
+    from edc.algorithms.data_quality.algorithms.Check_Timestamp.method import DEFAULT_PAUSE_JUMP_IMAGE_FRAC
     assert DEFAULT_PAUSE_JUMP_IMAGE_FRAC == 0.26
 
 
 def test_image_jump_unit_detects_camera_gap_change():
-    from edc.algorithms.quality.algorithms.Check_Timestamp.run_check import _pause_boundary_image_jumps
+    from edc.algorithms.data_quality.algorithms.Check_Timestamp.method import _pause_boundary_image_jumps
     info, reader, ts = make_case()
     set_camera_jump(reader, jump=True)
-    res = _pause_boundary_image_jumps(info, reader, reader.require_timestamps(info))
+    res = _pause_boundary_image_jumps(cameras_of(info), reader.frames_at, reader.require_timestamps(info))
     assert res['status'] == 'checked' and len(res['jumps']) >= 1
     assert res['jumps'][0]['frac'] == 1.0
     set_camera_jump(reader, jump=False)
-    res2 = _pause_boundary_image_jumps(info, reader, reader.require_timestamps(info))
+    res2 = _pause_boundary_image_jumps(cameras_of(info), reader.frames_at, reader.require_timestamps(info))
     assert res2['jumps'] == []
 
 
@@ -262,7 +279,20 @@ def test_undeclared_unit_is_unchecked_not_assumed_metres():
 
 def shifted_case(shift_s=0.2, shift_m=0.05):
     """固定时钟偏差场景：pose 通道原始时间比评分时间轴慢 shift_s，且作为派生副本被评分排除。"""
-    from edc.algorithms.quality.adapters.cpu import ShiftedReader
+    class ShiftedReader:
+        def __init__(self, inner, shift, drop):
+            self.inner, self.shift, self.drop = inner, shift, drop
+
+        def shifted_timestamps(self, info):
+            return {name: [t + self.shift.get(name, 0) for t in values]
+                    for name, values in self.inner.require_timestamps(info).items()}
+
+        def require_timestamps(self, info):
+            return {name: values for name, values in self.shifted_timestamps(info).items()
+                    if name not in self.drop}
+
+        def read_field(self, *args):
+            return self.inner.read_field(*args)
     info, inner, ts = make_case(shift_m=shift_m)
     pose_names = ['/arm/left/pose', '/arm/right/pose']
     for name in pose_names:
@@ -336,15 +366,15 @@ def test_camera_gap_narrower_than_arm_gap_is_not_trusted():
     assert result['jumps'] == []
 
 
-# ── 解码鲁棒性与覆盖率如实记录（2026-11-28 review 修复）──
+# 解码与边界帧覆盖
 
 def test_missing_one_boundary_frame_surfaces_unchecked():
     """一路缺边界帧要记 unchecked，不能静默跳过还标 checked；另一路照常检查。"""
-    from edc.algorithms.quality.algorithms.Check_Timestamp.run_check import _pause_boundary_image_jumps
+    from edc.algorithms.data_quality.algorithms.Check_Timestamp.method import _pause_boundary_image_jumps
     info, reader, ts = make_case()
     set_camera_jump(reader, jump=False)
     del reader.frames['/cam0/rgb'][60]  # cam0 缺空档后一帧
-    res = _pause_boundary_image_jumps(info, reader, reader.require_timestamps(info))
+    res = _pause_boundary_image_jumps(cameras_of(info), reader.frames_at, reader.require_timestamps(info))
     assert res['status'] == 'checked'  # cam1 完成了比较
     assert '/cam1/rgb' in res['cameras'] and '/cam0/rgb' not in res['cameras']
     assert any(row['channel'] == '/cam0/rgb' and '缺失' in row['reason']
@@ -353,7 +383,7 @@ def test_missing_one_boundary_frame_surfaces_unchecked():
 
 def test_mono8_two_dimensional_frames_are_compared():
     """ROS mono8 解出二维灰度图，不能因固定 RGB2GRAY 崩掉。"""
-    from edc.algorithms.quality.algorithms.Check_Timestamp.run_check import _frame_diff_metrics
+    from edc.algorithms.data_quality.algorithms.Check_Timestamp.method import _frame_diff_metrics
     a = np.zeros((240, 320), dtype=np.uint8)
     b = np.full((240, 320), 255, dtype=np.uint8)
     mad, frac = _frame_diff_metrics(a, b)
@@ -375,7 +405,7 @@ def test_non_uint8_frames_are_unchecked_not_crash():
 
 def test_image_check_failure_never_blocks_timestamp_assessment():
     """图像检查自身任何异常都只跳过自己（unchecked），绝不掀翻时间戳评估主流程。"""
-    import edc.algorithms.quality.algorithms.Check_Timestamp.run_check as rc
+    import edc.algorithms.data_quality.algorithms.Check_Timestamp.method as rc
     info, reader, ts = make_case()
     original = rc._pause_boundary_image_jumps
 
@@ -383,7 +413,7 @@ def test_image_check_failure_never_blocks_timestamp_assessment():
         raise RuntimeError('unsupported input format')
     rc._pause_boundary_image_jumps = broken
     try:
-        report = rc.assess_from_ir(info, reader)
+        report = assess_from_ir(info, reader)
     finally:
         rc._pause_boundary_image_jumps = original
     assert report['passed'] is True and report['verdict'] == 'ACCEPTABLE'
@@ -396,11 +426,11 @@ def test_image_check_failure_never_blocks_timestamp_assessment():
 
 def test_depth_channels_do_not_join_visual_jump_check():
     """depth 通道被 classify_channel 归为 image，但灰度差阈值对深度值无意义，应排除。"""
-    from edc.algorithms.quality.algorithms.Check_Timestamp.run_check import _pause_boundary_image_jumps
+    from edc.algorithms.data_quality.algorithms.Check_Timestamp.method import _pause_boundary_image_jumps
     info, reader, ts = make_case()
     set_camera_jump(reader, jump=False)
     info.topics['/cam0/depth/image'] = cam_topic('/cam0/depth/image', ts)
-    res = _pause_boundary_image_jumps(info, reader, reader.require_timestamps(info))
+    res = _pause_boundary_image_jumps(cameras_of(info), reader.frames_at, reader.require_timestamps(info))
     assert '/cam0/depth/image' not in res['cameras']
     assert all(row['channel'] != '/cam0/depth/image' for row in res['unchecked_channels'])
 

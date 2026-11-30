@@ -1,7 +1,7 @@
 # ═══ 双臂机器人 yaml 模板 ═══（共三个模板：single_arm 单臂、dual_arm 双臂、dual_arm_hand 双臂+灵巧手，注释都一样）
 # 例子：configs/robots/x1pro.yaml（双臂 6 关节，JSON+MP4）、luoshi.yaml（双臂 7 关节，LeRobot）
 #
-# 用法（命令在 /mnt/public/rxs/code/embodied-data-curation 下运行）
+# 用法（命令在 EDC 仓库根目录运行）
 #   1. 复制到 configs/robots/<机器人名>.yaml，按注释改
 #   2. 不知道数据里叫什么名字：.venv/bin/edc channels <一条数据>
 #   3. 核对每一项都读得出来：  .venv/bin/edc robot check --robot configs/robots/<机器人名>.yaml --data <一条数据>

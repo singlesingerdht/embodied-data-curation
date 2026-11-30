@@ -1,12 +1,12 @@
-"""Report wording must distinguish missing evaluation from findings and summarize every selected arm."""
+"""报告措辞要区分“没评估”和“查出问题”，并且汇总每一条被选中的手臂。"""
 from copy import deepcopy
 import json
 
 import pytest
 
 from edc.algorithms.base import AlgorithmResult, Item, FAILED, NOT_APPLICABLE, decide
-from edc.algorithms.quality.adapters.results import to_result
-from edc.algorithms.quality.shared.verdicts import emit
+from edc.algorithms.data_quality.adapters.results import to_result
+from edc.algorithms.data_quality.shared.verdicts import emit
 from edc.reporting.batch import page
 
 
@@ -76,7 +76,7 @@ def test_finiteness_only_complete_remains_a_pass():
 
 @pytest.mark.parametrize('short', [True, False])
 def test_dedup_missing_sibling_time_is_not_a_fault_on_first_channel(short):
-    from edc.algorithms.quality.algorithms.Dedup_Check.run_check import assess
+    from edc.algorithms.data_quality.algorithms.Dedup_Check.method import assess
     raw = ({'verdict': 'NOT_APPLICABLE', 'score': None, 'assessment_complete': False,
             'reasons': ['At least two recorded samples are required']} if short else assess([1, 2, 3]))
     raw.update(input_channel='/config', assessment_complete=False,

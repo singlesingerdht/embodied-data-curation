@@ -1,10 +1,10 @@
-"""Static validation of finite workflows before creating output directories."""
+"""工作流配置的静态校验：在建输出目录之前检查阶段顺序、算法和参数。"""
 import copy
 import re
 from pathlib import Path
 import yaml
 from edc.algorithms.contracts import resolve_parameters
-from edc.algorithms.registry import algorithms
+from edc.algorithms.registry import algorithms, validate_category
 
 
 def validate_workflow(config):
@@ -62,18 +62,17 @@ def validate_workflow(config):
         if parent not in lineage:
             raise ValueError('Stage input must reference source or an earlier stage; cycles are forbidden')
         kind = stage.get('kind')
-        if kind not in {'quality', 'value', 'editing', 'augmentation'}:
-            raise ValueError('Unknown stage kind')
+        validate_category(kind)
         if stage.get('selection_policy', 'explicit') not in {'explicit', 'runnable'}:
             raise ValueError('selection_policy must be explicit or runnable')
         if stage.get('when', 'always') not in {'always', 'needs_editing'}:
             raise ValueError('when supports always or needs_editing')
         if stage.get('when') == 'needs_editing' and kind != 'editing':
             raise ValueError('needs_editing is only valid for editing stages')
-        if 'method_select' in stage and (kind != 'value' or not isinstance(stage['method_select'], dict)):
+        if 'method_select' in stage and (kind != 'task_value' or not isinstance(stage['method_select'], dict)):
             raise ValueError('method_select is a value method -> episode ID list mapping')
         ids = stage.get('algorithms')
-        if not isinstance(ids, list) or (not ids and kind == 'quality') or any(not isinstance(i, str) for i in ids) or len(ids) != len(set(ids)):
+        if not isinstance(ids, list) or (not ids and kind == 'data_quality') or any(not isinstance(i, str) for i in ids) or len(ids) != len(set(ids)):
             raise ValueError('Select unique algorithm IDs for each stage')
         params = stage.get('params', {})
         if not isinstance(params, dict) or any(k not in ids for k in params):
@@ -121,7 +120,7 @@ def validate_workflow(config):
                 raise ValueError('An empty optional stage cannot carry selection or execution parameters')
             lineage[ident] = (quality, valued)
             continue
-        if kind == 'value' and not quality:
+        if kind == 'task_value' and not quality:
             raise ValueError('Value stage requires a quality stage for this data version')
         if kind == 'augmentation' and not valued:
             raise ValueError('Augmentation must follow value assessment for this data version')
@@ -129,7 +128,7 @@ def validate_workflow(config):
             if selection is None or len(ids) != 1:
                 raise ValueError('Transform stages require explicit select and exactly one plugin')
             lineage[ident] = (False, False)
-        elif kind == 'quality':
+        elif kind == 'data_quality':
             lineage[ident] = (True, valued)
         else:
             lineage[ident] = (quality, True)
@@ -139,7 +138,7 @@ def validate_workflow(config):
         if stage['kind'] not in {'editing', 'augmentation'} or not stage['algorithms']:
             continue
         consumers = [child for child in stages if child['input'] == stage['id']]
-        if not consumers or any(child['kind'] != 'quality' for child in consumers):
+        if not consumers or any(child['kind'] != 'data_quality' for child in consumers):
             raise ValueError(f"Transform stage {stage['id']} requires a quality recheck "
                              "as its next stage on every output branch")
     return {'schema_version': 'edc_workflow_validation_v1', 'valid': True, 'config': cfg,

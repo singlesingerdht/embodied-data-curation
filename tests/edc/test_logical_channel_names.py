@@ -1,4 +1,4 @@
-"""Logical names share exact reader inputs and never rewrite physical semantics."""
+"""逻辑通道名和原名读到的是完全相同的输入，且不改写物理含义。"""
 import copy
 import json
 from pathlib import Path
@@ -9,7 +9,7 @@ from edc import open_dataset, channel_catalog, resolve_channel, recommend, run
 from edc.algorithms.channel_names import resolve_channel_parameters
 from edc.data.ir.dataset import Channel
 from edc.robots.profiles import load_profile
-from edc.algorithms.quality.adapters.cpu import builtins, preflight
+from edc.algorithms.data_quality.adapters.cpu import builtins, preflight
 
 
 def fixture(tmp_path):
@@ -205,7 +205,7 @@ def test_x1pro_confirmations_keep_units_clocks_and_metadata_unknown():
 
 
 def test_visual_types_and_projection_nested_bindings_resolve():
-    VisualQuality = pytest.importorskip('edc.algorithms.quality.adapters.vision', reason='GPU extension is outside CPU distribution').VisualQuality
+    VisualQuality = pytest.importorskip('edc.algorithms.data_quality.adapters.vision', reason='GPU extension is outside CPU distribution').VisualQuality
     c = Channel('source_rgb', 'rgb', [], 2, 'test', image_available=True, side='left',
         logical_name='rgb/wrist/left', representation={'camera_role': 'wrist', 'camera_role_status': 'confirmed'})
     ep = SimpleNamespace(channels={c.name: c})

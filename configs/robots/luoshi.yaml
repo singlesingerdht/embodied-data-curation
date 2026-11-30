@@ -1,9 +1,7 @@
-# 珞石/开阳双臂（luoshi），LeRobot v3.0（同事由 HDF5 转换），30 Hz，3 路 RealSense 彩色 + 深度（图片列）
-# 数据：/mnt/public/rxs/data/Lerobotv30/luoshi_1ep
-# 依据（2026-10-31 看了这 1 条）：arm.position 14 维 = 左 7 + 右 7，-0.8~0.4，按 rad；arm.velocity 同序，按 rad/s；
-# action.end.position 14 维 = 每臂 7 个（前 3 个 -0.45~1.0，按 m 的位置），只有指令、没有实际末端；
-# source.timestamp.t 是毫秒 Unix 时间（1779082894431 = 2026-05-18），比 LeRobot 按帧号算的 timestamp 真实。
-# 没有 URDF：关节限位不检查；速度没有上限来源，只查有没有坏数。
+# 珞石/开阳双臂（luoshi），LeRobot v3.0，HDF5 转换，3 路 RealSense 彩色与深度。
+# 字段解释仅在 1 条样例上核对；其他批次需重新核对。arm.position 为左 7 + 右 7，按 rad。
+# action.end.position 只有末端指令，不能替代反馈。source.timestamp.t 为毫秒 Unix 时间。
+# 没有 URDF：不检查关节限位；速度无上限来源，仅检查数值有效性。
 robot:
   name: luoshi
   confirmed_by: renxiaoshu

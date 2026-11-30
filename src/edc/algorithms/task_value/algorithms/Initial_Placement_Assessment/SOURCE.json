@@ -1,0 +1,6 @@
+{
+  "author": "EDC",
+  "source_url": "https://github.com/singlesingerdht/embodied-data-curation/tree/c93d1dcfdbd0036ac63da54324bc4fbf4b913340/src/edc/algorithms/value/algorithms/Initial_Placement_Assessment",
+  "method": "Initial RGB frame compared with SOP tabletop grid positions using Grounding DINO and SAM2.",
+  "license_status": "Unverified for code and model redistribution. Model weights are obtained separately."
+}

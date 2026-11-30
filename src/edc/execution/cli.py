@@ -1,12 +1,14 @@
-"""edc command line.
+"""edc 命令行。
 
-User side:      edc channels <data>                          what is in the data (names for the robot yaml)
-                edc robot check --robot R --data D           does the robot yaml match the data
-                edc robot urdf --urdf U [--base B --tip T]   names in a URDF (to write the yaml's urdf part)
-                edc robot urdf --robot R --data D [D2]       verify the yaml's urdf part with two recorded episodes
-                edc batch <data>... --robot R                run every quality algorithm, one HTML report
-Developer side: edc algorithms                               registered algorithms (built-in and installed)
-                edc run <data> --robot R --output O          one source, full output folder (used by edc batch)
+用户用：  edc channels <数据>                          数据里有什么（机器人 yaml 里要写的名字）
+          edc robot check --robot R --data D           机器人 yaml 和数据对不对得上
+          edc robot urdf --urdf U [--base B --tip T]   列出 URDF 里的名字（用来写 yaml 的 urdf 段）
+          edc robot urdf --robot R --data D [D2]       用两条录好的数据核对 yaml 的 urdf 段
+          edc batch <数据>... --robot R                跑全部质检算法，出一份 HTML 报告
+          edc regenerate <报告> --output O             按质检报告筛选数据，重新生成数据集
+开发用：  edc algorithms                               已登记的算法（内置和插件）
+          edc run <数据> --robot R --output O          一个数据源，完整输出文件夹（edc batch 内部用它）
+          edc workflow check / run                     多阶段工作流（质检、编辑、估值、增强）：校验、运行
 """
 import argparse
 import json
@@ -28,6 +30,20 @@ def robot_path(name):
 def main(argv=None):
     parser = argparse.ArgumentParser(prog='edc', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest='command', required=True)
+    env = sub.add_parser('env', help='Plan, install and check isolated model workers').add_subparsers(dest='action', required=True)
+    env.add_parser('list', help='Show optional worker profiles and components')
+    for action in ('plan', 'create'):
+        p = env.add_parser(action, help='Show requirements' if action == 'plan' else 'Install into a new isolated environment')
+        p.add_argument('profile', choices=['vision', 'openpi'])
+        p.add_argument('--with', dest='components', action='append', required=True)
+        if action == 'create':
+            p.add_argument('--venv', required=True)
+            p.add_argument('--python', required=True, help='Base interpreter for this profile')
+            p.add_argument('--edc-wheel', required=True, help='Wheel matching this EDC installation')
+            p.add_argument('--source', action='append', default=[], help='NAME=/path/source.whl, as listed by env plan')
+    p = env.add_parser('check', help='Check installation consistency; does not run a model')
+    p.add_argument('--venv', required=True)
+    p.add_argument('--imports', action='store_true', help='Also import selected model libraries without loading weights')
     p = sub.add_parser('channels', help='List what the reader finds in the data')
     p.add_argument('data')
     robot = sub.add_parser('robot', help='Check a robot yaml or a URDF').add_subparsers(dest='action', required=True)
@@ -50,7 +66,7 @@ def main(argv=None):
     p.add_argument('--output', help='Report file (default: <robot>_report_<time>.html)')
     p.add_argument('--keep', help='Keep the full run output of every episode under this new folder')
     p.add_argument('--tmp', help='Where temporary run folders go (default: system temp)')
-    sub.add_parser('algorithms', help='List registered quality algorithms')
+    sub.add_parser('algorithms', help='List registered algorithms and their categories')
     p = sub.add_parser('run', help='One source, full output folder')
     p.add_argument('input')
     group = p.add_mutually_exclusive_group()
@@ -69,7 +85,7 @@ def main(argv=None):
     p.add_argument('--include', help='要选择的状态，逗号分隔（默认 keep；可显式选其它状态，原结论保留）')
     p.add_argument('--profile', help='解析 episode 身份/selector 用的机器人 yaml（可选）')
     p.add_argument('--preview', action='store_true', help='只展示选择数量、源路径、目标路径和操作方式，不写入')
-    workflow = sub.add_parser('workflow', help='Finite quality, editing, value and augmentation stages').add_subparsers(dest='action', required=True)
+    workflow = sub.add_parser('workflow', help='Run data_quality, task_value, editing and augmentation stages').add_subparsers(dest='action', required=True)
     p = workflow.add_parser('check', help='Validate stage order, methods and mandatory quality rechecks')
     p.add_argument('config')
     p = workflow.add_parser('run', help='Execute configured stages and save release decisions')
@@ -78,7 +94,20 @@ def main(argv=None):
     p.add_argument('--resume', action='store_true')
     args = parser.parse_args(argv)
     try:
-        if args.command == 'channels':
+        if args.command == 'env':
+            from edc.environments import manager
+            if args.action == 'list':
+                emit(manager.profiles())
+            elif args.action == 'plan':
+                emit(manager.plan(args.profile, args.components))
+            elif args.action == 'create':
+                emit(manager.create(args.profile, args.components, target=args.venv,
+                     python=args.python, edc_wheel=args.edc_wheel, sources=args.source))
+            else:
+                result = manager.check(args.venv, imports=args.imports)
+                emit(result)
+                return 0 if result['ok'] else 1
+        elif args.command == 'channels':
             from edc.robots.yaml_check import list_channels
             list_channels(args.data)
         elif args.command == 'robot' and args.action == 'check':
@@ -102,7 +131,7 @@ def main(argv=None):
         elif args.command == 'algorithms':
             from edc.algorithms.registry import algorithms
             for spec in (p.spec for p in algorithms().plugins.values()):
-                print(f'{spec.id:24} {spec.version:8} {spec.name}')
+                print(f'{spec.id:24} {spec.version:8} {spec.category:14} {spec.name}')
         elif args.command == 'run':
             return run_one(args)
         elif args.command == 'regenerate':
@@ -131,7 +160,7 @@ def run_one(args):
     from edc.data.ir.canonical import open_dataset
     from edc.execution.runner import run
     from edc.execution.batch import robot_settings
-    from edc.algorithms.quality.adapters import cpu
+    from edc.algorithms.data_quality.adapters import cpu
     profile = robot_path(args.robot) if args.robot else args.profile
     params = robot_settings(profile)[0] if profile else {}
     if args.algorithm:

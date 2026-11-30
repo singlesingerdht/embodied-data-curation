@@ -1,9 +1,11 @@
+"""复位检测 v2 标定：按逻辑通道名找到通道、保留暂缓的项；维度对不上时判需要标定。"""
 import json
 
 import numpy as np
 
 from edc import open_dataset, run
-from edc.algorithms.quality.adapters.cpu import builtins, preflight, reset_calibration
+from edc.algorithms.data_quality.adapters.cpu import builtins, preflight
+from edc.algorithms.data_quality.algorithms.Reset_Detection.algorithm import reset_calibration
 
 
 def _profile(calibration):
@@ -60,7 +62,7 @@ def test_reset_v2_resolves_logical_channel_and_keeps_deferred_items(tmp_path):
             assert preflight(plugin, episode)[0] == 'runnable'
             normalized = reset_calibration(episode)
             assert list(normalized['references']) == ['pose']
-            result = plugin._reset(episode)
+            result = plugin.assess(episode, {}, None)
             assert result['method'] == 'calibrated_home_reference_v2'
             assert result['passed'] and result['score'] == 100.0
             assert result['evidence'][0]['requested_channel'] == 'pose/arm/left/feedback'

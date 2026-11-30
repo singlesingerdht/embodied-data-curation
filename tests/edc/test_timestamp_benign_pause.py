@@ -3,14 +3,14 @@ from types import SimpleNamespace
 
 import pytest
 
-from edc.algorithms.quality.algorithms.Check_Timestamp.run_check import (
+from edc.algorithms.data_quality.algorithms.Check_Timestamp.method import (
     DEFAULT_DT_CV_NO_PENALTY, DEFAULT_DT_CV_ZERO, DEFAULT_LONG_GAP_MULTIPLE,
     DEFAULT_LONG_GAP_RATIO_WARNING, DEFAULT_LONG_GAP_RATIO_ZERO,
     _detect_pause_windows, _interval_in_pause_window, _timestamp_in_pause_interior,
     grade_from_score, stream_dt_metrics)
-from edc.algorithms.quality.algorithms.Root_Cause.root_cause import (
+from edc.algorithms.data_quality.algorithms.Root_Cause.root_cause import (
     _benign_pause_events, _extract_gap_patterns)
-from edc.algorithms.quality.algorithms.Root_Cause.run_check import assess as root_assess
+from edc.algorithms.data_quality.algorithms.Root_Cause.method import assess as root_assess
 
 
 def timeline(rate_hz=30.0, samples=120, pause_index=None, pause_s=0.5):

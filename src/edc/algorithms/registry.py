@@ -1,7 +1,19 @@
-"""Public plugin metadata and entry-point discovery (interface version 1)."""
+"""算法登记：算法的公开说明 AlgorithmSpec，以及按 entry point 和 EDC_PLUGINS 文件夹找到插件算法（接口版本 1）。"""
 from dataclasses import dataclass, field
 from importlib.metadata import entry_points
+import os
 import re
+
+
+# Earlier runs used these labels in their saved metadata.
+FORMER_CATEGORIES = {"quality": "data_quality", "value": "task_value"}
+
+
+def validate_category(category):
+    if category in FORMER_CATEGORIES:
+        raise ValueError(f"Replace {category!r} with {FORMER_CATEGORIES[category]!r}")
+    if category not in {"data_quality", "task_value", "editing", "augmentation"}:
+        raise ValueError(f"Invalid category: {category!r}")
 
 
 @dataclass(frozen=True)
@@ -11,7 +23,7 @@ class AlgorithmSpec:
     name: str
     author: str
     description: str
-    category: str = "quality"
+    category: str = "data_quality"
     granularity: str = "episode"
     required_inputs: tuple[str, ...] = ()
     optional_inputs: tuple[str, ...] = ()
@@ -62,8 +74,7 @@ class Registry:
                     raise ValueError("input_requirements entries require channel, field and SI unit")
                 if si_unit(requirement["unit"]) != requirement["unit"]:
                     raise ValueError("input_requirements unit must be SI")
-            if spec.category not in {"quality", "value", "editing", "augmentation"}:
-                raise ValueError(f"Invalid category: {spec.category}")
+            validate_category(spec.category)
             if spec.granularity not in {"episode", "dataset"}:
                 raise ValueError("This executor supports episode or dataset granularity")
             if not callable(getattr(plugin, "run", None)):
@@ -89,15 +100,38 @@ class Registry:
                     "reason": str(exc),
                 })
                 continue
-            if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*__[A-Za-z][A-Za-z0-9_]*", plugin.spec.id):
-                raise ValueError(f"External plugin ID must use team__algorithm: {plugin.spec.id}")
-            self.register(plugin)
+            self.register_external(plugin)
         return self
+
+    def register_external(self, plugin):
+        if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*__[A-Za-z][A-Za-z0-9_]*", plugin.spec.id):
+            raise ValueError(f"External plugin ID must use team__algorithm: {plugin.spec.id}")
+        self.register(plugin)
 
 
 def algorithms():
-    from edc.algorithms.quality.adapters.cpu import builtins
+    from edc.algorithms.data_quality.adapters.cpu import builtins
     registry = Registry("edc.algorithms")
     for plugin in builtins():
         registry.register(plugin)
-    return registry.discover()
+    from edc.algorithms.task_value.discovery import builtins as value_builtins
+    for plugin in value_builtins():
+        registry.register(plugin)
+    registry.discover()
+    for folder in filter(None, os.environ.get('EDC_PLUGINS', '').split(os.pathsep)):
+        registry.register_external(folder_plugin(folder))
+    return registry
+
+
+def folder_plugin(folder):
+    """EDC_PLUGINS 里写的插件文件夹（多个用冒号隔开）：不用安装，直接取文件夹里 algorithm.py 的 plugin。
+    改了代码下次运行就生效；只影响带这个环境变量的命令（edc batch 的子进程会继承）。"""
+    import sys
+    from importlib import import_module
+    from pathlib import Path
+    path = Path(folder).resolve()
+    if not (path / 'algorithm.py').is_file():
+        raise ValueError(f'EDC_PLUGINS: {folder} 里没有 algorithm.py')
+    if str(path.parent) not in sys.path:
+        sys.path.insert(0, str(path.parent))
+    return import_module(f'{path.name}.algorithm').plugin

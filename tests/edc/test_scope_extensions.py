@@ -1,3 +1,4 @@
+"""URDF 链导入、重采样、按下标拆分关节数组、时钟映射对齐等扩展功能：配置有歧义或越界时报错，原始数据不变。"""
 import copy
 import json
 from pathlib import Path
@@ -88,8 +89,7 @@ def test_split_noncontiguous_indices_and_legacy_algorithms(tmp_path):
         with next(ds.iter_episodes()).opened() as ep:
             np.testing.assert_array_equal(ep.read_signal('left_arm_position', 'position')[0], [12, 10, 8, 6, 4, 2, 0])
             np.testing.assert_array_equal(ep.read_values('state')[0]['position'], list(range(14)))
-            info, access = ep.algorithm_view()
-            assert access.read_field(info, 'left_arm_position', 'position').shape == (3, 7)
+            assert ep.read_signal('left_arm_position', 'position').shape == (3, 7)
             result = ep.transform_signal('left_arm_position', 'position', target_unit='deg')
             assert result.source_mapping['selection']['indices'] == [12, 10, 8, 6, 4, 2, 0]
         assert run(ds, output=tmp_path/'results', algorithm_ids=['Numeric_Check'])['status_counts'] == {'completed': 1}
@@ -178,7 +178,7 @@ def test_selection_inherits_command_for_legacy_view(tmp_path):
     for name in ['left_arm_position','right_arm_position']:p['channels'][name].pop('source_kind')
     with next(open_dataset(root,profile=p).iter_episodes()).opened() as ep:
         assert ep.channels['left_arm_position'].source_kind == 'command'
-        assert ep.describe_legacy().topics['left_arm_position'].modality == 'cmd'
+        assert ep.raw('left_arm_position').modality == 'cmd'
 
 
 def test_read_values_cannot_bypass_dof_validation(tmp_path):
@@ -191,7 +191,7 @@ def test_read_values_cannot_bypass_dof_validation(tmp_path):
 def test_video_missing_timeline_is_missing_input_not_processing_error(tmp_path):
     from edc.data.ir.dataset import Channel
     from edc.algorithms.registry import algorithms
-    from edc.algorithms.quality.adapters.cpu import preflight
+    from edc.algorithms.data_quality.adapters.cpu import preflight
     from types import SimpleNamespace
     ep=SimpleNamespace(format='hdf5',profile={},selector={},channels={'rgb':Channel(
         'rgb','rgb',[],2,'source.hdf5',image_available=True)})
