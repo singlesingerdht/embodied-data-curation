@@ -2,15 +2,14 @@
 
 [Home](../../README.md) · [简体中文](index.md)
 
-Framework design, data quality concepts, research foundations, and validation plans.
+Framework design, data quality concepts, research foundations, and evaluation methods.
 
 ## Choose by question
 
 | Topic | Page | Main answer |
 |---|---|---|
-| Why curate data? What do quality, task value, and policy value each establish? | [From quality checks to autonomous data curation](QUALITY_VALIDATION.md) | User needs, three value levels, research support, validation plans, long-term goal |
+| Why curate data? What do quality, task value, and policy value each establish? | [From quality checks to autonomous data curation](QUALITY_VALIDATION.md) | User needs, three value levels, research support, evaluation methods, long-term goal |
 | Why are data, configuration, results, and extension points divided this way? | [Framework Design](ARCHITECTURE.md) | Dataset → Episode → Channel, four-part configuration, SI and unknowns, result semantics, finite-stage workflows |
-| What does passing a check establish, and what does it not? | [Framework Design](ARCHITECTURE.md), and [from quality checks to autonomous data curation](QUALITY_VALIDATION.md#needs) | Scope of checked conditions and limits of conclusions |
 
 ## Related areas
 

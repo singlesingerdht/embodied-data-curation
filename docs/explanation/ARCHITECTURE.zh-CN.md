@@ -3,7 +3,7 @@
 [返回主页](../../README.zh-CN.md) · [English](ARCHITECTURE.md) · [说明区域](index.md)
 
 EDC 通过统一数据模型、声明式配置、证据记录与插件接口组织数据整理流程。
-具体操作见[操作指南](../how-to/index.md)；字段、参数与接口定义见[参考](../reference/index.md)；研究依据与验证边界见[从质量检查到自主数据整理](QUALITY_VALIDATION.zh-CN.md)。
+具体操作见[操作指南](../how-to/index.md)；字段、参数与接口定义见[参考](../reference/index.md)；研究依据与评估方法见[从质量检查到自主数据整理](QUALITY_VALIDATION.zh-CN.md)。
 
 ## 统一执行管线
 
@@ -16,7 +16,7 @@ EDC 通过统一数据模型、声明式配置、证据记录与插件接口组�
 src/edc/
 ├── data/          # 数据接口、读取器与变换
 ├── robots/        # 配置编译、部件与通道语义
-├── algorithms/    # 数据质量、任务价值、策略价值（预留）、注册与输出接口
+├── algorithms/    # 数据质量、任务价值、策略价值、注册与输出接口
 ├── execution/     # CLI、单次与批量执行
 ├── workflows/     # 可选阶段编排与复检接口
 └── reporting/     # 报告与证据展示
@@ -67,13 +67,6 @@ src/edc/
 新算法通过 `edc.algorithms` 使用 `AlgorithmSpec` 与 `run(context, params)` 注册；新格式通过 `edc.readers` 接入。外部 ID 使用 `team__algorithm`，重复 ID 或不兼容接口版本明确失败；模型与 GPU 依赖按需加载。
 
 具体写法见[算法扩展](../how-to/ALGORITHM_PLUGIN.zh-CN.md)与[读取器扩展](../how-to/READER_PLUGIN.zh-CN.md)；对象定义见[接口与输出参考](../reference/OUTPUTS.zh-CN.md)。
-
-## 明确的边界
-
-- 结构检查不证明物理语义、任务成功或传感器健康。
-- 推荐只说明输入条件，不表示已找到对用户目标最优的算法。
-- 处理失败记录为错误，不赋予质量判断。
-- 框架提供 9 项数据质量检查和 4 项[任务价值算法](../reference/VALUE_ALGORITHMS.zh-CN.md)。策略价值层为 OpenPI Episode Shapley 预留，目前没有可运行的算法。
 
 ## 相关页面
 

@@ -6,7 +6,7 @@
 
 ## 1. 安装环境
 
-需要 Linux x86_64、Python 3.12、可用 NVIDIA GPU 及兼容 Torch 2.8.0 的驱动。显存需求随模型、视角数和图片尺寸变化；CPU 基础安装不能执行这里的 GPU 方法。
+需要 Linux x86_64、Python 3.12、可用 NVIDIA GPU 及兼容 Torch 2.8.0 的驱动。显存需求随模型、视角数和图片尺寸变化；
 
 在干净的 EDC 源码目录构建 wheel；不要复用其他版本留下的 `build/` 目录：
 
@@ -32,7 +32,7 @@ SAM2_BUILD_CUDA=0 /path/to/envs/edc-tools/bin/python -m pip wheel \
 /path/to/envs/scene/bin/edc env check --venv /path/to/envs/scene --imports
 ```
 
-`sam2` 是组件名，上游发行包名为 `SAM-2`。环境固定 Torch 2.8.0、Transformers 4.57.1，并安装 MCAP、HDF5 和视频读取依赖。其他输入格式需准备相应依赖，见[格式支持范围](../reference/DATA_AND_ROBOTS.zh-CN.md)。环境检查不加载模型，也不代表检测准确率验收。
+`sam2` 是组件名，上游发行包名为 `SAM-2`。环境固定 Torch 2.8.0、Transformers 4.57.1，并安装 MCAP、HDF5 和视频读取依赖。其他输入格式需准备相应依赖，见[格式支持范围](../reference/DATA_AND_ROBOTS.zh-CN.md)。环境检查核对依赖版本和导入状态。
 
 ## 2. 下载模型
 
@@ -64,11 +64,11 @@ snapshot_download(
 PYTHON
 ```
 
-人手干预只使用 Qwen3-VL。首帧摆放使用 DINO + SAM2；新的 SOP 物体名另需 Qwen3-VL 翻译。此处 4B 是明确选择的本地示例模型，不是远程服务；更大检查点需要匹配的资源与单独验证。若下载失败，应保留错误并重试，不能用空目录继续执行。
+人手干预只使用 Qwen3-VL。首帧摆放使用 DINO + SAM2；新的 SOP 物体名另需 Qwen3-VL 翻译。示例使用本地 Qwen3-VL-4B-Instruct。下载完成后，将模型目录填写到配置中。
 
 ## 3. 准备输入与调用
 
-复制适用于数据的机器人配置，例如 [X1 Pro MCAP 配置](../../configs/robots/x1pro_mcap.yaml)，替换模型路径，并核对相机通道、单位和时间声明。`edc channels` 可列出实际输入；不能仅凭相机名或相同帧数认定同步。
+复制适用于数据的机器人配置，例如 [X1 Pro MCAP 配置](../../configs/robots/x1pro_mcap.yaml)，替换模型路径，并核对相机通道、单位和时间声明。`edc channels` 可列出实际输入；多视角使用共同 clock 或明确时间映射。
 
 ```bash
 /path/to/envs/scene/bin/edc channels /path/to/episode.mcap
@@ -117,6 +117,6 @@ checks:
 打开输出目录的 `report.html` 看简洁结论，再按 `catalog.json` 找到每条轨迹的 `result.json`、`provenance.json` 和图片证据。模型初始化前记录源码、配置、依赖和模型文件 SHA-256；失败时保留已写入的文件。
 
 - 首帧摆放：要求格子、检测格子、偏差和 `initial_frame.jpg`。未找到、无法区分或规则不支持的 SOP 物体记录为未完成；已确认的位置违规仍报告未通过。
-- 人手干预：候选与复核事件、时间／源帧映射、扫描原始回答和证据拼图。缺视角、时间覆盖不完整、不可比较的 clock 或无效回答会令 `assessment_complete=false`，不能显示完整通过。
+- 人手干预：候选与复核事件、时间／源帧映射、扫描原始回答和证据拼图。缺视角、时间覆盖不完整、不可比较的 clock 或无效回答会令 `assessment_complete=false`。
 
-运行成功表示程序完成执行；还应核对 `assessment_complete`、判定和证据。少量样例运行不能代替检测准确率评估。两项算法不生成跨算法总分，也不删除原始数据。
+在报告中查看 `assessment_complete`、判定及理由，点击证据链接复核对应画面。

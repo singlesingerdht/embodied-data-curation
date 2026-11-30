@@ -30,17 +30,28 @@ From learning progress signals through demonstrations to guiding selection with 
 
 Nine quality algorithms and selection/export are available, alongside initial placement, initial-state distribution, progress attribution and hand intervention detection. Value methods require separate model environments, weights and applicable configuration; see the [value algorithm guide](reference/VALUE_ALGORITHMS.md).
 
+## Three assessment layers
+
+| Layer | Purpose | Methods |
+|---|---|---|
+| [Data Quality](reference/ALGORITHMS.md) | Check completeness, validity and timing | 9 quality algorithms |
+| [Task Value](reference/VALUE_ALGORITHMS.md) | Assess task performance and demonstration content | Initial placement, initial-state distribution, progress attribution and hand intervention |
+| [Policy Value](reference/POLICY_VALUE.md) | Assess contribution to policy training | OpenPI Episode Shapley is coming soon |
+
 ## What's New
 
-**Latest releases**
+- **[2026/11]** Added [initial placement assessment](reference/VALUE_ALGORITHMS.md#initial-placement), a task value algorithm that checks initial object positions against the SOP.
+- **[2026/11]** Added [hand intervention detection](reference/VALUE_ALGORITHMS.md#hand-intervention), a task value algorithm that locates hands entering the task area and touching or moving objects.
+- **[2026/11]** Added [lens-smudge detection](reference/ALGORITHMS.md#video-integrity), integrated into Video Integrity checks.
 
-> 🎉 Video Integrity now includes lens-smudge detection; the data quality layer offers 9 algorithms!<br>
-> 🚀 Initial placement assessment and hand intervention detection join initial-state distribution and progress attribution, bringing the task value layer to 4 algorithms!
+<details>
+<summary>More updates</summary>
 
-**Earlier releases**
+- **[2026/11]** Added [initial-state distribution](reference/VALUE_ALGORITHMS.md#initial-state-distribution), a task value algorithm that assesses initial object positions across episodes.
+- **[2026/11]** Added [progress attribution](reference/VALUE_ALGORITHMS.md#progress-attribution), a task value algorithm that produces subtask progress curves and attributes regressions and stagnation.
+- **[2026/11]** Released the first version of EDC with [9 data quality algorithms](reference/ALGORITHMS.md).
 
-> 🚀 Initial-state distribution and progress attribution added, both callable through EDC.<br>
-> 🎉 We released the first version of the EDC repository, featuring 9 data quality algorithms!
+</details>
 
 ## Start here
 

@@ -2,11 +2,11 @@
 
 [English](README.md)
 
-通过 EDC `AlgorithmSpec + run(context, params)` 调用。随包 `SOURCE.json` 保留来源校验值和未核实的许可状态；本说明不宣称代码复用权、模型或数据许可已经核实。
+统计一批轨迹的初始物体位置，输出分布评分和热力图。调用 ID：`Initial_State_Distribution`。方法来源与许可状态见 [SOURCE.json](SOURCE.json)。
 
 ## 通过 edc 调用
 
-本说明适用于 `edc algorithms` 已列出 `Initial_State_Distribution` 的安装。算法清单表示入口已注册；实际执行还需要可读取的数据、SAM3 依赖和本地权重。基础安装不附带模型，也不自动下载权重。
+按以下步骤准备 RGB 输入、SAM3 运行环境和本地权重。
 
 ### 安装环境和下载 SAM3
 
@@ -112,9 +112,9 @@ edc run /path/to/dataset \
   --output /path/to/results/initial-state
 ```
 
-打开 `report.html` 查看原生分数，通过 `catalog.json` 找到检测、热力图及统计。核对原始轨迹数、读取错误数、每类有效比例和检测框；记录 `status: completed` 且原生 `assessment_complete: true` 才表示所选二维评估完整。模型无检测时有效比例可为 0，不应把它当成读取成功且覆盖充分。
+打开 `report.html` 查看原生分数，通过 `catalog.json` 找到检测、热力图及统计。核对原始轨迹数、读取错误数、每类有效比例和检测框；记录 `status: completed` 且原生 `assessment_complete: true` 才表示所选二维评估完整。模型无检测时有效比例可为 0，结果会列出无检测轨迹。
 
-分数为 `100 × normalized_entropy × valid_episode_ratio`，**没有默认通过线**。小样本只说明所选样本的分布，不能证明整体覆盖充分或不足；机位变化也会改变图像网格位置。多个实例分别计数，`cup` 不会自动区分第一、第二只杯子。先检查检测框：例如宽泛的 `teapot` 可能同时选中茶壶和烧水壶，应明确目标提示词后重新评估，不能直接把混合类别分数用于采集决策。
+分数为 `100 × normalized_entropy × valid_episode_ratio`，**分数范围为 0–100，默认显示分数**。分布统计针对所选样本，同组轨迹应保持可比较的机位和场景。多个实例分别计数，`cup` 不会自动区分第一、第二只杯子。先检查检测框：例如宽泛的 `teapot` 可能同时选中茶壶和烧水壶，应明确目标提示词后重新评估。
 
 ### 输出与失败说明
 
@@ -129,7 +129,7 @@ edc run /path/to/dataset \
 | `provenance.json`、`config.json` | 模型／方法来源和生效参数 |
 | `domain-errors.json`、`spatial-errors.json` | 已进入计算阶段的提取与空间计算错误 |
 
-先查看记录中的 `status` 和错误原因：缺模型／依赖、缺通道或帧号越界属于预检诊断；解码或检测过程异常会保留已有证据并记录失败。没有检测到目标不等于读取失败，原始轨迹总数仍参与分母。预检尚未启动模型时，不保证存在模型来源文件；进入执行后，来源文件先于模型初始化写入。
+先查看记录中的 `status` 和错误原因：缺模型／依赖、缺通道或帧号越界属于预检诊断；解码或检测过程异常会保留已有证据并记录失败。无检测的轨迹仍计入有效比例的分母。进入执行后，在模型初始化前写入来源文件。
 
 ## 初始状态分布
 
@@ -148,7 +148,7 @@ grid_size: 8
 device: cuda
 ~~~
 
-comparison_space 是用户确认的相机／场景分组，不自动校正机位。每类保留检测、网格概率、归一化熵、有效轨迹比例及 100 × normalized_entropy × valid_episode_ratio 原评分，总分为类别平均。无检测和处理失败保持原分母口径；失败保留错误、selector 和证据，不能冒充完整评估。输出首帧、检测、热力图、统计和来源。正式 ID 为 Initial_State_Distribution，无旧插件 ID 静默别名，历史结果不改名。
+`comparison_space` 指定可比较的相机／场景分组。每类评分为 `100 × normalized_entropy × valid_episode_ratio`，总分为类别平均；有效比例的分母包含全部所选轨迹。结果保存检测、网格概率、熵、热力图、源帧、selector 和读取／处理错误。
 
 ### 可选空间状态
 
@@ -169,7 +169,7 @@ spatial:
       correspondence_evidence: verified_capture_mapping
 ~~~
 
-内参数字仅示意格式，必须替换真实标定。二维深度图严格对应 RGB 像素，不猜单位、不缩放配准。输出相机坐标、支撑面质量、物体高度和深度来源。单目估计记录模型指纹，不称为传感器测量。深度／平面失败保留二维结果，标记空间未完成。几何测试不证明具体标定或单目尺度准确。Sobol 补覆盖为独立本地插件，不进入此评分或框架安装包。
+请填写实际相机内参、深度单位和 RGB／深度配准关系，深度图需与 RGB 逐像素对应。输出包括相机坐标、支撑面质量、物体高度和深度来源，单目估计另存模型指纹。深度或平面计算失败时保留二维结果，并记录空间分支的错误。
 
 
 模型初始化前保存 provenance.json，失败保留已有证据。独立进程环境需安装完全相同的方法源码。

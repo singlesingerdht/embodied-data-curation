@@ -4,7 +4,7 @@
 
 EDC provides one command interface for optional model environments. The lightweight base handles data, execution and results. Model packages are installed in new Python environments. Distribution and progress select a worker through `python`; placement and hand intervention run with the model environment’s own `bin/edc`. Compatible components may share a worker; OpenPI keeps its training stack and modified Transformers in a separate environment.
 
-The OpenPI environment profile supports separately supplied valuation implementations; preparing an environment does not register a valuation algorithm.
+The OpenPI profile supports separately supplied valuation plugins. Built-in Shapley is coming soon.
 
 ## Profiles
 
@@ -15,7 +15,7 @@ The OpenPI environment profile supports separately supplied valuation implementa
 
 The `scene` component serves both initial placement and hand intervention, which share one local Qwen3-VL. Model paths go under `checks` in the robot yaml; see the [value algorithm guide](VALUE_ALGORITHMS.md#initial-placement).
 
-These Linux x86_64 recipes do not certify every model combination. Installation success proves neither model accuracy nor complete attribution. Model weights are never downloaded by this installer. Some native SAM3 builders allocate CUDA position-encoding tensors even when CPU is selected; successful imports do not certify GPU-free inference. Verify the supplied source separately.
+These profiles target Linux x86_64. Download weights using each algorithm’s guide. Use an NVIDIA GPU for SAM3; some upstream builders allocate CUDA tensors during position-encoding initialization.
 
 Native SAM3 requires NumPy below 2. The vision recipe constrains OpenCV to 4.11 to avoid bringing in a NumPy 2 requirement. OpenPI cannot be mixed with the vision components: its model depends on a particular modified Transformers release.
 
@@ -48,7 +48,7 @@ edc env create openpi --with shapley \
   --source lerobot=/path/to/lerobot.whl
 ```
 
-Use OpenPI sources matching the valuation method and LeRobot revision `0cf864870cf29f4738d3ade893e6fd13fbd7cdb5`. The installer records supplied wheel hashes; it does not prove their upstream revisions or licenses. Missing OpenPI replacements, dependency conflicts and import failures fail installation checks. Replacements affect only the new OpenPI environment, recording original and replacement hashes.
+Use OpenPI sources matching the valuation method and LeRobot revision `0cf864870cf29f4738d3ade893e6fd13fbd7cdb5`. Check upstream revisions and licenses when building wheels; the installer records their hashes. Missing OpenPI replacements, dependency conflicts and import failures fail installation checks. Replacements affect only the new OpenPI environment, recording original and replacement hashes.
 
 ## Run through EDC
 
@@ -74,11 +74,11 @@ Initial distribution and progress attribution support a separate process selecte
 
 ## Evidence and checks
 
-`edc-environment/` stores the recipe, supplied wheel SHA-256 hashes, pip installation report, installed version snapshot, `freeze.txt`, installation log and check result. Core versions are pinned; remaining transitive dependencies are resolved and recorded at installation. A recipe is not a complete cross-platform lockfile.
+`edc-environment/` stores the recipe, supplied wheel SHA-256 hashes, pip installation report, installed version snapshot, `freeze.txt`, installation log and check result. Core versions are pinned; remaining transitive dependencies are resolved and recorded at installation.
 
-`edc env check` verifies isolation, dependency consistency, installed versions and EDC source drift. `--imports` also imports selected libraries without loading weights or running inference. Success means installation checks passed. After updating EDC, create a new environment from the new wheel and change `python`; retain the old one for rollback. Existing destinations are never overwritten. Failed installations retain their logs; retry with a new directory after correcting the cause.
+`edc env check` verifies isolation, dependency consistency, installed versions and EDC source drift. `--imports` also imports selected libraries without loading weights or running inference. After updating EDC, create a new environment from the new wheel and change `python`; retain the old one for rollback. Existing destinations are never overwritten. Failed installations retain their logs; retry with a new directory after correcting the cause.
 
-Execution separately verifies matching caller/worker method sources and saves model/configuration provenance before model initialization. GRM respects checkpoint-declared output-head sharing without patching global Transformers classes. The known incompatible vLLM 0.11 / Transformers 5 combination fails dependency checks. Environment management does not change scoring, clocks, quality thresholds or assessment completion rules.
+Execution separately verifies matching caller/worker method sources and saves model/configuration provenance before model initialization. GRM respects checkpoint-declared output-head sharing without patching global Transformers classes. The known incompatible vLLM 0.11 / Transformers 5 combination fails dependency checks.
 
 Initial placement and hand intervention use `--with scene` with a SAM2 source wheel; download Grounding DINO, SAM2 and Qwen3-VL weights separately.
 

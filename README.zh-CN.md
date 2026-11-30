@@ -21,23 +21,26 @@
 - **自动化｜让经验形成判断，让反馈改进选择。** 从专家示教中学习评估依据，用数据与训练反馈支持筛选决策，逐步减少人工评估、规则调整和方法选择。[机制与论文依据](https://singlesingerdht.github.io/embodied-data-curation/explanation/QUALITY_VALIDATION.zh-CN.html#quality-validation-zh-cn-automation)
 - **有理有据｜每次取舍，都能追溯依据、检验效果。** 将选择关联到质量证据、任务进展与模型学习信号，记录处理过程，并用独立反馈验证选择。[如何核验选择](https://singlesingerdht.github.io/embodied-data-curation/explanation/QUALITY_VALIDATION.zh-CN.html#quality-validation-zh-cn-evidence)
 
-> 内置九项数据质量算法，并提供显式选择的首帧摆放检查、初始状态分布、任务进度归因和人手干预检测价值算法；模型环境与权重另行准备。其他任务价值方法、增强和编辑可使用插件扩展，实际可运行范围取决于输入、依赖与标定。自主整理描述框架愿景，不代表默认安装已具备全部能力。
+> EDC 提供 9 项数据质量算法和 4 项任务价值算法，支持报告、证据查看和数据筛选导出。价值算法的安装与权重下载见[模型准备指南](docs/reference/MODEL_ENVIRONMENTS.zh-CN.md)。
 
 > **长期目标：你提出目标，框架持续自主探索——什么数据值得留，什么经验值得学，下一步该如何改进。**
 
-三个层次、研究支撑与能力边界见[从质量检查到自主数据整理](https://singlesingerdht.github.io/embodied-data-curation/explanation/QUALITY_VALIDATION.zh-CN.html) · [演示文稿](docs/presentations/edc-framework.zh-CN.pptx)。读取器覆盖 LeRobot、HDF5、Parquet、ROS bag、MCAP 等，具体条件见[支持范围](https://singlesingerdht.github.io/embodied-data-curation/reference/DATA_AND_ROBOTS.zh-CN.html#data-and-robots-zh-cn-formats)。
+三个层次、研究支撑与评估方法见[从质量检查到自主数据整理](https://singlesingerdht.github.io/embodied-data-curation/explanation/QUALITY_VALIDATION.zh-CN.html) · [演示文稿](docs/presentations/edc-framework.zh-CN.pptx)。读取器覆盖 LeRobot、HDF5、Parquet、ROS bag、MCAP 等，具体条件见[支持范围](https://singlesingerdht.github.io/embodied-data-curation/reference/DATA_AND_ROBOTS.zh-CN.html#data-and-robots-zh-cn-formats)。
 
 ## 最新动态
 
-**最新发布**
+- **[2026/11]** 新增任务价值算法[首帧摆放检查](docs/reference/VALUE_ALGORITHMS.zh-CN.md#initial-placement)，按 SOP 检查物体的初始位置。
+- **[2026/11]** 新增任务价值算法[人手干预检测](docs/reference/VALUE_ALGORITHMS.zh-CN.md#hand-intervention)，定位人手进入任务区及接触、移动物体的片段。
+- **[2026/11]** 新增[镜头污渍检测](docs/reference/ALGORITHMS.zh-CN.md#video-integrity)，识别镜头污渍，集成于视频完整性检查。
 
-> 🎉 视频完整性新增镜头污渍检测，数据质量层提供 9 项算法！<br>
-> 🚀 任务价值层新增首帧摆放检查和人手干预检测，结合初始状态分布、任务进度归因，现已提供 4 项价值算法！
+<details>
+<summary>更多更新</summary>
 
-**此前发布**
+- **[2026/11]** 新增任务价值算法[初始状态分布](docs/reference/VALUE_ALGORITHMS.zh-CN.md#initial-state-distribution)，评估一批轨迹的初始物体位置分布。
+- **[2026/11]** 新增任务价值算法[任务进度归因](docs/reference/VALUE_ALGORITHMS.zh-CN.md#progress-attribution)，输出子任务进度曲线与回退、停滞归因。
+- **[2026/11]** EDC 首个版本发布，提供 [9 项数据质量算法](docs/reference/ALGORITHMS.zh-CN.md)。
 
-> 🚀 新增初始状态分布与任务进度归因，支持通过 EDC 调用。<br>
-> 🎉 我们发布了 EDC 仓库首个版本，包含 9 项数据质量算法！
+</details>
 
 ## 内置算法
 
@@ -63,12 +66,12 @@
 
 用 `edc run --algorithm <算法名>` 选择以下四项算法。各算法说明列出所需输入、模型、配置和结果。
 
-| 算法 | 输入与输出 | 使用边界 |
+| 算法 | 输入与输出 | 运行要求 |
 |---|---|---|
 | [首帧摆放检查](src/edc/algorithms/task_value/algorithms/Initial_Placement_Assessment/README.zh-CN.md) | 首帧 RGB 与 SOP 九宫格摆放要求 → 每个物体的 SOP 格子、实际格子与是否报警 | 本地 Grounding DINO + SAM2；SOP 从 MCAP 话题或数据集 metadata 读取 |
 | [初始状态分布](src/edc/algorithms/task_value/algorithms/Initial_State_Distribution/README.zh-CN.md) | 初始 RGB 帧、目标类别、SAM3 → 检测、网格分布、熵、有效比例与热力图 | 明确相机／场景分组；深度可选，不参与二维评分 |
-| [任务进度归因](src/edc/algorithms/task_value/algorithms/Progress_Stagnation_Attribution/README.zh-CN.md) | 三视角图片／视频、子任务、GRM 与物理反馈 → 进度曲线、回退／停滞归因与证据 | 不要求固定 FPS；物理证据不足时保留视觉结果，但完整归因未完成；复核视频默认关闭 |
-| [人手干预检测](src/edc/algorithms/task_value/algorithms/Hand_Intervention/README.zh-CN.md) | 多路 RGB 与任务说明 → 人手入镜、接触或移动物体的时间段、确认／需复核结论与证据拼图 | 本地 Qwen3-VL；不需要深度和标定 |
+| [任务进度归因](src/edc/algorithms/task_value/algorithms/Progress_Stagnation_Attribution/README.zh-CN.md) | 三视角图片／视频、子任务、GRM 与物理反馈 → 进度曲线、回退／停滞归因与证据 | GRM、三视角时间映射、夹爪／负载／末端反馈与标定；复核视频可选 |
+| [人手干预检测](src/edc/algorithms/task_value/algorithms/Hand_Intervention/README.zh-CN.md) | 多路 RGB 与任务说明 → 人手入镜、接触或移动物体的时间段、确认／需复核结论与证据拼图 | 本地 Qwen3-VL、多视角时间映射 |
 
 人手干预检测使用本地 Qwen3-VL。首帧摆放检查遇到词表外的物体名时，可复用同一模型翻译。按[模型准备指南](docs/how-to/SCENE_MODELS.zh-CN.md)创建 `scene` 环境，将 [x1pro_mcap.yaml](configs/robots/x1pro_mcap.yaml) 复制为适用于数据的机器人配置，在 `checks` 中替换相机和模型路径，再用该环境的 `edc` 调用：
 
@@ -81,11 +84,11 @@
 
 [安装与调用](docs/reference/VALUE_ALGORITHMS.zh-CN.md) · [独立模型环境](docs/reference/MODEL_ENVIRONMENTS.zh-CN.md) · [首帧摆放与人手干预示例](docs/how-to/SCENE_MODELS.zh-CN.md)。请按各算法说明准备输入、模型依赖和适用标定。
 
-请区分数据读取失败、算法缺输入／依赖与完成后无事件。`catalog.json` 索引记录和证据；命令成功退出不等于完整评估。
+运行后打开 `report.html` 查看分数、判定、完成状态和理由，通过 `catalog.json` 查找详细结果与证据。
 
 ### 第三层 · 策略价值（`policy_value`）
 
-策略价值衡量一条示范对指定策略模型训练的贡献。`OpenPI_Episode_Shapley` 属于这一层，目前仅预留目录，可调用清单中尚无策略价值算法。
+策略价值衡量一条示范对指定策略模型训练的贡献。**OpenPI Episode Shapley 即将推出。**
 
 ## 算法目录
 
@@ -97,9 +100,9 @@ src/edc/algorithms/
 │   ├── Initial_State_Distribution/
 │   ├── Progress_Stagnation_Attribution/
 │   └── Hand_Intervention/
-├── policy_value/algorithms/      # 策略价值，预留
-├── augmentation/algorithms/      # 数据增强，预留
-└── editing/algorithms/           # 数据编辑，预留
+├── policy_value/algorithms/      # 策略价值（即将推出）
+├── augmentation/algorithms/      # 数据增强扩展
+└── editing/algorithms/           # 数据编辑扩展
 ```
 
 增强和编辑用于生成或修订数据，可通过插件接入。运行 `edc algorithms` 查看已注册的算法、类别和 ID。
@@ -138,7 +141,7 @@ edc batch /path/to/dataset/episode.mcap \
   --output /path/to/results/report.html --jobs 1
 ```
 
-用浏览器打开 `/path/to/results/report.html`；同目录保存 `report.json`。运行成功不表示数据全部通过。[快速开始](https://singlesingerdht.github.io/embodied-data-curation/tutorial/QUICKSTART.zh-CN.html)
+用浏览器打开 `/path/to/results/report.html`；同目录保存 `report.json`。报告列出各项检查的判定、理由和证据。[快速开始](https://singlesingerdht.github.io/embodied-data-curation/tutorial/QUICKSTART.zh-CN.html)
 
 **4. 导出选中数据（可选）**
 
@@ -168,7 +171,7 @@ edc regenerate /path/to/results/report.json --output /path/to/selected-links --m
 | 从 URDF 生成关节链 YAML 并核对配置 | [从 URDF 生成配置片段](https://singlesingerdht.github.io/embodied-data-curation/how-to/DATA_AND_ROBOT.zh-CN.html#data-and-robot-zh-cn-urdf) |
 | 配置算法输入、范围和参数 | [查看推荐](https://singlesingerdht.github.io/embodied-data-curation/how-to/RUN_AND_SELECT.zh-CN.html#run-and-select-zh-cn-selection) |
 
-未知单位可保留并检查 NaN／Inf，但不能据此进行需要已知单位的物理计算。
+NaN／Inf 检查可直接使用原始数值；物理计算需在机器人配置中提供相应单位。
 
 ## 算法推荐与执行
 

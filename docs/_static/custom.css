@@ -42,3 +42,10 @@ html:not([data-edc-language="en"]) .edc-locale-en { display: none !important; }
 /* Area titles in the sidebar link to the area overview. */
 .edc-nav-group a { color: inherit; text-decoration: none; }
 .edc-nav-group a:hover { color: var(--pst-color-primary); }
+
+/* Long algorithm IDs and paths should wrap within reference tables. */
+.bd-article td code, .bd-article th code {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.bd-article td, .bd-article th { vertical-align: top; }

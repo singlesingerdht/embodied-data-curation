@@ -29,17 +29,28 @@ html_theme.sidebar_secondary.remove: true
 
 当前支持九项质量算法与筛选导出，以及首帧摆放检查、初始状态分布、任务进度归因和人手干预检测。价值算法需另行准备模型环境、权重与适用配置；详见[价值算法使用指南](reference/VALUE_ALGORITHMS.zh-CN.md)。
 
+## 三层评估
+
+| 层次 | 用途 | 方法 |
+|---|---|---|
+| [Data Quality · 数据质量](reference/ALGORITHMS.zh-CN.md) | 检查记录是否完整、有效和同步 | 9 项质量算法 |
+| [Task Value · 任务价值](reference/VALUE_ALGORITHMS.zh-CN.md) | 评估任务表现与示教内容 | 首帧摆放、初始状态分布、任务进度归因、人手干预 |
+| [Policy Value · 策略价值](reference/POLICY_VALUE.zh-CN.md) | 评估数据对策略训练的贡献 | OpenPI Episode Shapley 即将推出 |
+
 ## 最新动态
 
-**最新发布**
+- **[2026/11]** 新增任务价值算法[首帧摆放检查](reference/VALUE_ALGORITHMS.zh-CN.md#initial-placement)，按 SOP 检查物体的初始位置。
+- **[2026/11]** 新增任务价值算法[人手干预检测](reference/VALUE_ALGORITHMS.zh-CN.md#hand-intervention)，定位人手进入任务区及接触、移动物体的片段。
+- **[2026/11]** 新增[镜头污渍检测](reference/ALGORITHMS.zh-CN.md#video-integrity)，识别镜头污渍，集成于视频完整性检查。
 
-> 🎉 视频完整性新增镜头污渍检测，数据质量层提供 9 项算法！<br>
-> 🚀 任务价值层新增首帧摆放检查和人手干预检测，结合初始状态分布、任务进度归因，现已提供 4 项价值算法！
+<details>
+<summary>更多更新</summary>
 
-**此前发布**
+- **[2026/11]** 新增任务价值算法[初始状态分布](reference/VALUE_ALGORITHMS.zh-CN.md#initial-state-distribution)，评估一批轨迹的初始物体位置分布。
+- **[2026/11]** 新增任务价值算法[任务进度归因](reference/VALUE_ALGORITHMS.zh-CN.md#progress-attribution)，输出子任务进度曲线与回退、停滞归因。
+- **[2026/11]** EDC 首个版本发布，提供 [9 项数据质量算法](reference/ALGORITHMS.zh-CN.md)。
 
-> 🚀 新增初始状态分布与任务进度归因，支持通过 EDC 调用。<br>
-> 🎉 我们发布了 EDC 仓库首个版本，包含 9 项数据质量算法！
+</details>
 
 ## 从这里开始
 

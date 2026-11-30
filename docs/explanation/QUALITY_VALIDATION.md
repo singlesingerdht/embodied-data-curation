@@ -1,89 +1,61 @@
 # From Quality Checks to Autonomous Data Curation
 
-[Home](../../README.md) · [简体中文](QUALITY_VALIDATION.zh-CN.md) · [Algorithms](../reference/ALGORITHMS.md) · [Selection and export](../how-to/SELECTION.en.md) · [Presentation](../presentations/edc-framework.zh-CN.pptx)
+[Home](../../README.md) · [简体中文](QUALITY_VALIDATION.zh-CN.md) · [Selection and export](../how-to/SELECTION.en.md)
 
 <a id="needs"></a>
-## What Users Need, and Why Check the Data?
+## Start from the task
 
-Users need **data suited to their task and policy, with reasons for selecting it**. Requirements include the task and success criteria, target policy and training stage, required inputs and quality conditions, and data/computing budget. Applicable methods also need expert demonstrations or reliable reference data. Today, [configuration](../how-to/DATA_AND_ROBOT.md) specifies inputs and checks, yielding reports, issue evidence, and [selected copies or symlinks with source manifests](../how-to/SELECTION.en.md). Planned outputs add task annotations, model-specific subsets, and improved data versions.
+EDC helps users curate robot demonstrations. Supply the task, data and robot configuration to run assessments, inspect evidence, and export selected data with source manifests.
 
-**Data quality means the reliability of a record as input for a specified training task: required information is complete, values are valid with clear meanings and units, and observations and actions correspond as required.** It concerns whether saved data reliably represents what the robot observed, what it did, and how the two correspond. Demonstration completion and record validity are separate properties.
-
-Necessary conditions are prerequisites for valid training inputs. For grasping training that requires hand-camera images and joint actions, missing images remove required observations; NaN actions remove valid targets; and incorrectly pairing a pre-grasp image with a release action misrepresents their relationship.
-
-> Valid training sample → necessary conditions satisfied; a necessary condition violated → the sample cannot directly be treated as valid.
-
-EDC turns supported requirements into checks, locating problems and retaining evidence. Requirements depend on the task: still images do not establish freezing, and decoding failures may come from the reading environment, so alerts need supporting evidence. **Passing applies only to the conditions actually checked; it does not guarantee better policy learning.**
+Data requirements follow the task. Grasping training may need hand-camera images, joint actions and their temporal correspondence. Quality checks turn those requirements into executable checks for missing images, invalid values and timing mismatches.
 
 <a id="layers"></a>
-## What Evidence Do the Three Levels Provide?
+## Three assessment layers
 
-**Data quality makes records readable and interpretable by machines; task value turns human task understanding into learning signals; policy value uses model feedback to connect human goals with the model's learning direction.**
-
-| Level | Question and evidence | Current status |
+| Layer | Question | Methods |
 |---|---|---|
-| **Data-centric: data quality** | Is the record reliable? Compare fields, values, and temporal relationships with explicit input requirements | Shared ingestion, nine CPU quality checks, evidence recording, and selected-data export are available |
-| **Task-aware: task value** | What experience is worth learning? Derive local progress, key-operation, and recovery signals from expert demonstrations and task requirements | Initial placement, initial state distribution, progress attribution and hand intervention are available on demand |
-| **Policy-aware: policy value** | Does this experience suit the target model? Use model learning feedback and reliable references | Directory reserved, with no runnable built-in method |
+| [Data Quality](../reference/ALGORITHMS.md) | Are records complete and valid, with correctly paired observations and actions? | 9 checks covering structure, values, motion, timing and images/video |
+| [Task Value](../reference/VALUE_ALGORITHMS.md) | What task performance and experience does a recording contain? | Initial placement, initial-state distribution, progress attribution and hand intervention |
+| [Policy Value](../reference/POLICY_VALUE.md) | How does the data contribute to training a particular policy? | OpenPI Episode Shapley is coming soon |
 
-Cross-robot reuse rests on configuration and shared reading/precheck interfaces. Robots map their respective parts, fields, and units to reuse checks; semantics, physical thresholds, and calibration still require individual confirmation. [Supported formats and conditions](../reference/DATA_AND_ROBOTS.md#formats) specify the boundaries.
+Robot configurations map device parts, fields, units and timing to shared interfaces so algorithms can be reused. See [data and robot reference](../reference/DATA_AND_ROBOTS.md) for format and configuration requirements.
 
-Task value concerns the learning content of experience; policy value concerns its usefulness to a specified model. Reliable data need not have equal learning value, and failed trajectories can contain useful experience. Alignment here is tested through selection and learning outcomes, rather than assuming complete understanding of human intent.
+The layers provide evidence about recording quality, task performance and model learning. Each method retains its own scores, events or distributions to support data selection for a specific goal.
 
 <a id="automation"></a>
-## What Enables Progressive Automation and Evidence-Based Choices?
+## Foundations for automation
 
-**Learn how to assess from demonstrations, test assessments through task and model feedback, and use the results to improve data selection.**
+EDC provides reading, input checks, algorithm execution, reporting and selected-data export. Algorithms reuse this flow by declaring their inputs and parameters. Workflows run configured stages and retain each stage’s results.
 
-Growing datasets and changing tasks and models make repeated manual assessment, method selection, and rule adjustment costly. Automation becomes feasible when **patterns in experience can be learned, data signals can inform some decisions, and candidate plans have comparable outcomes**. Scale and diversity may help, but their effects depend on coverage, reference reliability, and generalization; volume alone does not establish autonomy.
+Further automation can use demonstrations to learn task assessment signals and training feedback to compare data selections. Related research includes:
 
-| Manual judgment to reduce | Automation mechanism | Research support and boundary |
-|---|---|---|
-| Assess local task progress | Learn local progress and advantage signals from normalized temporal offsets between expert-demonstration frame pairs, then apply them to other records | [STEAM](https://arxiv.org/html/2606.29834v2) supports reusable assessment with less frame-level annotation; applicability to target data requires validation |
-| Assess suitability for a target model | Compare candidate gradients with semantically and visually matched clean references, aggregating compatibility into episode scores | [RoboDrop](https://arxiv.org/html/2609.10021v1) provides a model-related selection signal; compatibility is a proxy, with benefits requiring training evaluation |
-| Specify how much data to remove | Select a single Gaussian or a two-component mixture from episode scores, then filter using the low-compatibility component and a confidence condition | [RoboDrop Section 4.5](https://arxiv.org/html/2609.10021v1#S4.SS5) uses BIC model selection and can retain all candidates; no preset removal ratio is needed, but confidence parameters and modeling assumptions remain |
-| Choose the next algorithms, rules, or processing methods | Compare executable candidates under quality and budget constraints, using validation feedback to guide subsequent choices | An EDC research goal; these papers do not directly validate a complete autonomous decision process |
-
-**Experience can become reusable assessment capability, reducing per-record human judgment. Data signals can support some selection decisions, reducing manually specified filtering rules. Comparing the actual effects of curation plans is the further step needed to reduce human intervention in choosing the next course of action.** Similarity helps find suitable references for comparison; it does not mean more similar data is always more valuable.
-
-Published experiments support specific parts of this mechanism:
-
-- **STEAM combined with CFGRL** achieves **83.5%** average success across four real-robot tasks, versus **58.8%** for the best baseline, supporting demonstration-derived learning signals. [Experiments](https://arxiv.org/html/2606.29834v2#S4)
-- **RoboDrop** reports average real-robot task success rising from **35.0% to 67.5%** after curation, supporting model-related data selection. [Experiments](https://arxiv.org/html/2609.10021v1#S5.SS4)
-
-These figures are paper-specific experimental results. STEAM's combined gains include more than filtering.
+- [STEAM](https://arxiv.org/html/2606.29834v2): learning local progress signals from demonstration frame pairs.
+- [RoboDrop](https://arxiv.org/html/2609.10021v1): selecting training data through gradient compatibility with reference data.
+- [FLORA](https://arxiv.org/abs/2610.31779): automatic robot demonstration annotation.
 
 <a id="evidence"></a>
-### Trace the Process and Test the Reasoning
+## Inspect the basis for a selection
 
-- **Traceable process:** identify source data, algorithms, parameters, and how data was retained or transformed.
-- **Verifiable judgment:** explain how evidence relates to the task or model and test it through independent review and training outcomes, beyond retaining a score or log.
+Each run saves configuration, versions, data origins, native results and evidence. Read the HTML summary, then use `catalog.json` to find source frames, curves, events and detailed metrics. Exported `manifest.json` links selected outputs to source episodes.
 
-A proposed example is adding recovery experience for a grasping policy. Task signals locate “missed grasp—adjustment—success” segments for assessment in their full context; model feedback then assesses learning value. Compare training on successful trajectories alone with training that includes complete recovery segments under comparable budgets. Temporary regression does not directly imply no value. Linking **needs, signals, rules, selected outputs, and validation results** explains choices and informs subsequent adjustments.
+For example, after progress attribution locates a “grasp—adjust—grasp again” segment, inspect the corresponding images and load changes using the report’s timestamps to distinguish a failed attempt, recovery or normal task transition.
 
 <a id="autonomous"></a>
-## How to Move Toward Autonomous Improvement
+## Organize curation into stages
 
-**User needs → annotation and assessment → data selection or improvement → task and training feedback → updates to rules, algorithms, and processing → reassessment.**
+**Read data → check quality → assess tasks → select data → export and review.**
 
-Today, EDC provides shared reading, [applicability recommendations and execution](../how-to/RUN_AND_SELECT.md#selection), evidence recording, and finite-stage workflows. Recommendations check inputs, parameters, and dependencies; they do not identify the optimal algorithm for a user's goal. Workflows require provenance and consistency validation followed by quality rechecks on editing/augmentation branches; outputs that fail checks cannot proceed. Arbitrary segment scheduling and general resampling transforms are not currently supported.
+[Workflows](../how-to/RUN_AND_SELECT.md) execute explicitly configured stages. Data produced by editing or augmentation plugins passes provenance and consistency checks, then quality rechecks, before proceeding.
 
-Beyond the core mechanisms above, [FLORA](https://arxiv.org/abs/2610.31779) offers an external reference for annotation using outcome, process, and timestamped description signals. MGT-QV informs segment curation, while DemoTempo informs demonstration resampling and data improvement. Public links and experimental results for MGT-QV and DemoTempo remain unverified.
+The long-term goal is for users to set tasks, quality requirements and budgets while EDC uses feedback to compare curation plans and improve data selection.
 
-**The long-term goal is to compare and adapt curation plans through feedback, enabling continuous autonomous improvement.** Users set goals, necessary quality requirements, and budgets; EDC will explore selection among allowed algorithms, rules, and processing methods, and eventually generate new algorithms for validation before integration. Each iteration should retain plan versions, evidence, costs, and outcomes. Necessary quality requirements must not be relaxed merely to increase retention. The research supports individual parts; complete autonomous decision-making and combined benefits remain to be implemented and validated.
+## Evaluate curation outcomes
 
-## How to Validate These Advantages
-
-These are planned evaluations, not completed full-framework experiments.
-
-| Claim to test | Evaluation |
+| Question | Evaluation |
 |---|---|
-| Assessment capability is reusable | Compare progress, segmentation, and key events with independent human judgments on data not used to learn the evaluator; check task and scene coverage |
-| Automation reduces manual work | Measure human hours, intervention counts, and computing costs at comparable output quality |
-| Retained records are more reliable | Blindly review samples from original, retained, and rejected data; compare defect rates and uncertainty, including mistaken removal of difficult or useful samples |
-| Selection improves learning | Compare all original data, a random subset matched to the EDC subset's size, and the EDC subset; evaluate the contributions of quality, task value, and policy value in stages |
-| Feedback improves decisions | In future work, compare fixed plans with feedback-adjusted plans under comparable total budgets, recording task performance and costs |
+| Are judgments accurate? | Review sampled detections, progress curves and events against independent annotations |
+| Are records more reliable? | Blindly review original, retained and rejected samples; compare defects and mistaken exclusions |
+| What does curation cost? | Record human review time, intervention counts and computing cost |
+| Does selection help training? | Compare the full dataset, an equally sized random subset and the selected subset |
 
-Training comparisons fix the policy, preprocessing, and test conditions, use multiple seeds and repeated random sampling, and report episode counts, duration, success rates, and variation. Keep reference data, evaluator-learning data, rule-adjustment data, and final testing separate. Beating an equally sized random subset supports the selection criteria; also beating the full dataset supports the benefit of removing records in that experiment.
-
-Independent framework validation combines agreement with human judgments, policy training, and task performance. Software tests and repeated quality checks establish implementation behavior; training evaluations establish learning benefits.
+Use the same policy, preprocessing and test conditions across training comparisons. Run multiple random seeds and report episode counts, duration, task success and variation. Keep reference data, rule-adjustment data and final test data separate to measure performance on new data.

@@ -32,7 +32,7 @@ SAM2_BUILD_CUDA=0 /path/to/envs/edc-tools/bin/python -m pip wheel \
 /path/to/envs/scene/bin/edc env check --venv /path/to/envs/scene --imports
 ```
 
-`sam2` is the component key; its upstream distribution is named `SAM-2`. This environment pins Torch 2.8.0 and Transformers 4.57.1 and installs MCAP, HDF5 and video readers. Other formats require their corresponding dependencies; see [supported formats](../reference/DATA_AND_ROBOTS.md). Environment checks do not load weights or establish detection accuracy.
+`sam2` is the component key; its upstream distribution is named `SAM-2`. This environment pins Torch 2.8.0 and Transformers 4.57.1 and installs MCAP, HDF5 and video readers. Other formats require their corresponding dependencies; see [supported formats](../reference/DATA_AND_ROBOTS.md). Environment checks verify dependency versions and imports.
 
 ## 2. Download the models
 
@@ -64,11 +64,11 @@ snapshot_download(
 PYTHON
 ```
 
-Hand intervention uses Qwen3-VL only. Placement uses DINO + SAM2 and Qwen3-VL for new SOP object names. The 4B checkpoint is an explicit local example, not a remote service; larger checkpoints need appropriate resources and separate validation. Retain download errors and retry rather than proceeding with an empty model directory.
+Hand intervention uses Qwen3-VL only. Placement uses DINO + SAM2 and Qwen3-VL for new SOP object names. This example uses local Qwen3-VL-4B-Instruct. After downloading, set its model directory in the configuration.
 
 ## 3. Prepare inputs and run
 
-Copy a robot configuration appropriate for the recording, such as [X1 Pro MCAP](../../configs/robots/x1pro_mcap.yaml). Replace model paths and check channels, units and time declarations. `edc channels` lists actual inputs; camera names or equal frame counts do not establish synchronization.
+Copy a robot configuration appropriate for the recording, such as [X1 Pro MCAP](../../configs/robots/x1pro_mcap.yaml). Replace model paths and check channels, units and time declarations. `edc channels` lists actual inputs; multi-view use requires a shared clock or explicit time mappings.
 
 ```bash
 /path/to/envs/scene/bin/edc channels /path/to/episode.mcap
@@ -119,4 +119,4 @@ Open `report.html` for concise conclusions. Use `catalog.json` to locate each ep
 - Placement reports required/observed cells, offsets and `initial_frame.jpg`. Missing, ambiguous or unsupported SOP objects make assessment incomplete; observed violations still produce a failure judgment.
 - Hand intervention reports scan/review events, time and source-frame mappings, raw scan responses and evidence contact sheets. Missing views, incomplete time coverage, incomparable clocks or invalid responses set `assessment_complete=false`, never a complete pass.
 
-Successful execution must be distinguished from assessment completeness and data judgment. Check `assessment_complete` and evidence. A small sample run does not establish detection accuracy. Neither method produces a cross-algorithm total score or deletes source data.
+Check `assessment_complete`, the verdict and reasons in the report, then follow evidence links to review the corresponding images.

@@ -3,7 +3,7 @@
 [Home](../../README.md) · [简体中文](ARCHITECTURE.zh-CN.md) · [Explanation area](index.en.md)
 
 EDC combines a shared data model, declarative configuration, evidence records, and plugin interfaces.
-For procedures see the [how-to guides](../how-to/index.en.md); for fields, parameters, and interfaces see the [reference](../reference/index.en.md); for research foundations and validation boundaries see [from quality checks to autonomous data curation](QUALITY_VALIDATION.md).
+For procedures see the [how-to guides](../how-to/index.en.md); for fields, parameters, and interfaces see the [reference](../reference/index.en.md); for research foundations and evaluation methods see [from quality checks to autonomous data curation](QUALITY_VALIDATION.md).
 
 ## Shared execution pipeline
 
@@ -16,7 +16,7 @@ Built-in and external algorithms share input preflight, execution, and evidence 
 src/edc/
 ├── data/          # data interfaces, readers, and transforms
 ├── robots/        # configuration compilation, parts, and channel semantics
-├── algorithms/    # data quality, task value, policy value (reserved), registry and output contracts
+├── algorithms/    # data quality, task value, policy value, registry and output contracts
 ├── execution/     # CLI, single and batch execution
 ├── workflows/     # optional stage orchestration and recheck interfaces
 └── reporting/     # reports and evidence
@@ -67,13 +67,6 @@ Workflows orchestrate an explicit, finite stage list using SI execution inputs, 
 New algorithms register through `edc.algorithms` using `AlgorithmSpec` and `run(context, params)`; new formats register through `edc.readers`. External IDs use `team__algorithm`; duplicate IDs and incompatible interface versions fail explicitly. Model and GPU dependencies load lazily.
 
 See [Algorithm Plugins](../how-to/ALGORITHM_PLUGIN.md) and [add a reader plugin](../how-to/READER_PLUGIN.md); object definitions are in the [output objects and interface reference](../reference/OUTPUTS.md).
-
-## Explicit limits
-
-- Structure checks do not establish physical semantics, task success, or sensor health.
-- Recommendations describe input conditions, not the best algorithm for the user's goal.
-- Processing failure records an error without assigning a quality verdict.
-- EDC provides 9 data quality checks and 4 [task value methods](../reference/VALUE_ALGORITHMS.md). The policy value layer is reserved for OpenPI Episode Shapley and has no runnable algorithm.
 
 ## Related pages
 

@@ -36,7 +36,7 @@ These configurations describe specific data layouts. Match both the file format 
 | [pepsi_sort single arm](../../configs/robots/pepsi_sort.yaml) | The LeRobot v3.0 layout described in the configuration | End-effector pose, gripper, and wrist camera. No joint angles, and gripper units are unknown. Frame-generated timestamps cannot support acquisition synchronization checks |
 | [Franka Panda · simulation](../../configs/robots/franka_panda.yaml) | robomimic/robosuite HDF5 data | Single-arm joints, end effector, and gripper; `data/demo_*` groups hold separate operations. This is simulation data, and its 20 Hz frame timeline is not recorded acquisition time |
 
-These files describe how to read and check the corresponding data. They do not establish support for every recording from the same robot model. Algorithm availability still depends on the actual file contents and settings.
+Choose a configuration matching the data format, then verify channels, units, timing and calibration for the recording batch.
 
 ## What to verify before use
 

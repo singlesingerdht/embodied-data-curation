@@ -87,7 +87,7 @@ EDC_PLUGINS=examples/plugins/algorithm/joint_jump edc algorithms
 | `batch` has a failed episode; `run` has a `processing_error`; `workflow run` is not `ready`; a `robot` check finds a mismatch or fails | 1 |
 | Uncaught exception or argument error; invalid output directory or report for `regenerate` | 2 (see [selection and export](../how-to/SELECTION.en.md) for complete `regenerate` rules) |
 
-Exit code 0 means the command completed; it does not mean the data passed quality checks. Use individual report judgments to assess quality.
+Exit code 0 indicates command completion. Individual report judgments describe data quality.
 
 ## Known limitations
 

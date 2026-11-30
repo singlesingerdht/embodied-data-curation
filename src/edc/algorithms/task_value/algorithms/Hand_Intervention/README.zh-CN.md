@@ -32,7 +32,7 @@
 
 结果在 `result.json`：`verdict`、`reason`、`events`（每段的起止秒、确认／需复核／排除、涉及物体、证据描述、扫描候选）和 `scan_failures`。没排除的事件每路相机存一张复核拼图 `eventNN_K.jpg`，方便人看。
 
-`assessment_complete` 与 `coverage` 表明是否完整评估。缺视角、不可比较的 clock、时间覆盖不完整或无效模型回答均不能显示完整通过。`input-mapping.json` 保留时间及原始帧对应；`scan-responses.json`、`scan-results.json` 和 `review-results.json` 保留回答与事件。模型初始化前保存 `provenance.json`，记录源码、配置、模型指纹和依赖。失败保留已写出的文件；通过 `catalog.json` 找到证据，`report.html` 展示简洁结论。
+`assessment_complete` 与 `coverage` 表明是否完整评估。缺视角、不可比较的 clock、时间覆盖不完整或无效模型回答会标记评估未完成。`input-mapping.json` 保留时间及原始帧对应；`scan-responses.json`、`scan-results.json` 和 `review-results.json` 保留回答与事件。模型初始化前保存 `provenance.json`，记录源码、配置、模型指纹和依赖。失败保留已写出的文件；通过 `catalog.json` 找到证据，`report.html` 展示简洁结论。
 
 ## 使用边界
 

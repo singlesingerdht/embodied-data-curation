@@ -21,23 +21,26 @@ Across these three levels, the framework pursues two further advantages:
 - **Automation | Learn to assess from experience; improve choices through feedback.** Learn assessment criteria from expert demonstrations and use data and training feedback to guide selection, progressively reducing manual assessment, rule adjustment, and method selection. [Mechanisms and research evidence](https://singlesingerdht.github.io/embodied-data-curation/explanation/QUALITY_VALIDATION.html#quality-validation-automation)
 - **Evidence | Trace the basis of each choice and test its effects.** Connect selection to quality evidence, task progress, and model learning signals; record processing steps and validate choices with independent feedback. [Verifying choices](https://singlesingerdht.github.io/embodied-data-curation/explanation/QUALITY_VALIDATION.html#quality-validation-evidence)
 
-> Nine quality algorithms and explicitly selected initial placement assessment, initial-state distribution, progress attribution and hand intervention value methods are built in; model environments and weights are supplied separately. Other task value, augmentation and editing methods can use plugins. Availability depends on inputs, dependencies and calibration. Autonomous curation describes the framework vision, beyond default capabilities.
+> EDC provides 9 data quality algorithms and 4 task value algorithms, with reports, evidence and selected-data export. See [model setup](docs/reference/MODEL_ENVIRONMENTS.md) for value algorithm environments and weights.
 
 > **Long-term goal: you set the objective; the framework keeps exploring autonomously—which data to keep, which experience to learn from, and what to improve next.**
 
-See [From Quality Checks to Autonomous Data Curation](https://singlesingerdht.github.io/embodied-data-curation/explanation/QUALITY_VALIDATION.html) for the three levels, research foundations, and capability boundaries, or the [presentation (Chinese)](docs/presentations/edc-framework.zh-CN.pptx). Readers cover LeRobot, HDF5, Parquet, ROS bags, MCAP, and more; see [supported formats](https://singlesingerdht.github.io/embodied-data-curation/reference/DATA_AND_ROBOTS.html#data-and-robots-formats) for conditions.
+See [From Quality Checks to Autonomous Data Curation](https://singlesingerdht.github.io/embodied-data-curation/explanation/QUALITY_VALIDATION.html) for the three levels, research foundations, and evaluation methods, or the [presentation (Chinese)](docs/presentations/edc-framework.zh-CN.pptx). Readers cover LeRobot, HDF5, Parquet, ROS bags, MCAP, and more; see [supported formats](https://singlesingerdht.github.io/embodied-data-curation/reference/DATA_AND_ROBOTS.html#data-and-robots-formats) for conditions.
 
 ## What's New
 
-**Latest releases**
+- **[2026/11]** Added [initial placement assessment](docs/reference/VALUE_ALGORITHMS.md#initial-placement), a task value algorithm that checks initial object positions against the SOP.
+- **[2026/11]** Added [hand intervention detection](docs/reference/VALUE_ALGORITHMS.md#hand-intervention), a task value algorithm that locates hands entering the task area and touching or moving objects.
+- **[2026/11]** Added [lens-smudge detection](docs/reference/ALGORITHMS.md#video-integrity), integrated into Video Integrity checks.
 
-> 🎉 Video Integrity now includes lens-smudge detection; the data quality layer offers 9 algorithms!<br>
-> 🚀 Initial placement assessment and hand intervention detection join initial-state distribution and progress attribution, bringing the task value layer to 4 algorithms!
+<details>
+<summary>More updates</summary>
 
-**Earlier releases**
+- **[2026/11]** Added [initial-state distribution](docs/reference/VALUE_ALGORITHMS.md#initial-state-distribution), a task value algorithm that assesses initial object positions across episodes.
+- **[2026/11]** Added [progress attribution](docs/reference/VALUE_ALGORITHMS.md#progress-attribution), a task value algorithm that produces subtask progress curves and attributes regressions and stagnation.
+- **[2026/11]** Released the first version of EDC with [9 data quality algorithms](docs/reference/ALGORITHMS.md).
 
-> 🚀 Initial-state distribution and progress attribution added, both callable through EDC.<br>
-> 🎉 We released the first version of the EDC repository, featuring 9 data quality algorithms!
+</details>
 
 ## Built-in algorithms
 
@@ -63,12 +66,12 @@ The default quality collection has nine checks. Each reports its own findings an
 
 Select any of the four methods with `edc run --algorithm <ID>`. Each guide covers the inputs, models, configuration and outputs.
 
-| Algorithm | Inputs and outputs | Scope |
+| Algorithm | Inputs and outputs | Requirements |
 |---|---|---|
 | [Initial placement assessment](src/edc/algorithms/task_value/algorithms/Initial_Placement_Assessment/README.md) | First RGB frame and SOP nine-grid placement → per-object SOP cell, observed cell and alarm | Local Grounding DINO + SAM2; SOP read from an MCAP topic or dataset metadata |
 | [Initial-state distribution](src/edc/algorithms/task_value/algorithms/Initial_State_Distribution/README.md) | Initial RGB frames, object prompts, SAM3 → detections, grids, entropy, valid ratios and heatmaps | Explicit camera/scene grouping; optional depth does not change 2D scores |
-| [Progress attribution](src/edc/algorithms/task_value/algorithms/Progress_Stagnation_Attribution/README.md) | Three image/video views, subtasks, GRM and physical feedback → progress curves, regression/stagnation attribution and evidence | No fixed FPS requirement; missing physical evidence preserves visual results but leaves full attribution incomplete; review video is off by default |
-| [Hand intervention detection](src/edc/algorithms/task_value/algorithms/Hand_Intervention/README.md) | Multi-view RGB and task text → intervals where a human hand enters, touches or moves objects, confirmed/needs-review verdicts and evidence sheets | Local Qwen3-VL; no depth or calibration |
+| [Progress attribution](src/edc/algorithms/task_value/algorithms/Progress_Stagnation_Attribution/README.md) | Three image/video views, subtasks, GRM and physical feedback → progress curves, regression/stagnation attribution and evidence | GRM, three-view time mappings, calibrated gripper/load/end-effector feedback; optional review video |
+| [Hand intervention detection](src/edc/algorithms/task_value/algorithms/Hand_Intervention/README.md) | Multi-view RGB and task text → intervals where a human hand enters, touches or moves objects, confirmed/needs-review verdicts and evidence sheets | Local Qwen3-VL and multi-view time mappings |
 
 Hand intervention uses a local Qwen3-VL model. Initial placement can reuse that model to translate unfamiliar object names. Follow the [model setup guide](docs/how-to/SCENE_MODELS.md) to create a `scene` environment. Copy [x1pro_mcap.yaml](configs/robots/x1pro_mcap.yaml) to a configuration appropriate for your data, replace cameras and model paths under `checks`, then invoke that environment's `edc`:
 
@@ -81,11 +84,11 @@ Hand intervention uses a local Qwen3-VL model. Initial placement can reuse that 
 
 [Installation and invocation](docs/reference/VALUE_ALGORITHMS.md) · [Isolated model environments](docs/reference/MODEL_ENVIRONMENTS.md) · [Placement and hand intervention example](docs/how-to/SCENE_MODELS.md). Each method requires its documented inputs, model dependencies and applicable calibration.
 
-Distinguish unreadable data, missing inputs/dependencies and completed evaluation with no events. `catalog.json` indexes records and evidence; successful command exit does not establish complete assessment.
+Open `report.html` for scores, judgments, completion status and reasons. Use `catalog.json` to locate detailed results and evidence.
 
 ### Layer 3 · Policy value (`policy_value`)
 
-This layer measures a demonstration’s contribution to training a particular policy. The directory is reserved for methods such as `OpenPI_Episode_Shapley`. There are currently no runnable policy value algorithms.
+Policy value measures a demonstration’s contribution to training a particular policy. **OpenPI Episode Shapley is coming soon.**
 
 ## Algorithm directories
 
@@ -97,9 +100,9 @@ src/edc/algorithms/
 │   ├── Initial_State_Distribution/
 │   ├── Progress_Stagnation_Attribution/
 │   └── Hand_Intervention/
-├── policy_value/algorithms/      # policy value, reserved
-├── augmentation/algorithms/      # augmentation, reserved
-└── editing/algorithms/           # editing, reserved
+├── policy_value/algorithms/      # policy value (coming soon)
+├── augmentation/algorithms/      # augmentation extensions
+└── editing/algorithms/           # editing extensions
 ```
 
 Augmentation and editing plugins can generate or revise data. Run `edc algorithms` to list registered algorithms, categories and IDs.
@@ -138,7 +141,7 @@ edc batch /path/to/dataset/episode.mcap \
   --output /path/to/results/report.html --jobs 1
 ```
 
-Open `/path/to/results/report.html` in a browser; `report.json` is saved alongside it. Successful execution does not mean all data passed. [Quick Start](https://singlesingerdht.github.io/embodied-data-curation/tutorial/QUICKSTART.html)
+Open `/path/to/results/report.html` in a browser; `report.json` is saved alongside it. The report lists each check’s judgment, reasons and evidence. [Quick Start](https://singlesingerdht.github.io/embodied-data-curation/tutorial/QUICKSTART.html)
 
 **4. Export selected data (optional)**
 
@@ -168,7 +171,7 @@ Dataset information describes file locations, tasks, and operation boundaries; r
 | Generate joint-chain YAML from URDF and validate configuration | [Generate a configuration fragment from URDF](https://singlesingerdht.github.io/embodied-data-curation/how-to/DATA_AND_ROBOT.html#data-and-robot-urdf) |
 | Set algorithm inputs, scope, and parameters | [Inspect recommendations](https://singlesingerdht.github.io/embodied-data-curation/how-to/RUN_AND_SELECT.html#run-and-select-selection) |
 
-Values with unknown units can be retained and checked for NaN/Inf, but cannot support physical calculations requiring known units.
+NaN/Inf checks use raw values; physical calculations require the corresponding units in the robot configuration.
 
 ## Algorithm Recommendation and Execution
 

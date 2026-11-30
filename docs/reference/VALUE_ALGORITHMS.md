@@ -4,18 +4,16 @@
 
 The `task_value` layer contains initial placement assessment, initial state distribution, progress and stagnation attribution, and hand intervention detection. Select each method by ID to obtain its distributions, scores or events and their supporting evidence.
 
-| Algorithm and invocation ID | Scope | Inputs | Native outputs |
-|---|---|---|---|
-| [Initial placement assessment](#initial-placement) `Initial_Placement_Assessment` | Episode | First RGB frame, SOP nine-grid requirements, Grounding DINO and SAM2; Qwen3-VL can translate new object names | Required and observed cells, displacement, pass/fail/needs-review verdict and first-frame evidence |
-| [Initial-state distribution](#initial-state-distribution) `Initial_State_Distribution` | Dataset | Initial RGB frames from comparable cameras/scenes, object classes and SAM3 weights; optional depth | Detections, grid distribution, entropy, valid-episode ratio, native scores, heatmaps and optional spatial state |
-| [Progress and stagnation attribution](#progress-attribution) `Progress_Stagnation_Attribution` | Episode | Three-view image sequences, sample/time mappings, task and subtasks, physical signals and calibration, GRM weights | Subtask progress curves, regression/stagnation attribution, component completion and opt-in v8 suggestions |
-| [Hand intervention detection](#hand-intervention) `Hand_Intervention` | Episode | RGB views, usable timestamps, task description and local Qwen3-VL weights | Candidates and reviewed events, pass/fail/needs-review verdict, reasons and evidence sheets |
-
-These four built-in methods belong to the second layer, `task_value`, under `src/edc/algorithms/task_value/algorithms/`. [Lens-smudge detection within Video Integrity](ALGORITHMS.md#video-integrity) belongs to the first layer, `data_quality`. [Sobol coverage planning](#sobol-coverage) is a separately installed local plugin and is not counted among the four built-ins. The third layer, [Policy Value](POLICY_VALUE.md), is reserved for Shapley policy valuation and currently has no callable registered algorithm; augmentation and editing directories are also reserved.
+| Algorithm | Purpose | Main results |
+|---|---|---|
+| [Initial placement](#initial-placement) | Check initial object positions against the SOP nine-grid layout | Position differences, verdicts and first-frame evidence |
+| [Initial-state distribution](#initial-state-distribution) | Measure initial object positions across episodes | Distribution scores, entropy, valid ratios and heatmaps |
+| [Progress attribution](#progress-attribution) | Analyze regressions and stagnation using images and physical feedback | Subtask progress curves, attribution and event evidence |
+| [Hand intervention](#hand-intervention) | Locate hands entering the workspace or touching and moving objects | Intervention events, verdicts and evidence sheets |
 
 ## Installation and execution
 
-Base installation contains implementations without model libraries, downloads, weights or GPU initialization. Install the same EDC wheel in model environments. Distribution and progress support an isolated interpreter selected with python; source fingerprints must match. Initial distribution keeps in-process execution when python is omitted. See [model environments and dependencies](MODEL_ENVIRONMENTS.md) for installation, version combinations and checks.
+Prepare the selected algorithm’s environment and weights using [model environments](MODEL_ENVIRONMENTS.md). Distribution and progress select their model environment through `python`; placement and hand intervention use that environment’s `edc`. Install the same EDC version in each environment.
 
 | Method | Separate requirements |
 |---|---|
@@ -24,7 +22,7 @@ Base installation contains implementations without model libraries, downloads, w
 | GRM | Torch, Transformers, vLLM, OpenCV, MoviePy, Matplotlib, local GRM; google-genai for automatic segmentation |
 | Hand intervention | Torch, Transformers, local Qwen3-VL (shared with initial placement, loaded once per run) |
 
-Missing resources produce diagnostics, not empty computations. Bundled SOURCE.json records provenance and unresolved licenses. Dependency licenses do not automatically cover modifications, weights or data.
+Each algorithm’s `SOURCE.json` records method origins, file hashes and license status. Model and data use follows their respective source licenses.
 
 Paths below are **example placeholders**. Compile robot cards first; full profiles work directly. See the [Python API](../how-to/RUN_AND_SELECT.md#python-api).
 
@@ -45,6 +43,8 @@ Follow each AlgorithmSpec.parameter_schema; recommendation and execution must sh
 
 <a id="initial-state-distribution"></a>
 ## Initial-state distribution
+
+Algorithm ID: `Initial_State_Distribution`.
 
 ### Install the worker and download SAM3
 
@@ -124,7 +124,7 @@ edc run /path/to/dataset \
   --output /path/to/results/initial-state
 ```
 
-By default, the method aggregates all selected dataset episodes. `--episode 0` selects only the first episode for a single-episode check. This can verify detection and outputs, but cannot establish coverage of a whole dataset. Multiple object instances within one frame also contribute to the distribution.
+By default, the method aggregates all selected dataset episodes. `--episode 0` selects only the first episode for a single-episode check. Use the dataset’s selected episodes to assess their distribution. Multiple object instances within one frame also contribute to the distribution.
 
 ### Complete example: initial cup positions across episodes
 
@@ -150,7 +150,7 @@ edc run /path/to/dataset \
   --output /path/to/results/initial-state
 ```
 
-Open `report.html` for the native score and follow `catalog.json` to detections, heatmaps and statistics. Check source episode counts, extraction errors, per-category valid ratios and boxes. Record `status: completed` together with native `assessment_complete: true` establishes complete evaluation of the selected 2D scope. A valid ratio of zero can mean no detections; it does not establish adequate coverage.
+Open `report.html` for the native score and follow `catalog.json` to detections, heatmaps and statistics. Check source episode counts, extraction errors, per-category valid ratios and boxes. Record `status: completed` together with native `assessment_complete: true` establishes complete evaluation of the selected 2D scope. The valid ratio is zero when no targets are detected.
 
 Scores are `100 × normalized_entropy × valid_episode_ratio`, with **no default pass threshold**. Small samples describe only their selected distribution, not overall coverage adequacy; viewpoint shifts also change image-grid positions. Instances count separately: `cup` does not identify individual cups across episodes. Inspect detections first: a broad `teapot` prompt may include both a ceramic teapot and a metal kettle. Clarify the target prompt and rerun before using mixed-category scores for collection decisions.
 
@@ -183,7 +183,7 @@ grid_size: 8
 device: cuda
 ~~~
 
-comparison_space is user-confirmed, with no viewpoint correction. Category scores remain 100 × normalized_entropy × valid_episode_ratio; the total is their mean. Missing detections and failures retain original denominators. Frames, detections, heatmaps, statistics, selectors and errors remain available. Failures cannot imply complete assessment. The built-in ID has no silent alias for the retired plugin ID; historical results retain their identity.
+`comparison_space` identifies comparable camera/scene groups. Each category scores `100 × normalized_entropy × valid_episode_ratio`; the total is the category mean. The valid-ratio denominator includes all selected episodes. Results retain detections, grid probabilities, entropy, heatmaps, source frames, selectors and read/processing errors.
 
 ### Optional spatial state
 
@@ -204,15 +204,20 @@ spatial:
       correspondence_evidence: verified_capture_mapping
 ~~~
 
-Replace illustrative intrinsics with actual calibration. The 2D depth map must match RGB pixels exactly; no guessed units or resizing. Outputs retain camera coordinates, plane quality, heights and depth origin. Monocular model fingerprints do not establish sensor measurements. Depth/plane failure preserves 2D results and marks geometry incomplete. Geometry tests do not validate a specific camera or monocular scale. Sobol remains an independent local plugin, outside this score and framework packages.
+Provide actual camera intrinsics, depth units and RGB/depth registration. The depth map must match RGB pixels. Outputs include camera coordinates, plane quality, object heights and depth origin; monocular estimates also record the model fingerprint. Depth or plane failures preserve 2D results and record spatial-branch errors.
 
-## From model preparation to complete attribution
+<a id="progress-attribution"></a>
+## Progress and stagnation
 
-A complete run needs three camera views, subtask intervals, aligned recorded time, and both arms' gripper opening, load and end-effector motion feedback. This walkthrough uses existing subtask annotations for GRM and physical attribution, without remote segmentation or v8 filtering. Downloading a model does not supply the required input evidence.
+Algorithm ID: `Progress_Stagnation_Attribution`.
 
-### 1. Install matching framework and worker versions
+### Setup and execution
 
-Start from EDC source containing this algorithm. All paths below are examples; use new output directories. The main environment needs Python 3.10 or later. The model worker needs Linux x86_64, Python 3.12 and an NVIDIA GPU usable by Torch/vLLM. Memory use depends on image sizes and execution parameters; no minimum VRAM is promised here.
+This example uses annotated subtasks to compute GRM progress and attribute events using physical feedback. Prepare three camera views, subtask intervals, aligned source times, and both arms’ gripper opening, load and end-effector feedback.
+
+#### 1. Install matching framework and worker versions
+
+Run these commands from the EDC source directory and replace `/path/to/...` with local paths. The main environment requires Python 3.10 or later; the model environment requires Linux x86_64, Python 3.12 and an NVIDIA GPU usable by Torch/vLLM. Memory use varies with image size and execution settings.
 
 ```bash
 python -m pip install build
@@ -227,9 +232,9 @@ edc env check --venv /path/to/envs/progress --imports
 edc algorithms
 ```
 
-The list must include `Progress_Stagnation_Attribution`. The worker pins Torch 2.8.0, Transformers 4.57.1 and vLLM 0.11.0. Do not substitute generic Qwen weights for GRM or upgrade Transformers independently. The environment check does not run inference.
+The list must include `Progress_Stagnation_Attribution`. The worker pins Torch 2.8.0, Transformers 4.57.1 and vLLM 0.11.0. Use the GRM checkpoint below with this dependency combination.
 
-### 2. Download the GRM checkpoint
+#### 2. Download the GRM checkpoint
 
 Use [Robo-Dopamine-GRM-2.0-8B-Preview](https://huggingface.co/tanhuajie2001/Robo-Dopamine-GRM-2.0-8B-Preview). The command pins a revision and downloads the complete directory, including weight shards, configuration, tokenizer and image processor resources. See the [Hugging Face download guide](https://huggingface.co/docs/huggingface_hub/guides/download).
 
@@ -246,9 +251,9 @@ PY
 
 To use Hugging Face Mirror, first set `export HF_ENDPOINT=https://hf-mirror.com` in the same terminal, keeping the model ID and revision unchanged. This example uses a standalone model directory; an existing complete checkpoint can also be used. Check model provenance and licensing against its model card. Framework packages do not contain weights.
 
-### 3. Prepare data and the complete robot configuration
+#### 3. Prepare data and the complete robot configuration
 
-Copy the [complete dual-arm configuration example](../../configs/robots/progress_example.yaml), adapt it to your recording and save it as `/path/to/robot-progress.yaml`. It describes an illustrative input contract, not a real robot calibration; its example confirmation statements are not evidence for your hardware. When adapting an existing robot configuration, retain its channel declarations and add the relevant algorithm settings.
+Copy the [complete dual-arm configuration example](../../configs/robots/progress_example.yaml), adapt it to your recording and save it as `/path/to/robot-progress.yaml`. Fill in channels, units and calibration for your recording. When adapting an existing robot configuration, retain its channel declarations and add the relevant algorithm settings.
 
 The example expects one episode directory containing `trajectory.json`, `head_rgb.mp4`, `left_rgb.mp4` and `right_rgb.mp4`. JSON has the shape `{"data": [...]}` with these fields in each row:
 
@@ -259,15 +264,15 @@ The example expects one episode directory containing `trajectory.json`, `head_rg
 | `left_effort` / `right_effort` | Confirmed joint-current arrays in A; the example explicitly uses whole-array RMS as a load proxy |
 | `left_xyz` / `right_xyz` | End-effector feedback `[x, y, z]` in m, each in its own fixed coordinate frame |
 
-Use `video_frame_time: rows` only when the recording protocol explicitly pairs every video frame with a row. Equal counts do not establish that relationship. For other formats or sampling rates, retain the relevant reader/robot source-time and clock mappings. Original image sequences are also supported without video encoding.
+Use `video_frame_time: rows` only when the recording protocol explicitly pairs every video frame with a row. For other formats or sampling rates, retain the relevant reader/robot source-time and clock mappings. Original image sequences are also supported without video encoding.
 
-The configuration provides both arms' complete `physical_signals`: gripper position, arm load, an explicit hand-load proxy and end-effector position. Replace fields, units, opening direction and confirmation references with actual recording information. A field named `joint_effort` does not establish current units. For torque, declare `unit: N*m` and `quantity: torque`, and explicitly supply both applicable torque thresholds; ampere thresholds do not transfer automatically.
+The configuration provides both arms' complete `physical_signals`: gripper position, arm load, an explicit hand-load proxy and end-effector position. Replace fields, units, opening direction and confirmation references with actual recording information. Declare `joint_effort` units according to the recording protocol. For torque, declare `unit: N*m` and `quantity: torque`, and explicitly supply both applicable torque thresholds; ampere thresholds do not transfer automatically.
 
-The two example intervals `[0, 100)` and `[100, 200)` illustrate the format only. Replace them and the task descriptions with the episode's actual annotations. Views and physical evidence must cover the evaluation range. The current implementation checks both arms; fabricated all-zero signals cannot substitute for an unrecorded side.
+The two example intervals `[0, 100)` and `[100, 200)` illustrate the format only. Replace them and the task descriptions with the episode's actual annotations. Views and physical evidence must cover the evaluation range. Complete attribution requires recorded feedback from both arms.
 
-**The repository currently provides no publicly downloadable real demonstration with complete physical signals and calibration.** This is therefore a complete configuration example for your own matching data, not a data bundle that reproduces a real demonstration after downloading the model. An upstream GRM video-only demo can demonstrate visual progress but cannot supply physical attribution evidence.
+Use your own episode for this example. The repository provides configuration templates and commands; supply the images, signals and calibration described above.
 
-### 4. Check the input and run
+#### 4. Check the input and run
 
 ```bash
 edc robot check --robot /path/to/robot-progress.yaml --data /path/to/episode
@@ -277,22 +282,22 @@ edc run /path/to/episode \
   --output /path/to/new-results
 ```
 
-`robot check` checks that declared channels can be read; it does not prove attribution completeness. `edc run` uses the configured worker interpreter automatically, without manually activating that environment.
+`robot check` checks access to the configured channels. `edc run` automatically executes the algorithm in the environment selected by `python`.
 
-### 5. Verify the complete result
+#### 5. Read the results
 
 Open `report.html` at the output root and use `catalog.json` to locate records and evidence. A complete run requires record `status: completed`, native `assessment_complete: true`, and `components.segmentation`, `visual` and `physical` all marked `completed`. For this example, `filter` is `not_requested` because v8 was not selected.
 
-Native outputs include per-subtask progress and model responses, combined `progress_chart.png`, `evaluation_summary.json`, `attribution_result.json` and readable `attribution_report.txt`. Attribution links original frames/times, candidate issues, physical conclusions and evidence. A complete evaluation can find no events. Detecting an issue is not an execution failure, and a particular label is not guaranteed in advance.
+Native outputs include per-subtask progress and model responses, `progress_chart.png`, `evaluation_summary.json`, `attribution_result.json` and `attribution_report.txt`. The attribution report links each candidate event to source frames/times, physical conclusions and supporting evidence.
 
-Missing inputs or calibration preserve partial results and mark assessment incomplete. JSON/HTML output or a successful command exit alone does not establish completeness. Video is disabled by default; use `export_video: true` to request review videos. Normal completion removes the run's input-image cache by default while retaining source mappings and result evidence.
+When inputs or calibration are insufficient, results retain completed components and list missing requirements. Set `export_video: true` to generate review videos. Normal completion clears the run’s input-image cache while retaining source mappings and evidence.
 
 
 ### X1 Pro pour-tea example with non-G grippers
 
 The [complete X1 Pro configuration](../../configs/robots/x1pro_progress_example.yaml) uses `faceImg`, `leftImg`, `rightImg` and JSON fields `timestamp`, `follow_left/right_gripper`, `follow_left/right_joint_effort`, `follow_left/right_position`. Both grippers record centimetres, increasing when opening. Effort is declared as N·m under this example's capture contract, using all seven values' RMS as a proxy with fixed change thresholds of 0.3/0.2 N·m. These declarations do not apply to every X1 Pro gripper or export format.
 
-Intervals come from human annotations for `pourtea_lzy_0720@MASTER_SLAVE_MODE@2026_07_20_10_55_07`: original step 1 is `[332, 908)` for grasping the kettle; original step 5 is `[2808, 4337)` for grasping the teapot and pouring into the first cup. Only these two intervals are assessed, not the entire task. Native `subtask_0`/`subtask_1` names follow the selected order; original step IDs and intervals remain in `components.segmentation.intervals`. Keep the original JSON and three named MP4s in the episode directory. `video_frame_time: rows` declares the recording protocol's explicit row/frame correspondence. For another episode, replace annotations and signal declarations with applicable information.
+Intervals come from human annotations for `pourtea_lzy_0720@MASTER_SLAVE_MODE@2026_07_20_10_55_07`: original step 1 is `[332, 908)` for grasping the kettle; original step 5 is `[2808, 4337)` for grasping the teapot and pouring into the first cup. The assessment covers these two subtask intervals. Native `subtask_0`/`subtask_1` names follow the selected order; original step IDs and intervals remain in `components.segmentation.intervals`. Keep the original JSON and three named MP4s in the episode directory. `video_frame_time: rows` declares the recording protocol's explicit row/frame correspondence. For another episode, replace annotations and signal declarations with applicable information.
 
 ```bash
 cp configs/robots/x1pro_progress_example.yaml /path/to/robot-progress.yaml
@@ -304,28 +309,27 @@ edc run /path/to/pourtea-episode \
   --output /path/to/results/progress
 ```
 
-The repository supplies configuration and instructions, not this real recording; data holders supply it locally. Check the completion conditions above, then review images at the source frames/times in `attribution_report.txt`. A GRM regression candidate is not a confirmed empty grasp; seven-value RMS can also reflect arm motion. `assessment_complete` establishes execution and sufficient input evidence for the selected branches, not the accuracy of every attribution label. Review false positives and missed events against the images rather than adjusting thresholds to force a desired label.
+Supply the example episode locally. Open `attribution_report.txt`, inspect images at the listed source frames/times, and review attribution alongside gripper opening and load changes. Seven-value RMS reflects both arm motion and grasp load.
 
 
-<a id="progress-attribution"></a>
-## Progress and stagnation
+### Frame inputs and parameters
 
 EDC supplies original RGB images from three channels: `views` binds `cam_high`, `cam_left_wrist` and `cam_right_wrist`. `Episode.iter_frames()` reads stored images or decodes video. GRM consumes the same reference and before/after image sets for either storage type; only requested original images are cached as PNG. `frame_interval: 10` samples every ten reference frames, independently of playback rate.
 
-`cam_high` is the reference sequence. Explicit shared-row mappings take precedence; otherwise EDC chooses the nearest actual image in a common clock or an explicitly mapped clock, preferring the earlier image on a tie. Different rates and counts, variable playback rates and repeated references to one image are supported. Requests outside a view's coverage remain missing; matching counts alone do not establish synchronization. `input-mapping.json` preserves episode ID, selector, channels, source indices, separate source/container/playback times, pairing evidence, offsets and coverage. Workflow quality-release references and data fingerprints are retained; an independent invocation does not claim upstream quality approval.
+`cam_high` is the reference sequence. Explicit row mappings take priority; otherwise images are paired by nearest time on a shared or explicitly mapped clock, preferring the earlier frame on ties. Different rates, frame counts and variable playback rates are supported. Out-of-coverage positions are recorded as missing. `input-mapping.json` stores episode IDs, selectors, channels, source indices, source/container/playback times, pairing basis, offsets and coverage. Workflow runs also retain upstream quality-release records and data fingerprints.
 
 Native outputs retain the `subtask_<index>_<timestamp>/pred_vllm.json` layout and raw model responses, combined `pred_vllm.json`, `evaluation_summary.json`, `progress_chart.png` and `assessment_report.txt`. `attribution_result.json` and `attribution_report.txt` link each visual candidate to its subtask, original frames, source seconds, physical conclusion and missing evidence. Task progress curves are evaluated separately so a new task's reset is not used as evidence of an earlier task's regression.
 
 `export_video` defaults to `false`. Set it to `true` to generate per-subtask and overall `reward_vis.mp4`, with left-wrist/head/right-wrist images and hop/progress plots. Playback shows sampled observations at 4 FPS; changing `frame_interval` changes the selected images and video length, not this display rate. Images correspond to `input_after_frame_index`. `visualization.json` records export status. Export failure preserves intermediate results and images.
 
-`keep_frame_cache` defaults to `false`. After normal processing, including an incomplete physical assessment, EDC removes only this run's cached input PNGs; original data, plots and exported videos remain. `input-mapping.json` keeps source indices, selectors, RGB hashes and `edc-frame:` references so the images can be located again. Set it to `true` to retain cached images. Inference, attribution or export exceptions retain the cache for investigation. Without recorded source time, visual progress remains available, but no stagnation records do not mean stagnation was checked.
+`keep_frame_cache` defaults to `false`. After normal processing, including an incomplete physical assessment, EDC removes only this run's cached input PNGs; original data, plots and exported videos remain. `input-mapping.json` keeps source indices, selectors, RGB hashes and `edc-frame:` references so the images can be located again. Set it to `true` to retain cached images. Inference, attribution or export exceptions retain the cache for investigation. Stagnation durations require reliable source time.
 
 Required parameters are `model`, `task`, `physical_signals`, and exactly one of `subtasks` or `segmentation`. Each explicit subtask has `step`, `query`, and either:
 
 - `clip_start_sec` / `clip_end_sec`: legacy clip seconds. Optional `subtask_time_basis: playback|source` selects the axis. Without it, native video playback seconds are used when available, otherwise recorded source seconds, relative to the first frame. The actual choice is saved.
-- `clip_start_frame` / `clip_end_frame`: a half-open original reference interval `[start, end)`. Use this when images have order but no reliable seconds. Do not combine frame bounds with seconds bounds.
+- `clip_start_frame` / `clip_end_frame`: a half-open original reference interval `[start, end)`. Use this when images have order but no reliable seconds. Choose either frame or second bounds.
 
-The following is a visual-only smoke example selecting the first 100 reference images. `physical_signals: {}` cannot complete physical attribution; use the complete configuration above for that:
+This configuration evaluates visual progress over the first 100 reference frames. Use the dual-arm example above for physical attribution:
 
 ~~~yaml
 views: {cam_high: head_rgb, cam_left_wrist: left_rgb, cam_right_wrist: right_rgb}
@@ -345,25 +349,32 @@ Paths and channel names above are placeholders. For `edc run`, place algorithm p
 edc run /path/to/data --robot /path/to/robot-with-progress.yaml --algorithm Progress_Stagnation_Attribution --output /path/to/new-results
 ~~~
 
-Source time drives stagnation durations, velocity and physical event windows; playback timestamps do not prove acquisition timing. Ordered images without reliable time support visual progress, but not second-based stagnation or physical synchronization. `max_frame_gap_sec` is deprecated and ignored with a recorded warning; quality requirements remain in the quality stage. No constant-FPS, maximum frame-gap or source/playback-equality gate is applied here.
+Source time drives stagnation duration, velocity and physical event windows. Ordered images also support visual progress. The deprecated `max_frame_gap_sec` parameter is ignored with a warning. Sampling quality is checked in the quality stage.
 
 Physical bindings use left/right → role → configuration: channel, field, feedback semantics, optional unit conversion, max_gap_sec and indices. Roles are hand_position, hand_load, arm_load, ee_position, arm_velocity and joint_position. Robot declarations for auxiliary signals accept explicit quantity, source_kind, calibration_status: confirmed and calibration_reference; unknown units remain unknown. Available signals survive another role's failure. End-effector positions are converted to metres through EDC; interpolation limits are not camera frame-rate quality gates.
 
-Hand position defaults to `grip_mode: references`, with confirmed `open_reference` / `closed_reference`. Alternatively, `grip_mode: native_relative`, `opening_direction: increasing` and `direction_reference` select the original scalar percentile/hysteresis rule without full-open/closed normalization. The declared input scale and original .01 floor are retained; observed extrema are not physical endpoint calibration. By default, both modes require confirmed robot semantics, supported units and calibration; algorithm parameters cannot upgrade unknown metadata. For an arm-load substitute, explicitly set `hand_load: {proxy_of: arm_load, reference: <applicability-evidence>}`. This preserves the proxy identity and does not relabel arm effort as measured finger current. Confirmed current signals in amperes use their RMS directly, without an additional adapter scale. Optional fixed rules are `load_rules: {unit: A, close_delta: 0.3, stagnation_empty_delta: 0.2}`: 0.3 A for before/after-close changes and 0.2 A for empty-grasp changes during stagnation; these are also the defaults. Gripper percentiles, load baseline, standard deviation and spike thresholds are computed by the algorithm and have no manual overrides. Load is a current proxy, not object weight. The acquisition protocol must establish the units of `joint_effort`; unknown values and torque are not treated as current. Explicit legacy `delta_threshold` scaling remains compatible, emits a migration notice and records its scale; it cannot be combined with new `load_rules`. Results retain effective rules, signal sources and before/after-close load evidence.
+Choose one gripper mode and confirm its semantics, units and calibration in the robot configuration:
 
-Explicit `evidence_policy: allow_provisional` permits conditional attribution from gripper/load signals whose robot metadata declares `calibration_status: pending`, units, quantity, feedback identity and a `calibration_reference`. The default `confirmed_only` still requires confirmation. Conditional outputs retain original calibration metadata, unit assumptions, load-proxy identity and per-candidate `provisional` status. They keep `assessment_complete: false`, cannot complete workflow valuation, and do not produce proactive grasp findings or `training_filter_v8` suggestions. Use explicit subtask intervals; automatic segmentation requirements are unchanged. Unknown units, mismatched rule units, commands or missing clocks remain unsupported. Fixed rules and automatic statistics are unchanged.
+- `grip_mode: references` (default): supply `open_reference` and `closed_reference`.
+- `grip_mode: native_relative`: supply `opening_direction` and `direction_reference`; use the original scalar percentile/hysteresis rule with the declared scale and 0.01 floor.
+
+To use arm load as a hand-load proxy, set `hand_load: {proxy_of: arm_load, reference: <applicability-evidence>}`. Results retain the proxy identity and signal sources. Declare `joint_effort` units according to the recording protocol.
+
+Current inputs use RMS with default `load_rules: {unit: A, close_delta: 0.3, stagnation_empty_delta: 0.2}` for before/after-close and stagnation empty-grasp changes. The algorithm computes gripper percentiles, load baseline, standard deviation and spike thresholds. Choose either legacy `delta_threshold` or `load_rules`; results retain the scale, effective rules and before/after-close load.
+
+`evidence_policy` defaults to `confirmed_only`. Choose `allow_provisional` for conditional attribution using `pending` gripper/load signals. Units, quantity, feedback identity, clock, `calibration_reference` and explicit subtask intervals are still required. This mode retains original metadata and per-candidate `provisional` markers with `assessment_complete: false`; it supports regression/stagnation attribution.
 
 Declared joint torque in `N*m` is also supported with explicit `load_rules.unit: N*m`, `close_delta` and `stagnation_empty_delta`, plus signal `quantity: torque`. Applicable methods/operators must supply both thresholds; current defaults never transfer to torque. RMS retains torque values without a motor-constant conversion to current. Historical `cur_*` fields remain for compatibility; `load_rules` and `load_sources` specify their actual quantity and units. The torque branch runs regression/stagnation attribution only; it does not enable uncalibrated proactive scans or the current-based `training_filter_v8` rules.
 
 `filter_policy` defaults to `none`. Explicit `training_filter_v8` produces suggestions without deletion, trimming or training. Proactive scanning requires verified native-rule mappings in hand position/load `v8_native_scale`: scale, offset, reference, verified: true. Time windows use source seconds; sample-count recovery rules and numerical thresholds retain their meanings. Failed attempts, later recovery, versions, intervals and raw responses are preserved. Recovery does not erase failure; a failed interval stops before the next gripper action.
 
-Gemini segmentation requires method: gemini, model, api_key_env, allow_remote_upload: true, description, task subtasks. EDC creates dedicated 30 FPS presentation videos using source time, preserving observed duration to encoding resolution and saving `segmentation-video/video-mapping.json`. Feature plots and event logs use the same source-relative display axis. Returned intervals map back to original reference frames and source seconds. 30 FPS is an internal encoding parameter, not an input requirement. Both arms need calibrated openness, metre positions, ampere loads, radian joints and explicit segmentation scales. No upload occurs without opt-in; missing evidence cannot fabricate task boundaries.
+Gemini segmentation requires method: gemini, model, api_key_env, allow_remote_upload: true, description, task subtasks. EDC creates dedicated 30 FPS presentation videos using source time, preserving observed duration to encoding resolution and saving `segmentation-video/video-mapping.json`. Feature plots and event logs use the same source-relative display axis. Returned intervals map back to original reference frames and source seconds. Presentation videos are encoded at 30 FPS. Both arms need calibrated openness, metre positions, ampere loads, radian joints and explicit segmentation scales. `allow_remote_upload` controls upload authorization; segmentation status records missing inputs.
 
-Outputs separately record segmentation, visual evaluation, physical attribution and the selected filter branch. **Only complete attribution sets `assessment_complete: true`.** Missing time, signals, calibration or coverage keeps available visual results while leaving assessment incomplete; the workflow does not add those episodes to its completed value set. Runtime exceptions remain processing failures. Source/configuration/model fingerprints are saved before model initialization, and cached images and intermediate evidence remain discoverable through `catalog.json` on failure. `source_time_sec` and hop source times are relative to the first source frame; original frame bindings remain intact. Interface and rule tests do not establish task accuracy or training benefit.
+Results record segmentation, visual assessment, physical attribution and filtering status separately. `assessment_complete: true` means all selected branches completed; missing time, signals, calibration or coverage are listed alongside available results. Workflows use this field to determine completion. Source, configuration and model fingerprints are saved before initialization. After an exception, existing images and intermediate results remain accessible through `catalog.json`. Source and hop times are relative to the first frame, with original frame mappings retained.
 
 ## Evidence and failure
 
-EDC creates `edc_record_v1`, `catalog.json` and `artifacts`. Dataset results normally use `artifacts/dataset/`; episode files are listed in record manifests. All four task value algorithms save `provenance.json` before model initialization, including parameters, source/model fingerprints, dependencies and origin; provenance read/write failures prevent inference. Failures retain evidence already written. Processing errors, incomplete assessment and recommendations remain distinct; failure cannot imply a pass or automatic exclusion.
+EDC records execution status, native results and evidence manifests in `edc_record_v1`; `catalog.json` indexes the files. Dataset results normally use `artifacts/dataset/`; episode locations are listed in the manifest. All four algorithms write parameters, source/model hashes, dependencies and origins to `provenance.json` before initialization. A provenance-write failure stops execution; other execution errors retain existing evidence and diagnostics.
 
 ## HTML result report
 
@@ -371,6 +382,8 @@ EDC creates `edc_record_v1`, `catalog.json` and `artifacts`. Dataset results nor
 
 <a id="initial-placement"></a>
 ## Initial placement assessment
+
+Algorithm ID: `Initial_Placement_Assessment`.
 
 Checks whether the objects named in the SOP sit in their SOP nine-grid cells in the first frame. Grounding DINO finds the table and SAM2 segments it; the far edge is fitted, near_y/spread supply the off-screen near edge, and the rectified table is split 3×3. An object's cell is where the bottom centre of its box falls. One object two cells off, or two objects one cell off each, gives FAIL; no table found gives NEEDS_REVIEW. Flat/large objects and duplicate names are not judged.
 
@@ -402,6 +415,8 @@ Follow `catalog.json` to the episode's `result.json` and `initial_frame.jpg`. Re
 
 <a id="hand-intervention"></a>
 ## Hand intervention detection
+
+Algorithm ID: `Hand_Intervention`.
 
 Checks whether a human hand/arm newly enters the task workspace, or touches or moves a task object, in any configured view. Twelve-second windows of per-view contact sheets go to a local Qwen3-VL for candidates; merged candidates are reviewed with denser frames as confirmed, needs_review or rejected. Any confirmed event gives FAIL; only needs-review events, or a window without a valid model answer, give NEEDS_REVIEW. No depth, intrinsics or arm calibration is needed.
 
@@ -435,7 +450,7 @@ edc run /path/to/episode.mcap \
 <a id="sobol-coverage"></a>
 ## Sobol coverage planning (optional local plugin)
 
-`edc__Initial_State_Coverage` belongs to `task_value` and requires a separately obtained local plugin. Its implementation is excluded from the framework's public source and packages; installing EDC alone does not add it to `edc algorithms`. If you have the plugin source, install it into the environment running EDC:
+`edc__Initial_State_Coverage` is a separately distributed `task_value` plugin. After obtaining its source, install it in the environment running EDC:
 
 ```bash
 python -m pip install --no-deps /path/to/local-coverage-plugin
@@ -444,4 +459,4 @@ edc algorithms
 
 Inputs include initial images, SOP-permitted placement regions, camera calibration, a reference episode and explicit object bindings. Model extraction additionally needs SAM3/depth models and their dependencies. `operation: prepare` creates a configuration page, `recommend` proposes collection layouts, and `compare` compares collected layouts with suggestions. Real-robot mode uses Sobol candidates; simulation mode uses uniform random sampling, then selects suggestions by coverage distance. Configuration, observed layouts, candidates/suggestions and preview pages are discoverable through `catalog.json`.
 
-Workflow stages selecting this plugin use `kind: task_value`. Suggestions are not collected demonstrations and never enter `Initial_State_Distribution` scoring. A successful preview or recommendation does not establish complete value assessment. Verify plugin provenance and licensing separately.
+Select this plugin with workflow `kind: task_value`. Its outputs plan additional placements; use `Initial_State_Distribution` to assess newly recorded episodes. Consult the plugin’s documentation for provenance and licensing.

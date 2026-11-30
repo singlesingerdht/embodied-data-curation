@@ -36,7 +36,7 @@
 | [pepsi_sort 单臂](../../configs/robots/pepsi_sort.yaml) | 配置所对应的 LeRobot v3.0 数据 | 末端位姿、夹爪和腕部相机；无关节角，夹爪单位未知。按帧号生成的时间不能用于采集同步检查 |
 | [Franka Panda · 仿真](../../configs/robots/franka_panda.yaml) | robomimic／robosuite 的 HDF5 数据 | 单臂关节、末端和夹爪；`data/demo_*` 分别保存每段操作。属于仿真数据，20 Hz 帧时间不是真实采集时间 |
 
-这些配置描述对应数据的读取方式和检查参数，不代表同型号机器人的所有数据都能直接套用。算法能否运行仍取决于本次文件内容和配置是否齐全。
+选择与数据格式匹配的配置，再按采集批次核对通道、单位、时间和标定。
 
 ## 使用前具体核对什么
 
@@ -103,10 +103,10 @@
 区分 acquisition（采集）、container（容器记录）、playback（播放）、synthetic（生成）、unknown。单位换算、clock 映射与重采样分别记录。
 
 - MCAP／bag 可能同时有消息 header 和容器记录时间；缺 header 或共同 clock 时，不能仅凭文件格式证明同步。
-- LeRobot 通常有共享行时间；只有数据确实保存原始采集时间时，才可绑定为采集依据。共享行时间不能冒充每路独立时间。
+- LeRobot 通常有共享行时间；只有数据确实保存原始采集时间时，才可绑定为采集依据。共享行时间描述行级对应关系；每路独立采集时间需由各通道提供。
 - 卡片可用 `data.time: {source: source_timestamp, unit: ns}` 绑定明确的原时间列；没有时用 `data.time_note` 说明。不能填入一个生成的索引列并声称是真实采集时间。
 - 卡片编译产生的 clock 标识不是设备同步的实测证据；跨通道使用前须核实这一声明。未知或不同 clock 使用完整 profile 保留未知状态或显式映射。
-- 选择头部相机作参考，不等于确认共同 clock。算法各自的时间条件见[Data Quality（数据质量）](ALGORITHMS.zh-CN.md)。
+- 参考相机与其他通道使用共同 clock 或显式映射。算法各自的时间条件见[Data Quality（数据质量）](ALGORITHMS.zh-CN.md)。
 
 `episode.align_signal(channel, field, reference, method="linear", reference_indices=[10, 11])` 只对齐指定参考行。索引须递增、不重复且在范围内；省略时仍对齐完整参考序列。返回的 `params` 与 `source_mapping` 保存所选参考行及源行依据。仍要求明确共同 clock 或时钟映射，不会对信号覆盖范围外的数据外推。
 

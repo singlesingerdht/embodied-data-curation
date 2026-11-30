@@ -2,11 +2,11 @@
 
 [简体中文](README.zh-CN.md)
 
-Run through EDC `AlgorithmSpec + run(context, params)`. The bundled `SOURCE.json` retains source hashes and unresolved license status. This guide does not assert that code reuse rights, model licenses or data rights have been cleared.
+Measure initial object positions across episodes and produce distribution scores and heatmaps. Algorithm ID: `Initial_State_Distribution`. See [SOURCE.json](SOURCE.json) for method provenance and license status.
 
 ## Run with edc
 
-This guide applies to installations where `edc algorithms` lists `Initial_State_Distribution`. Registration alone does not establish readiness: readable inputs, SAM3 dependencies and local weights are also required. The base installation neither bundles nor downloads models.
+Prepare readable RGB inputs, SAM3 dependencies and local weights using the steps below.
 
 ### Install the worker and download SAM3
 
@@ -86,7 +86,7 @@ edc run /path/to/dataset \
   --output /path/to/results/initial-state
 ```
 
-By default, the method aggregates all selected dataset episodes. `--episode 0` selects only the first episode for a single-episode check. This can verify detection and outputs, but cannot establish coverage of a whole dataset. Multiple object instances within one frame also contribute to the distribution.
+By default, the method aggregates all selected dataset episodes. `--episode 0` selects only the first episode for a single-episode check. Use the dataset’s selected episodes to assess their distribution. Multiple object instances within one frame also contribute to the distribution.
 
 ### Complete example: initial cup positions across episodes
 
@@ -112,7 +112,7 @@ edc run /path/to/dataset \
   --output /path/to/results/initial-state
 ```
 
-Open `report.html` for the native score and follow `catalog.json` to detections, heatmaps and statistics. Check source episode counts, extraction errors, per-category valid ratios and boxes. Record `status: completed` together with native `assessment_complete: true` establishes complete evaluation of the selected 2D scope. A valid ratio of zero can mean no detections; it does not establish adequate coverage.
+Open `report.html` for the native score and follow `catalog.json` to detections, heatmaps and statistics. Check source episode counts, extraction errors, per-category valid ratios and boxes. Record `status: completed` together with native `assessment_complete: true` establishes complete evaluation of the selected 2D scope. The valid ratio is zero when no targets are detected.
 
 Scores are `100 × normalized_entropy × valid_episode_ratio`, with **no default pass threshold**. Small samples describe only their selected distribution, not overall coverage adequacy; viewpoint shifts also change image-grid positions. Instances count separately: `cup` does not identify individual cups across episodes. Inspect detections first: a broad `teapot` prompt may include both a ceramic teapot and a metal kettle. Clarify the target prompt and rerun before using mixed-category scores for collection decisions.
 
@@ -146,7 +146,7 @@ grid_size: 8
 device: cuda
 ~~~
 
-comparison_space is user-confirmed, with no viewpoint correction. Category scores remain 100 × normalized_entropy × valid_episode_ratio; the total is their mean. Missing detections and failures retain original denominators. Frames, detections, heatmaps, statistics, selectors and errors remain available. Failures cannot imply complete assessment. The built-in ID has no silent alias for the retired plugin ID; historical results retain their identity.
+`comparison_space` identifies comparable camera/scene groups. Each category scores `100 × normalized_entropy × valid_episode_ratio`; the total is the category mean. The valid-ratio denominator includes all selected episodes. Results retain detections, grid probabilities, entropy, heatmaps, source frames, selectors and read/processing errors.
 
 ### Optional spatial state
 
@@ -167,7 +167,7 @@ spatial:
       correspondence_evidence: verified_capture_mapping
 ~~~
 
-Replace illustrative intrinsics with actual calibration. The 2D depth map must match RGB pixels exactly; no guessed units or resizing. Outputs retain camera coordinates, plane quality, heights and depth origin. Monocular model fingerprints do not establish sensor measurements. Depth/plane failure preserves 2D results and marks geometry incomplete. Geometry tests do not validate a specific camera or monocular scale. Sobol remains an independent local plugin, outside this score and framework packages.
+Provide actual camera intrinsics, depth units and RGB/depth registration. The depth map must match RGB pixels. Outputs include camera coordinates, plane quality, object heights and depth origin; monocular estimates also record the model fingerprint. Depth or plane failures preserve 2D results and record spatial-branch errors.
 
 
 Before model initialization, provenance.json records model/source/configuration evidence. Failures retain existing artifacts. Native worker methods require the exact same EDC package in their configured Python environment.
