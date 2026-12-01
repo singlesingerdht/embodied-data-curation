@@ -6,6 +6,16 @@ import numpy as np
 
 from edc.execution.frames import inspect_frames
 
+MAX_BOUNDARY_TOLERANCE_SEC = 0.5
+
+
+def _boundary_tolerance_sec(times, fps):
+    """Allow sub-sample / single-frame asynchronous camera start/stop jitter without hiding real gaps."""
+    if len(times) < 2:
+        return 0.0
+    dt = float(np.median(np.diff(times)))
+    return min(MAX_BOUNDARY_TOLERANCE_SEC, max(1.0 / fps, 1.25 * dt))
+
 
 def prepare(episode, views, fps, *, upstream=None):
     # Prefer the configured reference, but a single image cannot define a time axis.
@@ -44,13 +54,15 @@ def prepare(episode, views, fps, *, upstream=None):
         end = max(times[-1] for times in axes.values())
         for label, times in axes.items():
             row = manifest['views'][label]
+            tol = _boundary_tolerance_sec(times, fps)
             missing = []
-            if times[0] > origin:
+            if times[0] - origin > tol:
                 missing.append([0.0, float(times[0] - origin)])
-            if times[-1] < end:
+            if end - times[-1] > tol:
                 missing.append([float(times[-1] - origin), float(end - origin)])
             if missing or len(times) < 2:
                 limitations.append(f'{label} 未覆盖完整事件时间范围')
+            row['boundary_tolerance_sec'] = tol
             row['uncovered_intervals_sec'] = missing
             row['event_timestamps_sec'] = [float(t - origin) for t in times]
             selected, last = [], -1

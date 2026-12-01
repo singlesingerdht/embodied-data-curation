@@ -83,6 +83,25 @@ def test_different_rates_complete_and_source_times_preserved(tmp_path, monkeypat
     assert json.loads((work / 'input-mapping.json').read_text())['event_time_origin'] == 100
 
 
+def test_async_camera_start_end_jitter_passes_while_real_gap_fails_coverage(tmp_path, monkeypatch):
+    head = [100.0 + i / 30.0 for i in range(91)]                 # 100.000 .. 103.000 (30 Hz)
+    chest = [100.08 + i / 10.0 for i in range(29)]               # 100.080 .. 102.880 (10 Hz, 80ms/120ms jitter)
+    wrist = [100.02 + i / 30.0 for i in range(90)]               # 100.020 .. 102.987 (30 Hz, 20ms/13ms jitter)
+    result, _, work = invoke_hand(tmp_path, monkeypatch, {'head': head, 'chest': chest, 'wrist': wrist})
+    assert result['assessment_complete'] and result['verdict'] == 'PASS'
+    mapping = json.loads((work / 'input-mapping.json').read_text())
+    assert all(row['uncovered_intervals_sec'] == [] for row in mapping['views'].values())
+    assert mapping['views']['chest']['boundary_tolerance_sec'] == pytest.approx(0.25)
+
+    # A genuine 0.6s early stop on chest exceeds the 0.25s tolerance and must remain incomplete.
+    gap_dir = tmp_path / 'gap'; gap_dir.mkdir()
+    short_chest = [100.08 + i / 10.0 for i in range(24)]         # ends at 102.380 (0.62s short)
+    result2, _, work2 = invoke_hand(gap_dir, monkeypatch, {'head': head, 'chest': short_chest})
+    assert not result2['assessment_complete'] and result2['verdict'] == 'NEEDS_REVIEW'
+    mapping2 = json.loads((work2 / 'input-mapping.json').read_text())
+    assert mapping2['views']['chest']['uncovered_intervals_sec'] == [[pytest.approx(2.38), pytest.approx(3.0)]]
+
+
 def test_clock_transform_and_video_image_equivalence(tmp_path):
     outputs = []
     for storage in ['frames', 'video']:
@@ -184,3 +203,78 @@ def test_single_sample_and_invalid_review_are_incomplete(tmp_path, monkeypatch):
                     {'head': [(0., np.zeros((10, 10, 3), np.uint8))]}, 'test',
                     {'start': 0., 'end': 0., 'scans': []}, 4)
     assert not result['assessment_complete'] and result['verdict'] == 'needs_review'
+
+
+def test_parallel_quality_and_task_value_decisions_and_report(tmp_path, monkeypatch):
+    from edc.algorithms.base import EXCLUDE, PASS, REVIEW, Item
+    from edc.algorithms.data_quality.adapters.results import write_quality
+    from edc.execution.decisions import combine_decisions, write_decisions
+    from edc.reporting.run import write_run_report
+
+    # Pure combinator rules: all keep -> keep; any exclude -> exclude.
+    assert combine_decisions('keep', 'keep') == 'keep'
+    assert combine_decisions('keep', 'exclude') == 'exclude'
+    assert combine_decisions('exclude', 'keep') == 'exclude'
+    assert combine_decisions('keep', 'review') == 'review'
+    assert combine_decisions('review', 'exclude') == 'exclude'
+    assert combine_decisions('keep', None) == 'keep'
+    assert combine_decisions(None, 'exclude') == 'exclude'
+
+    # Native task_value algorithms stay free of borrowed edc_item.
+    hand_dir = tmp_path / 'hand_run'; hand_dir.mkdir()
+    hand_res, _, _ = invoke_hand(hand_dir, monkeypatch, {'head': [0, 1, 2]})
+    assert hand_res['verdict'] == 'PASS' and 'edc_item' not in hand_res
+
+    ep = episode(tmp_path, {'head': [0, 1]}); ep.metadata['diversity'] = {'cup': '中上'}
+    monkeypatch.setattr(placement, 'save_provenance', lambda *a, **kw: {})
+    monkeypatch.setattr(names, 'lookup', lambda *a, **kw: {})
+    monkeypatch.setattr(method, 'models', lambda *a: None)
+    monkeypatch.setattr(method, 'check', lambda *a: (
+        [{'field': 'cup', 'sop_cell': '中上', 'actual_cell': '中下', 'result': '报警', 'cells_off': 2}], True))
+    p_params = resolve_parameters(placement.plugin.spec, {'channel': 'head', 'detector': 'u', 'segmenter': 'u'})
+    place_res = placement.plugin.run(NS(episode=ep, workdir=tmp_path), p_params)
+    assert place_res['verdict'] == 'FAIL' and 'edc_item' not in place_res
+
+    # Mixed run: data_quality PASS + Hand PASS + Placement FAIL + dataset-level Initial_State_Distribution.
+    output = tmp_path / 'out'
+    run_dir = output / '_runs' / 'r1'
+    meta = {
+        'schema_version': 'edc_run_v1', 'run_id': 'r1',
+        'algorithms': [
+            {'id': 'Structure_Check', 'version': '1', 'category': 'data_quality'},
+            {'id': 'Hand_Intervention', 'version': '1.0.1', 'category': 'task_value'},
+            {'id': 'Initial_Placement_Assessment', 'version': '2.0.1', 'category': 'task_value'},
+            {'id': 'Initial_State_Distribution', 'version': '1.1.0', 'category': 'task_value'},
+        ],
+        'dataset': {'source': '/synthetic', 'episodes': [{'id': 'ep1', 'source': '/synthetic/ep1'}]},
+        'profile': {'id': 'synthetic'},
+    }
+    run_dir.mkdir(parents=True)
+    (run_dir / 'run.json').write_text(json.dumps(meta))
+    for aid, obj_type, obj_id, reports_list in [
+        ('Structure_Check', 'episode', 'ep1', [{'edc_item': Item('本条', verdict=PASS).__dict__, 'edc_note': '通过'}]),
+        ('Hand_Intervention', 'episode', 'ep1', [hand_res]),
+        ('Initial_Placement_Assessment', 'episode', 'ep1', [place_res]),
+        ('Initial_State_Distribution', 'dataset', 'ds1', [{'assessment_complete': True, 'distribution': {'score': 50.0, 'total_episodes': 1, 'categories': {}}}]),
+    ]:
+        d = run_dir / aid; d.mkdir()
+        rec = {'schema_version': 'edc_record_v1', 'algorithm': {'id': aid, 'version': '1'},
+               'object': {'type': obj_type, 'id': obj_id}, 'status': 'completed',
+               'result': {'reports': reports_list}, 'reason': '', 'artifacts': []}
+        (d / 'records.jsonl').write_text(json.dumps(rec) + '\n')
+
+    # quality.json stays pure data_quality (keep), while parallel decisions.json excludes because Placement failed.
+    quality = write_quality(run_dir, ['ep1'])
+    assert quality[0]['decision'] == 'keep'
+    assert [r['algorithm'] for r in quality[0]['results']] == ['Structure_Check']
+
+    decisions = write_decisions(run_dir, ['ep1'], quality)
+    assert decisions[0]['data_quality']['decision'] == 'keep'
+    assert decisions[0]['task_value']['decision'] == 'exclude'
+    assert decisions[0]['overall_decision'] == 'exclude'
+    assert set(decisions[0]['task_value']['algorithms']) == {'Hand_Intervention', 'Initial_Placement_Assessment'}
+
+    rel = write_run_report(output, run_dir, quality, seconds=1.0, episode_seconds={'ep1': 1.0}, decisions=decisions)
+    html = (output / rel).read_text(encoding='utf-8')
+    assert '综合结论（数据质量 × 任务价值并列判定）' in html
+    assert '含建议排除项' in html and '建议保留' in html and '>未评估完<' not in html

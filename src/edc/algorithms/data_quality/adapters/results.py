@@ -95,15 +95,30 @@ def to_result(algo, records, notes=None):
     return AlgorithmResult(algo, items, note)
 
 
+def _run_categories(run_dir):
+    run_file = Path(run_dir) / 'run.json'
+    if not run_file.is_file():
+        return {}
+    try:
+        meta = json.loads(run_file.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return {}
+    return {a['id']: a.get('category') for a in meta.get('algorithms') or [] if isinstance(a, dict) and 'id' in a}
+
+
 def episode_results(run_dir, episode=None, notes=None):
     """{algorithm: AlgorithmResult} of one episode in a run folder (_runs/<id>/); episode=None: the only one."""
     run_dir = Path(run_dir)
+    categories = _run_categories(run_dir)
     found = sorted(p.parent.name for p in run_dir.glob('*/records.jsonl'))
     results = {}
     for algo in [a for a in ORDER if a in found] + [a for a in found if a not in ORDER]:
         records = [json.loads(x) for x in (run_dir / algo / 'records.jsonl').read_text(encoding='utf-8').splitlines() if x]
         if episode is not None:
             records = [r for r in records if r['object']['id'] == episode]
+        category = categories.get(algo)
+        if category and category not in {'data_quality', 'quality'}:
+            continue
         results[algo] = to_result(algo, records, notes)
     return results
 
