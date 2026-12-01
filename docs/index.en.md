@@ -36,10 +36,11 @@ Nine quality algorithms and selection/export are available, alongside initial pl
 |---|---|---|
 | [Data Quality](reference/ALGORITHMS.md) | Check completeness, validity and timing | 9 quality algorithms |
 | [Task Value](reference/VALUE_ALGORITHMS.md) | Assess task performance and demonstration content | Initial placement, initial-state distribution, progress attribution and hand intervention |
-| [Policy Value](reference/POLICY_VALUE.md) | Assess contribution to policy training | OpenPI Episode Shapley is coming soon |
+| [Policy Value](reference/POLICY_VALUE.md) | Assess contribution to policy training | RoboDrop · PI05 gradient compatibility scoring |
 
 ## What's New
 
+- **[2026/12]** Added [RoboDrop](reference/POLICY_VALUE.md) for PI05 policy value: per-episode gradient scores and percentage-based removal recommendations. [Paper](https://arxiv.org/abs/2609.10021).
 - **[2026/11]** Added [initial placement assessment](reference/VALUE_ALGORITHMS.md#initial-placement), a task value algorithm that checks initial object positions against the SOP.
 - **[2026/11]** Added [hand intervention detection](reference/VALUE_ALGORITHMS.md#hand-intervention), a task value algorithm that locates hands entering the task area and touching or moving objects.
 - **[2026/11]** Added [lens-smudge detection](reference/ALGORITHMS.md#video-integrity), integrated into Video Integrity checks.

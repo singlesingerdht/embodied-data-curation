@@ -103,20 +103,37 @@
       "components": {
         "shapley": {
           "algorithms": [
-            "OpenPI_Episode_Shapley"
+            "RoboDrop"
           ],
-          "requirements": [],
+          "requirements": [
+            "matplotlib>=3.9,<4",
+            "pyarrow==20.0.0",
+            "timm>=1.0,<2",
+            "torchcodec==0.4.0",
+            "av==14.2.0",
+            "datasets==3.6.0",
+            "huggingface-hub==0.32.3",
+            "equinox==0.12.2",
+            "optax==0.2.4",
+            "chex==0.1.89",
+            "rerun-sdk==0.23.1",
+            "numpydantic==1.6.9",
+            "Pillow==11.2.1"
+          ],
           "imports": [
             "openpi.training.config",
             "openpi.models_pytorch.pi0_pytorch",
-            "lerobot"
+            "lerobot",
+            "torchcodec",
+            "openpi.training.data_loader",
+            "av"
           ],
           "sources": [
             "openpi",
             "openpi-client",
             "lerobot"
           ],
-          "limitation": "Use the matching OpenPI source and LeRobot revision 0cf864870cf29f4738d3ade893e6fd13fbd7cdb5. DINO source/weights remain explicit run inputs."
+          "limitation": "RoboDrop uses OpenPI from shuiyigong/RoboDrop revision 4daf4ecc6652d7270fba7ee93a23bb0c7d734460 and LeRobot revision 0cf864870cf29f4738d3ade893e6fd13fbd7cdb5. Local DINO source/weights are explicit run inputs."
         }
       },
       "transformers_patch": true

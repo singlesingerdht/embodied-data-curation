@@ -76,8 +76,9 @@ def test_missing_archives_cannot_pass(repo):
     assert len(errors) == 2 and not archives
 
 
-def test_internalized_methods_must_ship_source_and_usage(repo):
-    owned=repo/'src/edc/algorithms/task_value/algorithms/Example'
+@pytest.mark.parametrize('category', ['task_value', 'policy_value'])
+def test_internalized_methods_must_ship_source_and_usage(repo, category):
+    owned=repo/f'src/edc/algorithms/{category}/algorithms/Example'
     owned.mkdir(parents=True);(owned/'algorithm.py').write_text('owned')
     make_archives(repo/'dist')
     errors,_=release.check_release(repo,repo/'dist')

@@ -38,5 +38,6 @@ def test_external_plugins_must_use_current_category_names(old, new):
 def test_only_implemented_assessment_layers_are_registered():
     registry = algorithms()
     owned = [plugin.spec for name, plugin in registry.plugins.items() if '__' not in name]
-    assert [s.category for s in owned] == ['data_quality'] * 9 + ['task_value'] * 4
+    assert [s.category for s in owned] == ['data_quality'] * 9 + ['task_value'] * 4 + ['policy_value']
+    assert owned[-1].id == 'RoboDrop'
     assert 'OpenPI_Episode_Shapley' not in registry.plugins

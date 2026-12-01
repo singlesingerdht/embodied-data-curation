@@ -1,0 +1,16 @@
+# Example resources and split: replace with your paths and EDC episode IDs.
+RoboDrop:
+  python: /path/to/envs/robodrop/bin/python
+  model: PI05
+  checkpoint: /path/to/models/pi05_base_pytorch
+  dino_source: /path/to/models/dinov2
+  dino_checkpoint: /path/to/models/dinov2_vits14_pretrain.pth
+  tokenizer: /path/to/downloaded/paligemma_tokenizer.model
+  norm_stats: /path/to/assets/pi05_libero_10/libero_10/norm_stats.json
+  train_episode_ids: [libero_10:0, libero_10:157]
+  validation_episode_ids: [libero_10:367]
+  drop_percent: 50
+  max_steps: 220
+  batch_size: 2
+  validation_episodes_per_refresh: 1
+  validation_frame_stride: 10

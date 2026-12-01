@@ -95,9 +95,10 @@ print(json.dumps(missing))
         raise ImportError('Worker dependencies missing: '+', '.join(missing))
 
 
-def save_provenance(context, params, module_file, models, dependencies, *, shared_modules=()):
+def save_provenance(context, params, module_file, models, dependencies, *, shared_modules=(), package=None):
     root = Path(module_file).resolve().parent
-    info = runtime_info(params.get('python', sys.executable), root_package(root), dependencies, shared_modules) if shared_modules else runtime_info(params.get('python', sys.executable), root_package(root), dependencies)
+    package = package or root_package(root)
+    info = runtime_info(params.get('python', sys.executable), package, dependencies, shared_modules) if shared_modules else runtime_info(params.get('python', sys.executable), package, dependencies)
     import importlib.util
     extra = {name: sha256(importlib.util.find_spec(name).origin) for name in shared_modules}
     if extra and info.get('shared_source_files') != extra:

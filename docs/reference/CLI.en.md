@@ -14,7 +14,7 @@ Commands and common options are listed below. The installed `edc <command> --hel
 | `edc robot urdf --robot <yaml> --data <data1> [data2]` | Check joint directions and coordinate frames in the YAML's URDF section | [Data and Robot Configuration](../how-to/DATA_AND_ROBOT.md#urdf) |
 | `edc batch <inputs...> --robot <yaml>` | Run the registered quality suite on each episode and generate one HTML report | [Run Algorithms](../how-to/RUN_AND_SELECT.md) |
 | `edc run <data> --output <directory>` | Run on one input with a complete output directory; optionally select algorithms | [Run Algorithms](../how-to/RUN_AND_SELECT.md) |
-| `edc algorithms` | List registered quality algorithms, both built-in and installed | [Run Algorithms](../how-to/RUN_AND_SELECT.md) |
+| `edc algorithms` | List registered algorithms and categories, both built-in and installed | [Run Algorithms](../how-to/RUN_AND_SELECT.md) |
 | `edc regenerate <report.json> --output <directory>` | Copy or link selected data using a batch report | [Select and export data from a report](../how-to/SELECTION.en.md) |
 | `edc workflow check <config>` | Validate stage order, methods, and mandatory rechecks | — |
 | `edc workflow run <config> --output <directory>` | Execute configured stages and save the release decision | — |
@@ -96,3 +96,9 @@ Exit code 0 indicates command completion. Individual report judgments describe d
 ## edc env
 
 `edc env list`, `edc env plan`, `edc env create`, `edc env check`: [Model environments](MODEL_ENVIRONMENTS.md).
+
+## Exact selection and algorithm parameters
+
+`edc run` accepts repeated `--episode-id ID` values for stable-ID selection, mutually exclusive with ordinal `--episode`. `--params FILE` reads a JSON/YAML algorithm-ID-to-parameters mapping and overrides same-named robot checks values while retaining other parameters. It rejects algorithms not selected by `--algorithm`. Effective parameters are saved with the run.
+
+[PI05 RoboDrop example](POLICY_VALUE.md)

@@ -62,7 +62,7 @@ with edc.open_dataset('/path/to/dataset/episode.mcap', profile=profile) as datas
                      params={k: v for k, v in params.items() if k in selected})
 ```
 
-卡片参数只写在 `checks.<algorithm_id>`，不另用参数文件覆盖；YAML 改过后 `edc batch` 会要求重新签名。范围参数如 `arms: [left]` 与输入 `channels` 依具体方法声明使用。切换范围后推荐与执行都要使用更新的参数。[机器人声明与本次检查范围](../reference/DATA_AND_ROBOTS.zh-CN.md#scope)
+`edc batch` 的卡片参数写在 `checks.<algorithm_id>`；`edc run` 另支持 `--params` JSON/YAML 参数映射，覆盖同名算法参数；YAML 改过后 `edc batch` 会要求重新签名。范围参数如 `arms: [left]` 与输入 `channels` 依具体方法声明使用。切换范围后推荐与执行都要使用更新的参数。[机器人声明与本次检查范围](../reference/DATA_AND_ROBOTS.zh-CN.md#scope)
 
 <a id="results"></a>
 ## 3. 阅读结果

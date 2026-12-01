@@ -4,7 +4,7 @@
 
 EDC 使用统一命令管理可选模型环境。基础安装只负责数据、调度和结果；模型依赖安装在新建的 Python 环境中，初始分布和进度归因通过参数 `python` 选择环境；首帧摆放和人手干预使用模型环境的 `bin/edc` 直接运行。相容的算法可共用一个环境，OpenPI 的训练依赖和 Transformers 修改版使用独立环境。
 
-OpenPI 配置用于单独提供的估值插件；内置 Shapley 算法即将推出。
+`openpi --with shapley` 为内置 [RoboDrop](POLICY_VALUE.zh-CN.md) 提供 PI05 模型环境；完整的源码版本、模型下载与调用步骤见该算法说明。
 
 ## 环境组合
 

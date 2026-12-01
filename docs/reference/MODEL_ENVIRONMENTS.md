@@ -4,7 +4,7 @@
 
 EDC provides one command interface for optional model environments. The lightweight base handles data, execution and results. Model packages are installed in new Python environments. Distribution and progress select a worker through `python`; placement and hand intervention run with the model environment’s own `bin/edc`. Compatible components may share a worker; OpenPI keeps its training stack and modified Transformers in a separate environment.
 
-The OpenPI profile supports separately supplied valuation plugins. Built-in Shapley is coming soon.
+`openpi --with shapley` provides the PI05 environment for built-in [RoboDrop](POLICY_VALUE.md). Follow that guide for exact source revisions, model downloads and invocation.
 
 ## Profiles
 
@@ -48,7 +48,7 @@ edc env create openpi --with shapley \
   --source lerobot=/path/to/lerobot.whl
 ```
 
-Use OpenPI sources matching the valuation method and LeRobot revision `0cf864870cf29f4738d3ade893e6fd13fbd7cdb5`. Check upstream revisions and licenses when building wheels; the installer records their hashes. Missing OpenPI replacements, dependency conflicts and import failures fail installation checks. Replacements affect only the new OpenPI environment, recording original and replacement hashes.
+Use OpenPI from RoboDrop revision `4daf4ecc6652d7270fba7ee93a23bb0c7d734460` and LeRobot revision `0cf864870cf29f4738d3ade893e6fd13fbd7cdb5`. Check upstream revisions and licenses when building wheels; the installer records their hashes. Missing OpenPI replacements, dependency conflicts and import failures fail installation checks. Replacements affect only the new OpenPI environment, recording original and replacement hashes.
 
 ## Run through EDC
 

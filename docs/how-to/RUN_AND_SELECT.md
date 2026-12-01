@@ -62,7 +62,7 @@ with edc.open_dataset('/path/to/dataset/episode.mcap', profile=profile) as datas
                      params={k: v for k, v in params.items() if k in selected})
 ```
 
-Card parameters belong only under `checks.<algorithm_id>`; no separate parameter file overrides them. After the YAML changes, `edc batch` asks for a new signature. Use `arms: [left]` and `channels` according to each method's schema; rerun recommendations with the same updated scope. [Declared robot versus run scope](../reference/DATA_AND_ROBOTS.md#scope)
+For `edc batch`, parameters belong under `checks.<algorithm_id>`. For `edc run`, `--params` accepts a JSON/YAML algorithm-to-parameters mapping that overrides same-named values. After the YAML changes, `edc batch` asks for a new signature. Use `arms: [left]` and `channels` according to each method's schema; rerun recommendations with the same updated scope. [Declared robot versus run scope](../reference/DATA_AND_ROBOTS.md#scope)
 
 <a id="results"></a>
 ## 3. Read the results

@@ -12,7 +12,7 @@ FORMER_CATEGORIES = {"quality": "data_quality", "value": "task_value"}
 def validate_category(category):
     if category in FORMER_CATEGORIES:
         raise ValueError(f"Replace {category!r} with {FORMER_CATEGORIES[category]!r}")
-    if category not in {"data_quality", "task_value", "editing", "augmentation"}:
+    if category not in {"data_quality", "task_value", "policy_value", "editing", "augmentation"}:
         raise ValueError(f"Invalid category: {category!r}")
 
 
@@ -116,6 +116,9 @@ def algorithms():
         registry.register(plugin)
     from edc.algorithms.task_value.discovery import builtins as value_builtins
     for plugin in value_builtins():
+        registry.register(plugin)
+    from edc.algorithms.policy_value.discovery import builtins as policy_builtins
+    for plugin in policy_builtins():
         registry.register(plugin)
     registry.discover()
     for folder in filter(None, os.environ.get('EDC_PLUGINS', '').split(os.pathsep)):
