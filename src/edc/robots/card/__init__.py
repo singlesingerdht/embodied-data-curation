@@ -13,6 +13,7 @@ urdf.py (arms.<arm>.urdf), sensors.py (cameras, imu, other). This file: robot / 
 import copy
 import hashlib
 import json
+import os
 import re
 
 from .arms import add_arms
@@ -24,6 +25,31 @@ __all__ = ['CardError', 'card_digest', 'compile_card', 'edc_command', 'indices',
 TOP_KEYS = {'robot', 'data', 'arms', 'cameras', 'imu', 'other', 'checks'}
 ROBOT_KEYS = {'name', 'confirmed_by', 'signature', 'version'}
 DATA_KEYS = {'time', 'time_note', 'min_duration_s', 'video_frame_time', 'episode_group'}
+_ENV_REF = re.compile(r'\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}')
+_MODEL_PLACEHOLDER = '/path/to/models/'
+
+
+def _expand_check_value(value):
+    """Expand ${VAR}/${VAR:-default} and optional EDC_MODEL_DIR for documented /path/to/models/ placeholders."""
+    if isinstance(value, dict):
+        return {k: _expand_check_value(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_expand_check_value(v) for v in value]
+    if not isinstance(value, str):
+        return value
+
+    def _sub(match):
+        name, default = match.group(1), match.group(2)
+        env_val = os.environ.get(name)
+        if env_val:
+            return env_val
+        return default if default is not None else match.group(0)
+
+    expanded = _ENV_REF.sub(_sub, value)
+    model_dir = os.environ.get('EDC_MODEL_DIR', '').strip()
+    if model_dir and expanded.startswith(_MODEL_PLACEHOLDER):
+        return model_dir.rstrip('/') + '/' + expanded[len(_MODEL_PLACEHOLDER):]
+    return expanded
 
 
 def card_digest(card):
@@ -62,11 +88,13 @@ def compile_card(card, base=None):
     add_data(profile, data)
     params = copy.deepcopy(card.get('checks') or {})
     skip = params.pop('skip', []) if isinstance(params, dict) else []
-    from edc.algorithms.quality.adapters.results import ALGOS
-    if not isinstance(skip, list) or set(skip) - set(ALGOS):
-        raise CardError(f'checks.skip 写不查的算法名列表，如 [Reset_Detection]（可用：{", ".join(ALGOS)}）')
+    from edc.algorithms.registry import algorithms
+    known = list(algorithms().plugins)  # 内置九项和已安装的新算法
+    if not isinstance(skip, list) or set(skip) - set(known):
+        raise CardError(f'checks.skip 写不查的算法名列表，如 [Reset_Detection]（可用：{", ".join(known)}）')
     if not isinstance(params, dict) or any(not isinstance(v, dict) for v in params.values()):
         raise CardError('checks 写成 {算法名: {参数: 值}}')
+    params = _expand_check_value(params)
 
     build = Builder(profile, confirmed_by, base or '.')
     clock = f'{name}_clock'
@@ -80,7 +108,8 @@ def compile_card(card, base=None):
     for source, spec in build.sources.items():
         if source in channels:
             raise CardError(f'{source} 既是相机又是数值数据')
-        channels[source] = {'modality': 'other', 'fields': spec['fields'], 'time_source': 'acquisition', 'clock': clock}
+        channels[source] = {'modality': 'other', 'fields': spec['fields'], 'time_source': 'acquisition', 'clock': clock,
+                            'field_metadata': spec.get('field_metadata', {})}
         # Preserve explicit ownership on raw sources as well as their selected views.
         from edc.robots.scope import source_fields
         owners = {v.get('robot_part') for v in channels.values()
@@ -99,7 +128,7 @@ def compile_card(card, base=None):
     if build.unchecked:
         profile['unchecked'] = {'Numeric_Check': '未查：' + '；'.join(build.unchecked)}
     profile['labels'] = build.names  # Readable names, used by the algorithms' reasons and the report.
-    from edc.robots.numeric_review import numeric_settings
+    from edc.algorithms.data_quality.algorithms.Numeric_Check.review import numeric_settings
     numeric_settings(profile, params['Numeric_Check'])  # 阈值写错时在这里就报错
     profile['numeric_review'] = {'confirmed_by': confirmed_by}
     return profile, params, build.names

@@ -1,4 +1,4 @@
-"""Algorithm discovery is available in the NumPy/YAML base install, before CPU extras."""
+"""只装了 NumPy/YAML 基础依赖、还没装 CPU 扩展依赖时，也能找到并列出算法。"""
 import subprocess
 import sys
 
@@ -12,7 +12,7 @@ def checked(name, *args, **kwargs):
         raise ModuleNotFoundError('Optional execution dependency unavailable: ' + name)
     return original(name, *args, **kwargs)
 builtins.__import__ = checked
-from edc.algorithms.quality.adapters.cpu import builtins as plugins
+from edc.algorithms.data_quality.adapters.cpu import builtins as plugins
 assert len(plugins()) == 9
 '''], capture_output=True, text=True)
     assert result.returncode == 0, result.stderr

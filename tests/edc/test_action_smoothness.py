@@ -1,4 +1,4 @@
-"""Action_Smoothness: shake acceleration in a fixed motion-frequency band, through the real reader/runner."""
+"""动作平滑度：固定运动频段内的抖动加速度，走真实的读取器和执行器；两条手臂分开查、yaml 阈值生效、结果不随采样率变、冻结和断档的判法。"""
 import copy
 import hashlib
 import json
@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from edc import open_dataset, recommend, run
-from edc.algorithms.quality.algorithms.Action_Smoothness.shake import assess_arrays
+from edc.algorithms.data_quality.algorithms.Action_Smoothness.method import assess_arrays
 
 
 def fixture(tmp_path, *, clock='shared', unit='m', arms=('right',)):
@@ -128,9 +128,9 @@ def test_low_rate_narrows_the_band_and_very_low_rate_is_not_applicable():
     assert assess_arrays(*trajectory(15))['smoothness']['band_hz'] == pytest.approx([2, 6])
     report = assess_arrays(*trajectory(8))
     assert report['verdict'] == 'NOT_APPLICABLE' and report['not_applicable'] == 'low_rate'
-    from edc.algorithms.quality.shared.verdicts import to_item
-    from edc.algorithms.quality.algorithms.Action_Smoothness.result import explain
-    item = to_item('Action_Smoothness', report, explain, {})
+    from edc.algorithms.data_quality.shared.verdicts import to_item
+    from edc.algorithms.data_quality.algorithms.Action_Smoothness import result
+    item = to_item('Action_Smoothness', report, result, {})
     assert item.status == 'not_applicable' and '8.0 Hz' in item.reason
 
 
@@ -160,8 +160,9 @@ def test_timestamp_jitter_is_not_a_gap_but_a_real_hole_is():
 
 
 def test_nonfinite_rows_are_dropped_not_imputed(tmp_path, monkeypatch):
-    from edc.algorithms.quality.adapters import action
-    from edc.algorithms.quality.adapters.cpu import selected_inputs, selected_pose
+    from edc.algorithms.data_quality.algorithms.Action_Smoothness import inputs as action
+    from edc.algorithms.data_quality.adapters.cpu import selected_inputs
+    from edc.algorithms.data_quality.algorithms.Action_Smoothness.algorithm import selected_pose
     from edc.data.ir.units import SIDataset
     from edc.execution.runner import Context
     source, profile, params, *_ = fixture(tmp_path)

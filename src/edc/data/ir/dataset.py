@@ -1,4 +1,6 @@
-"""Dataset -> Episode -> Channel contract, with explicit episode boundaries."""
+"""数据集 → episode → 通道 的读取接口（Dataset / Episode / Channel），每条 episode 的边界都显式写明。"""
+
+from edc.schemas import SOURCE_MAPPING
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -214,7 +216,7 @@ class Episode:
                 topic.timestamps_synthetic = c.time_source not in {'acquisition', 'container'}
             from edc.algorithms.channel_names import validate_channel_index
             validate_channel_index(channels, self.profile.get('channel_registry'))
-            info.extra["dqs_profile"] = self.profile
+            info.extra["edc_profile"] = self.profile
             self._reader, self._info, self.channels = reader, info, channels
             if self.selector.get('edc_channels') is not None:
                 from edc.algorithms.channel_names import resolve_channel_parameters
@@ -248,15 +250,12 @@ class Episode:
                 "end_time": self._info.end_time,
                 "channels": [c.describe() for c in self.channels.values()]}
 
-    def describe_legacy(self):
-        """Metadata view for legacy adapters; payload access remains through public methods."""
+    def raw(self, channel):
+        """这一路的原始记录（读取器给的）：消息类型、行数、原始整数时间（采集／录包，纳秒）、序列号、
+        是否生成的时间等；没有这一路返回 None。不随单位、姿态、时钟视图改变，所以包装视图直接转给这里。
+        时间轴、单位、时钟请用 channels。只读，不要修改。"""
         self.open()
-        return self._info
-
-    def algorithm_view(self):
-        from edc.data.ir.bridge import EpisodeAccess
-        self.open()
-        return self._info, EpisodeAccess(self)
+        return self._info.topics.get(channel)
 
     def read_values(self, channel, indices=None):
         self.open()
@@ -333,9 +332,10 @@ class Episode:
         check_joint_shape(c, field, result, self.profile)
         return result
 
-    def align_signal(self, channel, field, reference, *, method, max_gap=None):
+    def align_signal(self, channel, field, reference, *, method, max_gap=None, reference_indices=None):
         from edc.data.transforms.resampling import align_signal
-        return align_signal(self, channel, field, reference, method=method, max_gap=max_gap)
+        return align_signal(self, channel, field, reference, method=method, max_gap=max_gap,
+                            reference_indices=reference_indices)
 
     def transform_signal(self, channel, field, *, target_unit=None, target_frame=None, kind=None):
         from edc.data.transforms.episode import signal
@@ -361,8 +361,7 @@ class Episode:
         return self._reader.image_storage(channel)
 
     def frames_at(self, channel, indices):
-        """按索引取帧的公开入口：委托容器 reader 的关键帧 seek，不做 image_available 门控
-        （包装 reader 的该标志可能失真，容器 reader 自己会解码或报错）。"""
+        """Read selected source frames; the container reader handles decoding and seeking."""
         self.open()
         return self._reader.frames_at(channel, indices)
 
@@ -478,6 +477,9 @@ def open_dataset(path, profile=None, *, backend="auto"):
         raise ValueError("backend must be auto, official or compat")
     if not path.exists():
         raise FileNotFoundError(path)
+    # Never lose stable IDs by silently ignoring an old provenance sidecar.
+    if path.is_dir() and (path / "dqs-source-mapping.json").exists():
+        raise ValueError("Legacy source mapping is unsupported; use a new EDC input with edc-source-mapping.json")
     acceptance = path / 'acceptance.json' if path.is_dir() else None
     if acceptance is not None and acceptance.is_file():
         import json
@@ -515,11 +517,11 @@ def open_dataset(path, profile=None, *, backend="auto"):
         if profile.get('time_declared') is False and ep.format in {'hdf5', 'parquet', 'lerobot', 'episode'}:
             raise ValueError('表格数据（JSON、HDF5、Parquet、LeRobot）要在 yaml 的 data 里写 time（采集时间列）'
                              '或 time_note（没有采集时间的原因）')
-    mapping_path = path / "dqs-source-mapping.json" if path.is_dir() else None
+    mapping_path = path / "edc-source-mapping.json" if path.is_dir() else None
     if mapping_path is not None and mapping_path.is_file():
         import json
         provenance = json.loads(mapping_path.read_text())
-        if provenance.get("schema_version") != "dqs_source_mapping_v1":
+        if provenance.get("schema_version") != SOURCE_MAPPING:
             raise ValueError("Unsupported source mapping schema")
         items = provenance.get("episodes", [])
         by_index = {item["episode_index"]: item for item in items}

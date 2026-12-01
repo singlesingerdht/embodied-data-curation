@@ -1,37 +1,124 @@
 # Embodied Data Curation Framework · 具身数据整理框架
 
-**EDC = Embodied Data Curation**。面向具身数据使用者与算法开发者，提供统一数据接入、按数据推荐算法及可追溯的具身数据检查结果。
+**EDC = Embodied Data Curation**。面向具身数据使用者与算法开发者的数据整理框架。
 
-[English](README.md) · [快速开始](docs/QUICKSTART.zh-CN.md) · [数据接入](docs/DATA_AND_CONFIGURATION.zh-CN.md) · [算法指南](docs/ALGORITHMS.zh-CN.md) · [开发指南](docs/DEVELOPMENT.zh-CN.md)
+[English](README.md) · [EDC · 具身数据整理框架](https://singlesingerdht.github.io/embodied-data-curation/index.html) · [快速开始](https://singlesingerdht.github.io/embodied-data-curation/tutorial/QUICKSTART.zh-CN.html) · [数据与机器人配置](https://singlesingerdht.github.io/embodied-data-curation/how-to/DATA_AND_ROBOT.zh-CN.html) · [Data Quality（数据质量）](https://singlesingerdht.github.io/embodied-data-curation/reference/ALGORITHMS.zh-CN.html) · [算法扩展](https://singlesingerdht.github.io/embodied-data-curation/how-to/ALGORITHM_PLUGIN.zh-CN.html)
 
 ## 框架概览
 
-把具身智能数据与机器人配置交给 EDC 并选择适用的算法，就能获得**可追溯问题的数据检查报告**！
+**让机器人数据，从“可用”走向“值得学”。** EDC 致力于发现具身数据的潜力，为目标任务和策略模型整理可靠、有价值的数据。
 
-| 能力 | 当前支持 |
-|---|---|
-| 数据接入 | 读取每次机器人操作中的关节、相机等数据，发现问题时能定位到对应的操作记录和原始文件 |
-| 机器人语义 | 配置源字段、逻辑名、部件、单位及指令／反馈；支持单臂与双臂 |
-| 算法选择 | 根据输入、参数、单位、时间和依赖，说明完整、部分及不可运行项 |
-| 质量检查 | 检查结构、数值、保持段振动、时间、复位与图像／视频 |
-| 结果追溯 | HTML 定位问题；JSON 保存检查项、指标、证据及实际输入 |
-| 筛选导出 | 根据 batch 报告选择建议保留的数据，复制或创建软链接，并保存原始数据与输出数据的对应清单 |
+![EDC 框架愿景：让需求决定数据如何进化；跨机器人复用、自动化、有理有据](docs/assets/framework-overview.zh-CN.png)
 
-读取器覆盖 LeRobot、HDF5、Parquet、ROS bag、MCAP等；具体后端、消息类型见[支持范围](docs/DATA_AND_CONFIGURATION.zh-CN.md#formats)。
+**用户需求**包括任务与成功条件、目标策略、质量要求和数据／计算预算，适用时提供专家示教或可靠参考数据。框架提供质检报告、问题证据、筛选数据副本或软链接及来源清单。[需求与交付](https://singlesingerdht.github.io/embodied-data-curation/explanation/QUALITY_VALIDATION.zh-CN.html#quality-validation-zh-cn-needs)
+
+- **数据质量｜多种机器人，一套质检方法。** 让不同机器人的数据可被机器正确读取与解释，让质量检查跨设备复用。
+- **任务价值｜把人类理解，变成机器的学习信号。** 从专家示范和任务要求中，提炼值得学习的关键动作与纠错经验。
+- **策略价值｜让人的目标，与机器的学习在反馈中对齐。** 以目标与参考经验为依据，用模型训练反馈判断哪些数据有助于学习，减少反复真机筛选评估。
+
+在三个层次之上，框架进一步追求两项优势：
+
+- **自动化｜让经验形成判断，让反馈改进选择。** 从专家示教中学习评估依据，用数据与训练反馈支持筛选决策，逐步减少人工评估、规则调整和方法选择。[机制与论文依据](https://singlesingerdht.github.io/embodied-data-curation/explanation/QUALITY_VALIDATION.zh-CN.html#quality-validation-zh-cn-automation)
+- **有理有据｜每次取舍，都能追溯依据、检验效果。** 将选择关联到质量证据、任务进展与模型学习信号，记录处理过程，并用独立反馈验证选择。[如何核验选择](https://singlesingerdht.github.io/embodied-data-curation/explanation/QUALITY_VALIDATION.zh-CN.html#quality-validation-zh-cn-evidence)
+
+> EDC 提供 9 项数据质量算法和 4 项任务价值算法，支持报告、证据查看和数据筛选导出。价值算法的安装与权重下载见[模型准备指南](docs/reference/MODEL_ENVIRONMENTS.zh-CN.md)。
+
+> **长期目标：你提出目标，框架持续自主探索——什么数据值得留，什么经验值得学，下一步该如何改进。**
+
+三个层次、研究支撑与评估方法见[从质量检查到自主数据整理](https://singlesingerdht.github.io/embodied-data-curation/explanation/QUALITY_VALIDATION.zh-CN.html) · [演示文稿](docs/presentations/edc-framework.zh-CN.pptx)。读取器覆盖 LeRobot、HDF5、Parquet、ROS bag、MCAP 等，具体条件见[支持范围](https://singlesingerdht.github.io/embodied-data-curation/reference/DATA_AND_ROBOTS.zh-CN.html#data-and-robots-zh-cn-formats)。
 
 ## 最新动态
 
-> 🚀 我们即将发布 Embodied Data Curation Framework 仓库，敬请期待！
+- **[2026/11]** 新增任务价值算法[首帧摆放检查](docs/reference/VALUE_ALGORITHMS.zh-CN.md#initial-placement)，按 SOP 检查物体的初始位置。
+- **[2026/11]** 新增任务价值算法[人手干预检测](docs/reference/VALUE_ALGORITHMS.zh-CN.md#hand-intervention)，定位人手进入任务区及接触、移动物体的片段。
+- **[2026/11]** 新增[镜头污渍检测](docs/reference/ALGORITHMS.zh-CN.md#video-integrity)，识别镜头污渍，集成于视频完整性检查。
+
+<details>
+<summary>更多更新</summary>
+
+- **[2026/11]** 新增任务价值算法[初始状态分布](docs/reference/VALUE_ALGORITHMS.zh-CN.md#initial-state-distribution)，评估一批轨迹的初始物体位置分布。
+- **[2026/11]** 新增任务价值算法[任务进度归因](docs/reference/VALUE_ALGORITHMS.zh-CN.md#progress-attribution)，输出子任务进度曲线与回退、停滞归因。
+- **[2026/11]** EDC 首个版本发布，提供 [9 项数据质量算法](docs/reference/ALGORITHMS.zh-CN.md)。
+
+</details>
+
+## 内置算法
+
+算法参考：[Data Quality（数据质量）](docs/reference/ALGORITHMS.zh-CN.md) · [Task Value（任务价值）](docs/reference/VALUE_ALGORITHMS.zh-CN.md) · [Policy Value（策略价值）](docs/reference/POLICY_VALUE.zh-CN.md)。
+
+### 第一层 · 数据质量（`data_quality`）
+
+默认质检包含以下 9 项。每项分别给出检查结果和证据。
+
+| 算法名称 | 检查内容 | 最低输入 | 详细文档 |
+|---|---|---|---|
+| `Structure_Check` | 通道、相机与时长 | 通道目录及结构要求 | [结构检查](https://singlesingerdht.github.io/embodied-data-curation/reference/ALGORITHMS.zh-CN.html#algorithms-zh-cn-structure-check) |
+| `Numeric_Check` | 有限值及已配置的物理约束 | 数值字段；物理项另需单位及阈值 | [数值检查](https://singlesingerdht.github.io/embodied-data-curation/reference/ALGORITHMS.zh-CN.html#algorithms-zh-cn-numeric-check) |
+| `Action_Smoothness` | 保持段末端振动与读数冻结 | 末端 XYZ 反馈及可用时间轴 | [动作平滑度](https://singlesingerdht.github.io/embodied-data-curation/reference/ALGORITHMS.zh-CN.html#algorithms-zh-cn-action-smoothness) |
+| `Check_Timestamp` | 画面与其他数据的时间对应及各路采样节奏 | 有效且单位明确的时间轴 | [时间戳检查](https://singlesingerdht.github.io/embodied-data-curation/reference/ALGORITHMS.zh-CN.html#algorithms-zh-cn-check-timestamp) |
+| `Sync_Check` | 各路起止覆盖及时钟偏差 | 独立采集时间及可比较的 clock；时间差另需录包时间 | [采集同步](https://singlesingerdht.github.io/embodied-data-curation/reference/ALGORITHMS.zh-CN.html#algorithms-zh-cn-sync-check) |
+| `Root_Cause` | 单路断档、多路同时中断及周期性异常 | 可比较的多路时间及来源分组 | [时间异常归因](https://singlesingerdht.github.io/embodied-data-curation/reference/ALGORITHMS.zh-CN.html#algorithms-zh-cn-root-cause) |
+| `Dedup_Check` | 时间戳或序号重复 | 原始时间值或序列信息 | [重复检查](https://singlesingerdht.github.io/embodied-data-curation/reference/ALGORITHMS.zh-CN.html#algorithms-zh-cn-dedup-check) |
+| `Reset_Detection` | 开头、结尾与 Home 的距离 | 反馈位置、Home 及容差 | [复位检测](https://singlesingerdht.github.io/embodied-data-curation/reference/ALGORITHMS.zh-CN.html#algorithms-zh-cn-reset-detection) |
+| `Video_Integrity` | 图像内容、镜头污渍与视频完整性 | 可解码图像帧或视频 | [图像／视频检查](https://singlesingerdht.github.io/embodied-data-curation/reference/ALGORITHMS.zh-CN.html#algorithms-zh-cn-video-integrity) |
+
+### 第二层 · 任务价值（`task_value`）
+
+用 `edc run --algorithm <算法名>` 选择以下四项算法。各算法说明列出所需输入、模型、配置和结果。
+
+| 算法 | 输入与输出 | 运行要求 |
+|---|---|---|
+| [首帧摆放检查](src/edc/algorithms/task_value/algorithms/Initial_Placement_Assessment/README.zh-CN.md) | 首帧 RGB 与 SOP 九宫格摆放要求 → 每个物体的 SOP 格子、实际格子与是否报警 | 本地 Grounding DINO + SAM2；SOP 从 MCAP 话题或数据集 metadata 读取 |
+| [初始状态分布](src/edc/algorithms/task_value/algorithms/Initial_State_Distribution/README.zh-CN.md) | 初始 RGB 帧、目标类别、SAM3 → 检测、网格分布、熵、有效比例与热力图 | 明确相机／场景分组；深度可选，不参与二维评分 |
+| [任务进度归因](src/edc/algorithms/task_value/algorithms/Progress_Stagnation_Attribution/README.zh-CN.md) | 三视角图片／视频、子任务、GRM 与物理反馈 → 进度曲线、回退／停滞归因与证据 | GRM、三视角时间映射、夹爪／负载／末端反馈与标定；复核视频可选 |
+| [人手干预检测](src/edc/algorithms/task_value/algorithms/Hand_Intervention/README.zh-CN.md) | 多路 RGB 与任务说明 → 人手入镜、接触或移动物体的时间段、确认／需复核结论与证据拼图 | 本地 Qwen3-VL、多视角时间映射 |
+
+人手干预检测使用本地 Qwen3-VL。首帧摆放检查遇到词表外的物体名时，可复用同一模型翻译。按[模型准备指南](docs/how-to/SCENE_MODELS.zh-CN.md)创建 `scene` 环境，将 [x1pro_mcap.yaml](configs/robots/x1pro_mcap.yaml) 复制为适用于数据的机器人配置，在 `checks` 中替换相机和模型路径（或通过 `EDC_MODEL_DIR` 指向已下载的模型目录），再用该环境的 `edc` 调用：
+
+```bash
+/path/to/envs/scene/bin/edc run /path/to/episode.mcap \
+  --robot /path/to/robot-scene.yaml \
+  --algorithm Initial_Placement_Assessment --algorithm Hand_Intervention \
+  --output /path/to/results
+```
+
+[安装与调用](docs/reference/VALUE_ALGORITHMS.zh-CN.md) · [独立模型环境](docs/reference/MODEL_ENVIRONMENTS.zh-CN.md) · [首帧摆放与人手干预示例](docs/how-to/SCENE_MODELS.zh-CN.md)。请按各算法说明准备输入、模型依赖和适用标定。
+
+运行后打开 `report.html` 查看分数、判定、完成状态和理由，通过 `catalog.json` 查找详细结果与证据。
+
+### 第三层 · 策略价值（`policy_value`）
+
+策略价值衡量一条示范对指定策略模型训练的贡献。**OpenPI Episode Shapley 即将推出。**
+
+## 算法目录
+
+```text
+src/edc/algorithms/
+├── data_quality/algorithms/      # 9 项数据质量算法
+├── task_value/algorithms/
+│   ├── Initial_Placement_Assessment/
+│   ├── Initial_State_Distribution/
+│   ├── Progress_Stagnation_Attribution/
+│   └── Hand_Intervention/
+├── policy_value/algorithms/      # 策略价值（即将推出）
+├── augmentation/algorithms/      # 数据增强扩展
+└── editing/algorithms/           # 数据编辑扩展
+```
+
+增强和编辑用于生成或修订数据，可通过插件接入。运行 `edc algorithms` 查看已注册的算法、类别和 ID。
 
 ## 架构与模块关系
 
 ![EDC 架构](docs/assets/architecture.svg)
 
-使用者提供数据与机器人配置；开发者通过注册接口接入算法。两者共用输入预检、执行与结果记录。[模块和扩展说明](docs/DEVELOPMENT.zh-CN.md#interfaces)
+- **数据使用者**：提供数据与机器人配置 → 查看推荐并选择算法 → 运行、查看报告及导出数据。
+- **算法开发者**：编写算法并声明输入输出 → 注册与验证 → 接入同一套推荐和执行流程。
+
+两类入口共用输入预检、执行与结果记录。[接口类型](https://singlesingerdht.github.io/embodied-data-curation/reference/OUTPUTS.zh-CN.html#outputs-zh-cn-interfaces)
 
 ## 安装与快速开始
 
-需要 Python 3.10 或以上。以下命令在已取得的仓库源码中执行；将 `/path/to/...` 替换为本机路径。
+需要 Python 3.10 或以上。在仓库源码中执行，将 `/path/to/...` 替换为本机路径。
 
 **1. 安装**
 
@@ -44,21 +131,57 @@ pip install '.[formats]'
 
 **2. 准备数据**
 
-本例使用一份 X1 Pro 双臂机器人的真实 MCAP，配套配置为 [`x1pro_mcap.yaml`](configs/robots/x1pro_mcap.yaml)。将数据放到 `/path/to/dataset/episode.mcap`；文件与配置须匹配。[数据说明与获取边界](docs/QUICKSTART.zh-CN.md#data)
+准备一份与 [`x1pro_mcap.yaml`](configs/robots/x1pro_mcap.yaml) 匹配的 X1 Pro 双臂机器人真实 MCAP，放到 `/path/to/dataset/episode.mcap`。[数据说明与获取边界](https://singlesingerdht.github.io/embodied-data-curation/tutorial/QUICKSTART.zh-CN.html#quickstart-zh-cn-data)
 
-**3. 运行并查看结果**
+**3. 下载场景价值模型（可选）**
+
+按[模型准备指南](docs/how-to/SCENE_MODELS.zh-CN.md)准备好 `scene` 环境后，先指定模型目录 `EDC_MODEL_DIR` 并下载权重（`sam2.1_hiera_small.pt` 须使用原生 `.pt`，不能用 `model.safetensors` 替代）：
 
 ```bash
-edc batch /path/to/dataset/episode.mcap \
+export EDC_MODEL_DIR=/path/to/models
+# 按需启用镜像；不使用镜像时省略下一行
+export HF_ENDPOINT=https://hf-mirror.com
+python - <<'PYTHON'
+import os
+from huggingface_hub import snapshot_download, hf_hub_download
+
+model_dir = os.environ['EDC_MODEL_DIR']
+snapshot_download(
+    'IDEA-Research/grounding-dino-tiny',
+    revision='a2bb814dd30d776dcf7e30523b00659f4f141c71',
+    local_dir=f'{model_dir}/grounding-dino-tiny',
+    allow_patterns=['*.json', '*.txt', '*.safetensors'],
+)
+hf_hub_download(
+    'facebook/sam2.1-hiera-small', 'sam2.1_hiera_small.pt',
+    revision='ee5bba1d82bb8749febdf90f45e84b687142ba03',
+    local_dir=model_dir,
+)
+snapshot_download(
+    'Qwen/Qwen3-VL-4B-Instruct',
+    revision='ebb281ec70b05090aa6165b016eac8ec08e71b17',
+    local_dir=f'{model_dir}/Qwen3-VL-4B-Instruct',
+    allow_patterns=['*.json', '*.txt', '*.safetensors'],
+)
+PYTHON
+```
+
+**4. 运行并查看结果**
+
+[`x1pro_mcap.yaml`](configs/robots/x1pro_mcap.yaml) 的 `checks` 段通过 `${EDC_MODEL_DIR:-/path/to/models}` 查找模型：不设 `EDC_MODEL_DIR` 时默认只跑 9 项 CPU 质量算法；设置 `EDC_MODEL_DIR` 后，`edc batch` 按原命令自动并列运行质量 + 价值算法并输出合并结论到 `report.json` / `report.html`。
+
+```bash
+# 同时并列运行数据质量 + 场景价值算法
+EDC_MODEL_DIR=/path/to/models /path/to/envs/scene/bin/edc batch /path/to/dataset/episode.mcap \
   --robot configs/robots/x1pro_mcap.yaml \
   --output /path/to/results/report.html --jobs 1
 ```
 
-用浏览器打开 `report.html`，同目录的 `report.json` 供程序读取。运行成功表示检查已执行，不表示所有数据都通过。[完整快速开始与参考结果](docs/QUICKSTART.zh-CN.md)
+用浏览器打开 `/path/to/results/report.html`；同目录保存 `report.json`。报告列出各项检查的判定、理由和证据。[快速开始](https://singlesingerdht.github.io/embodied-data-curation/tutorial/QUICKSTART.zh-CN.html)
 
-**4. 导出选中数据（可选）**
+**5. 导出选中数据（可选）**
 
-根据 batch 的 `report.json`，默认只导出“建议保留”（`keep`）的数据。按需要选择一种方式：
+根据 batch 的 `report.json`，默认只导出“建议保留”（`keep`）的数据，任选一种方式：
 
 ```bash
 # 复制数据
@@ -68,27 +191,27 @@ edc regenerate /path/to/results/report.json --output /path/to/selected --mode co
 edc regenerate /path/to/results/report.json --output /path/to/selected-links --mode link
 ```
 
-输出目录保存数据副本或链接，以及记录来源和筛选条件的 `manifest.json`。原始数据保持不变；软链接依赖原数据持续存在。共享文件中只选部分轨迹的限制见[筛选导出说明](docs/SELECTION.md)。
+输出包含数据副本或链接及来源清单 `manifest.json`。原始数据不变；软链接依赖原数据持续存在。[筛选与导出](https://singlesingerdht.github.io/embodied-data-curation/how-to/SELECTION.html)
 
 ## 数据与配置
 
 数据集说明文件位置、采集任务，以及每次操作从哪里开始和结束；机器人配置定义字段含义；算法参数定义本次检查范围和判定条件。
 
-**机器人配置说明有哪些臂，算法配置说明本次检查哪些臂。** `arms: all` 检查全部已声明的臂；双臂可选 `[left]` 或 `[right]`，独立单臂可声明为 `main`。同一机器人配置可用于多个任务数据集。
+**机器人配置说明有哪些臂，算法配置说明本次检查哪些臂。** `arms: all` 检查全部已声明的臂，`[left]`／`[right]` 选择单侧，独立单臂可声明为 `main`。同一机器人配置可用于多个任务。
 
 | 需要做什么 | 文档入口 |
 |---|---|
-| 查看数据字段、选择格式、说明每次操作的起止位置 | [数据集接入](docs/DATA_AND_CONFIGURATION.zh-CN.md#dataset) |
-| 编写机器人 YAML、映射源字段与单／双臂 | [机器人配置](docs/DATA_AND_CONFIGURATION.zh-CN.md#robot) |
-| 确认源单位、时间来源及 clock | [单位与时间](docs/DATA_AND_CONFIGURATION.zh-CN.md#units-time) |
-| 使用 URDF 获取关节信息并核对配置 | [URDF 使用与限制](docs/DATA_AND_CONFIGURATION.zh-CN.md#urdf) |
-| 配置算法输入、范围和参数 | [算法配置](docs/ALGORITHMS.zh-CN.md#selection) |
+| 查看数据字段、选择格式、说明每次操作的起止位置 | [准备数据](https://singlesingerdht.github.io/embodied-data-curation/how-to/DATA_AND_ROBOT.zh-CN.html#data-and-robot-zh-cn-dataset) |
+| 编写机器人 YAML、映射源字段与单／双臂 | [创建机器人 YAML](https://singlesingerdht.github.io/embodied-data-curation/how-to/DATA_AND_ROBOT.zh-CN.html#data-and-robot-zh-cn-robot) |
+| 确认源单位、时间来源及 clock | [单位与时间](https://singlesingerdht.github.io/embodied-data-curation/reference/DATA_AND_ROBOTS.zh-CN.html#data-and-robots-zh-cn-units-time) |
+| 从 URDF 生成关节链 YAML 并核对配置 | [从 URDF 生成配置片段](https://singlesingerdht.github.io/embodied-data-curation/how-to/DATA_AND_ROBOT.zh-CN.html#data-and-robot-zh-cn-urdf) |
+| 配置算法输入、范围和参数 | [查看推荐](https://singlesingerdht.github.io/embodied-data-curation/how-to/RUN_AND_SELECT.zh-CN.html#run-and-select-zh-cn-selection) |
 
-未知单位可在支持的字段中保留，但依赖该物理量的计算不能据此推荐为完整可运行。原值有限性检查与物理阈值检查分别说明。
+NaN／Inf 检查可直接使用原始数值；物理计算需在机器人配置中提供相应单位。
 
 ## 算法推荐与执行
 
-推荐检查算法的输入条件，不替代质量判断。**完整可运行**表示预检条件满足；**部分可运行**表示只能检查明确子集；**不可运行**会列出缺失输入、单位、时间或依赖。
+推荐说明哪些算法**完整可运行、部分可运行或不可运行**，并列出可检查范围与缺失条件；是否通过由执行结果判断。
 
 ```bash
 # 查看数据相关的推荐：此脚本调用 edc.recommend()
@@ -102,37 +225,25 @@ edc run /path/to/dataset/episode.mcap \
   --output /path/to/results/selected
 ```
 
-未显式选择时尝试完整及部分可运行的质量项，缺失条件保留原因。`batch` 运行已登记的质量集合；逐项选择使用 `run` 或 Python API。`edc algorithms` 仅列登记清单。[选择规则、Python 示例与批量运行](docs/ALGORITHMS.zh-CN.md#selection)
+`run` 保留指定顺序；未选择算法时尝试完整及部分可运行的质量项，并记录缺失条件。`batch` 对单条、多条或目录运行质量集合；`edc algorithms` 仅列登记清单。[Python 接口](https://singlesingerdht.github.io/embodied-data-curation/how-to/RUN_AND_SELECT.zh-CN.html#run-and-select-zh-cn-python-api)
 
-`run` 默认在输出目录生成 `report.html`，使用与 `batch` 相同的四栏报告，仅展示本次选中的算法。上例打开 `/path/to/results/selected/report.html`；完整 JSON 和证据保存在 `_runs/<run_id>/`，由 `catalog.json` 定位。每次运行的报告也保存在对应运行目录中。添加 `--no-html` 可关闭本次 HTML 生成，JSON 和证据照常保存；Python API 使用 `edc.run(..., html_report=False)`。
+上例生成 `/path/to/results/selected/report.html`，与 batch 使用相同四栏布局；`--no-html` 可关闭单次 HTML，JSON 和证据仍保留。batch 只生成一份汇总 HTML，其 `report.json` 用于筛选导出；`--keep` 可保留各条完整结果。[报告与证据](https://singlesingerdht.github.io/embodied-data-curation/how-to/RUN_AND_SELECT.zh-CN.html#run-and-select-zh-cn-results)
 
-`batch` 支持单条、多条和目录输入，自动关闭内部 `run` 的 HTML，只生成一份汇总报告；即使使用 `--keep`，也只保留各条数据的 JSON 和证据，不额外生成单条 HTML。其 `report.json` 可用于上述筛选导出。
-
-| 算法名称 | 检查内容 | 最低输入 | 详细文档 |
-|---|---|---|---|
-| `Structure_Check` | 通道、相机与时长 | 通道目录及结构要求 | [结构检查](docs/ALGORITHMS.zh-CN.md#structure-check) |
-| `Numeric_Check` | 有限值及已配置的物理约束 | 数值字段；物理项另需单位及阈值 | [数值检查](docs/ALGORITHMS.zh-CN.md#numeric-check) |
-| `Action_Smoothness` | 保持段末端振动与读数冻结 | 末端 XYZ 反馈及可用时间轴 | [动作平滑度](docs/ALGORITHMS.zh-CN.md#action-smoothness) |
-| `Check_Timestamp` | 时间间隔、配对及断档 | 有效且单位明确的时间轴 | [时间戳检查](docs/ALGORITHMS.zh-CN.md#check-timestamp) |
-| `Sync_Check` | 跨通道时间偏差 | 独立采集时间及共同 clock／显式映射 | [采集同步](docs/ALGORITHMS.zh-CN.md#sync-check) |
-| `Root_Cause` | 多路时间异常关联 | 可比较的多路时间及来源分组 | [时间异常归因](docs/ALGORITHMS.zh-CN.md#root-cause) |
-| `Dedup_Check` | 时间戳或序号重复 | 原始时间值或序列信息 | [重复检查](docs/ALGORITHMS.zh-CN.md#dedup-check) |
-| `Reset_Detection` | 开头、结尾与 Home 的距离 | 反馈位置、Home 及容差 | [复位检测](docs/ALGORITHMS.zh-CN.md#reset-detection) |
-| `Video_Integrity` | 图像内容与视频完整性 | 可解码图像帧或视频 | [图像／视频检查](docs/ALGORITHMS.zh-CN.md#video-integrity) |
-
-每项保留自身指标与证据，不生成跨算法总分。[报告阅读](docs/ALGORITHMS.zh-CN.md#results)
+每项保留自身指标与证据，不生成跨算法总分。[从质量检查到自主数据整理](https://singlesingerdht.github.io/embodied-data-curation/explanation/QUALITY_VALIDATION.zh-CN.html)
 
 ## 开发者与组织结构
 
-质量算法可继承 `QualityAlgorithm`，返回 `Item` 列表，由 `AlgorithmResult` 统一汇总；通用插件使用 `AlgorithmSpec + run(context, params)`。安装插件后进入同一套预检和执行流程。
+新增质量算法可复用统一的数据读取、输入校验与报告展示。参照现有模板，声明输入和参数并注册后，即可接入同一套推荐与执行流程。
 
-[输出基类与完整算法示例](docs/DEVELOPMENT.zh-CN.md#quality-example) · [读取器插件](docs/DEVELOPMENT.zh-CN.md#readers) · [贡献指南](CONTRIBUTING.md)
+质量算法可继承 `QualityAlgorithm`，返回包含原因、指标和证据的 `Item` 列表；也可返回 `AlgorithmResult`，附一行简短摘要用于报告展示。通用插件使用 `AlgorithmSpec + run(context, params)`。
+
+[算法扩展](https://singlesingerdht.github.io/embodied-data-curation/how-to/ALGORITHM_PLUGIN.zh-CN.html) · [读取器扩展](https://singlesingerdht.github.io/embodied-data-curation/how-to/READER_PLUGIN.zh-CN.html) · [算法接入与内化](docs/how-to/ALGORITHM_INTEGRATION.zh-CN.md) · [贡献指南](CONTRIBUTING.md)
 
 ```text
 src/edc/
 ├── data/          # 数据接口、读取器与变换
 ├── robots/        # 配置编译、部件与通道语义
-├── algorithms/    # 注册、预检、九项质量算法与输出基类
+├── algorithms/    # 三层算法目录、注册、预检与输出接口
 ├── execution/     # CLI、单次与批量执行
 ├── workflows/     # 可选阶段编排与复检接口
 └── reporting/     # 报告与证据展示
@@ -143,10 +254,3 @@ examples/          # 使用与插件示例
 docs/              # 专题文档
 tests/             # 契约与实现测试
 ```
-
-### 待办
-
-- 接入价值评估算法，按各方法条件选择可用轨迹。
-- 接入编辑和增强算法，完成派生数据校验及质量复检。
-- 完善串行工作流的实际方法示例与验证；已有[工作流接口与合成示例](docs/WORKFLOWS.md)，不代表具体算法已接入并验证。
-- 按需接入论文及 GPU 方法，分别核验依赖、资源和许可。

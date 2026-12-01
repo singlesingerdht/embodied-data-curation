@@ -1,15 +1,12 @@
-"""Text helpers shared by the result translation and the batch report: readable algorithm names, HTML escaping,
-an algorithm's reports and the findings it wrote. Judges nothing."""
+"""结果翻译和 batch 报告共用的文字小工具：算法的可读名字、HTML 转义、
+取出一个算法的报告和它写下的发现。不做任何判断。"""
 import html
 import re
 
-NAMES = {
-    'Structure_Check': '结构完整性', 'Numeric_Check': '数值检查',
-    'Action_Smoothness': '动作平滑度', 'Check_Timestamp': '时间戳对齐',
-    'Sync_Check': '采集同步', 'Root_Cause': '时间异常归因',
-    'Dedup_Check': '时间／序列重复检查', 'Reset_Detection': '复位检测',
-    'Video_Integrity': '视频完整性',
-}
+def algorithm_names():
+    """算法 id → 报告里显示的名字：各算法 spec 里写的 name（内置九项是中文名，新算法用它自己写的）。"""
+    from edc.algorithms.registry import algorithms
+    return {ident: plugin.spec.name or ident for ident, plugin in algorithms().plugins.items()}
 
 
 def esc(value):
@@ -27,7 +24,7 @@ def reports(record):
 
 
 def findings(item, *, include_time_evidence=True):
-    from edc.algorithms.quality.shared.record_header import evidence_sentences
+    from edc.algorithms.data_quality.shared.record_header import evidence_sentences
     result = evidence_sentences(item.get('record_header_differences')) if include_time_evidence else []
     if item.get('supplemental_verdict') == 'DO_NOT_USE':
         result.append('动作指令超出已确认的独立限位：筛选建议排除，原算法评分保留。')

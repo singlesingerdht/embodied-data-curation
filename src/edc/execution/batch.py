@@ -1,8 +1,7 @@
-"""`edc batch`: many episode files in, one HTML report out.
+"""`edc batch`：输入多个数据文件，输出一份 HTML 报告。
 
-Each file gets its own `edc run` process (all selected algorithms), 16 files at a time by default.
-A run writes JSON records and evidence, without per-episode HTML, into a temporary folder; the
-verdicts are summarized as soon as it finishes and the folder is deleted, unless --keep is given.
+每个文件单独起一个 `edc run` 进程（跑所有选中的算法），默认同时跑 16 个。
+每次运行把 JSON 记录和证据写进临时文件夹（不出单条 HTML）；跑完立刻汇总结论并删掉文件夹，除非加了 --keep。
 """
 import json
 import re
@@ -92,12 +91,51 @@ def find_items(paths, profile):
     return items
 
 
+def _has_placeholder_path(value):
+    if isinstance(value, dict):
+        return any(_has_placeholder_path(v) for v in value.values())
+    if isinstance(value, list):
+        return any(_has_placeholder_path(v) for v in value)
+    return isinstance(value, str) and (value.startswith('/path/to/') or '${' in value)
+
+
+def _default_batch_algorithms(params):
+    """Include configured episode-level task_value checks when non-placeholder paths are provided."""
+    from edc.algorithms.registry import algorithms
+    registry = algorithms().plugins
+    extras = []
+    for algo_id, cfg in (params or {}).items():
+        if not isinstance(cfg, dict) or cfg.get('skip'):
+            continue
+        plugin = registry.get(algo_id)
+        if plugin is None or plugin.spec.category != 'task_value' or plugin.spec.granularity != 'episode':
+            continue
+        if _has_placeholder_path(cfg):
+            continue
+        extras.append(algo_id)
+    if not extras:
+        return None
+    quality_ids = [ident for ident, plugin in registry.items() if 'quality_cpu' in plugin.spec.presets]
+    return quality_ids + [a for a in extras if a not in quality_ids]
+
+
+def _uses_gpu(algorithm_ids):
+    if not algorithm_ids:
+        return False
+    from edc.algorithms.registry import algorithms
+    registry = algorithms().plugins
+    return any(registry.get(a) is not None and registry[a].spec.device != 'cpu' for a in algorithm_ids)
+
+
 def _algorithm_errors(summary):
     """An error can coexist with a more severe data verdict in the same algorithm."""
-    return any(i['status'] == 'failed' for r in summary['algos'].values() for i in r['items'])
+    if any(i['status'] == 'failed' for r in summary['algos'].values() for i in r['items']):
+        return True
+    return any(v.get('decision') == 'unassessed' and not v.get('verdict')
+               for v in (summary.get('task_value') or {}).values())
 
 
-def check_one(item, profile, keep, tmp):
+def check_one(item, profile, keep, tmp, algorithm_ids=None):
     path, episode = item
     label = f'{path.name}:{episode}' if episode is not None else path.name
     t0 = time.time()
@@ -107,6 +145,8 @@ def check_one(item, profile, keep, tmp):
     try:
         cmd = [sys.executable, '-m', 'edc', 'run', str(path), '--profile', str(profile), '--output', str(target),
                '--no-html']
+        for algo in algorithm_ids or ():
+            cmd += ['--algorithm', algo]
         if episode is not None:
             cmd += ['--episode', str(episode)]
         done = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
@@ -134,18 +174,20 @@ def check_one(item, profile, keep, tmp):
     return summary
 
 
-def run_batch(inputs, *, profile=None, robot=None, jobs=None, output=None, keep=None, tmp=None, log=print):
+def run_batch(inputs, *, profile=None, robot=None, jobs=None, output=None, keep=None, tmp=None, algorithm_ids=None,
+              log=print):
     profile = resolve_robot(robot) if robot else Path(profile)
     if not profile.is_file():
         raise ValueError(f'找不到文件：{profile}')
-    robot_settings(profile)  # 先核对 yaml 写得对不对
+    params, _ = robot_settings(profile)  # 先核对 yaml 写得对不对
     sign(profile)            # 改过就当场签名（只在 edc batch 里问）
+    selected = list(algorithm_ids) if algorithm_ids else _default_batch_algorithms(params)
     items = find_items(inputs, profile)
     if not items:
         raise ValueError('没有找到数据')
     if keep:
         Path(keep).mkdir(parents=True, exist_ok=False)  # Never mix with an earlier run.
-    jobs = jobs or DEFAULT_JOBS
+    jobs = jobs or (1 if _uses_gpu(selected) else DEFAULT_JOBS)
     label = profile.stem
     output = Path(output or f'{label}_report_{datetime.now():%Y%m%d_%H%M}.html')
     sizes = {source: size_of(source) for source in {s for s, _ in items}}
@@ -154,7 +196,8 @@ def run_batch(inputs, *, profile=None, robot=None, jobs=None, output=None, keep=
     log(f'配置 {profile}')
     start, results = time.time(), []
     with ThreadPoolExecutor(jobs) as pool:
-        for future in as_completed([pool.submit(check_one, item, profile, keep, tmp) for item in items]):
+        futures = [pool.submit(check_one, item, profile, keep, tmp, selected) for item in items]
+        for future in as_completed(futures):
             r = future.result()
             results.append(r)
             log(f'[{len(results)}/{len(items)}] {time.time() - start:5.0f}s  {r["name"]}  '

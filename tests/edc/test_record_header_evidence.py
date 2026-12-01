@@ -1,8 +1,8 @@
-"""Raw paired-clock evidence, deliberately independent of scores or causal interpretation."""
+"""原始的成对时钟证据（录包时间 − 采集时间），刻意和分数、原因判断分开。"""
 from types import SimpleNamespace
 import pytest
 from edc.data.ir.dataset import Channel
-from edc.algorithms.quality.shared.record_header import paired_time_evidence, evidence_sentences
+from edc.algorithms.data_quality.shared.record_header import paired_time_evidence, evidence_sentences
 
 
 def episode(deltas):
@@ -11,7 +11,7 @@ def episode(deltas):
     r = [t + int(d*1e6) for t,d in zip(h,deltas)]
     c = Channel('/arm', 'joint_space', ['position'], len(h), 'source.mcap')
     topic = SimpleNamespace(container_timestamps_ns=r, acquisition_timestamps_ns=h)
-    return SimpleNamespace(channels={'/arm': c}, describe_legacy=lambda: SimpleNamespace(topics={'/arm': topic}))
+    return SimpleNamespace(channels={'/arm': c}, raw={'/arm': topic}.get)
 
 
 @pytest.mark.parametrize('delta', [20, 2000, -20])
@@ -48,7 +48,7 @@ def test_sustained_change_bounded_details_and_even_median():
 
 def test_missing_header_and_zero_rows_are_not_container_fallback():
     ep = episode([20]*3)
-    ep.describe_legacy().topics['/arm'].acquisition_timestamps_ns = [None, 0, None]
+    ep.raw('/arm').acquisition_timestamps_ns = [None, 0, None]
     row = paired_time_evidence(ep)['channels'][0]
     assert row['status'] == 'unavailable'
     assert '无法计算' in evidence_sentences({'channels': [row]})[0]

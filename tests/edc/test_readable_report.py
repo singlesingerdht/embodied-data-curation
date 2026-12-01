@@ -1,9 +1,9 @@
-"""Keep the leju-kuavo report concise without discarding recorded evidence."""
+"""乐聚 kuavo 的报告保持简洁，但不丢掉记录下的证据（细节留在 JSON 里，真正的问题和缺输入原因在页面上看得到）。"""
 from copy import deepcopy
 
 from edc.algorithms.base import AlgorithmResult, Item, FAILED, NOT_APPLICABLE, VERDICTS, decide
-from edc.algorithms.quality.adapters.results import to_result
-from edc.algorithms.quality.shared.verdicts import emit
+from edc.algorithms.data_quality.adapters.results import to_result
+from edc.algorithms.data_quality.shared.verdicts import emit
 from edc.reporting.batch import page
 
 

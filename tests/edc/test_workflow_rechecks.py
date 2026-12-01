@@ -1,4 +1,4 @@
-"""Optional stages retain explicit quality gates for every derived version."""
+"""工作流的可选阶段（编辑、估值、增强）：每个派生版本都要重新过明确的质量关卡。"""
 import copy
 import importlib.util
 import json
@@ -52,12 +52,9 @@ def demo(tmp_path, monkeypatch):
     (Item('right', status='not_applicable', reason='Unit unknown'), 'unassessed'),
     (Item('right', status='failed', reason='Decoder failed'), 'unassessed'),
 ])
-@pytest.mark.parametrize('kind', ['edc_item', 'edc_result'])
-def test_workflow_uses_common_items_without_rescoring(item, expected, kind):
-    from dataclasses import asdict
-    from edc.algorithms.base import AlgorithmResult
-    report = ({kind: asdict(item)} if kind == 'edc_item' else
-              {kind: AlgorithmResult('test__quality', [item]).to_dict()})
+def test_workflow_uses_common_items_without_rescoring(item, expected):
+    from edc.algorithms.base import package
+    report = package([item])[0]
     record = {'algorithm': {'id': 'test__quality'}, 'object': {'type': 'episode', 'id': 'e'},
               'status': 'completed', 'result': {'reports': [report]}}
     before = copy.deepcopy(record)
@@ -90,7 +87,7 @@ def test_full_chain_and_content_checked_resume(demo, tmp_path):
     assert not third['stages'][0]['reused']
 
 
-@pytest.mark.parametrize('optional', ['editing', 'value', 'augmentation'])
+@pytest.mark.parametrize('optional', ['editing', 'task_value', 'augmentation'])
 def test_empty_optional_stage_preserves_current_version(demo, tmp_path, optional):
     _, config, _ = demo
     config['stages'] = [config['stages'][0],
@@ -155,8 +152,8 @@ def test_human_review_resumes_without_overwriting_method_output(demo, tmp_path):
     _, config, registry = demo
     registry.register(ReviewQuality())
     config['stages'] = [
-        {'id': 'q', 'kind': 'quality', 'input': 'source', 'algorithms': ['test__review']},
-        {'id': 'v', 'kind': 'value', 'input': 'q', 'algorithms': ['team_example__dataset_inventory']}]
+        {'id': 'q', 'kind': 'data_quality', 'input': 'source', 'algorithms': ['test__review']},
+        {'id': 'v', 'kind': 'task_value', 'input': 'q', 'algorithms': ['team_example__dataset_inventory']}]
     output = tmp_path / 'review'
     first = run_workflow(config, output)
     assert first['stages'][1]['status'] == 'pending_review'
@@ -189,7 +186,7 @@ def test_robot_declares_topology_stage_selects_arm(demo, tmp_path):
     robot = tmp_path / 'robot.yaml'
     robot.write_text(yaml.safe_dump(card))
     config['dataset']['robot'] = str(robot)
-    config['stages'] = [{'id': 'numeric', 'kind': 'quality', 'input': 'source',
+    config['stages'] = [{'id': 'numeric', 'kind': 'data_quality', 'input': 'source',
         'algorithms': ['Numeric_Check'], 'params': {'Numeric_Check': {'arms': ['right']}}}]
     resolved = validate_workflow(config)['config']
     assert resolved['dataset']['profile'] == str(robot)
@@ -206,7 +203,7 @@ def test_review_isolated_between_left_and_right_instances(demo, tmp_path):
             return [{'id': arm, 'params': {}, 'scope': {'arms': [arm]}, 'complete': True}
                     for arm in ('left', 'right')]
     registry.register(DualReview())
-    config['stages'] = [{'id': 'q', 'kind': 'quality', 'input': 'source',
+    config['stages'] = [{'id': 'q', 'kind': 'data_quality', 'input': 'source',
                          'algorithms': ['test__dual_review']}]
     output = tmp_path / 'arms'
     first = run_workflow(config, output)
@@ -222,3 +219,79 @@ def test_review_isolated_between_left_and_right_instances(demo, tmp_path):
     third = run_workflow(config, output, resume=True)
     assert third['stages'][0]['gate']['episode_0']['decision'] == 'keep'
     assert third['stages'][0]['gate']['episode_1']['decision'] == 'review'
+
+
+def test_incomplete_visual_value_retains_quality_reference_without_releasing_valuation(demo,tmp_path):
+    from edc.execution.frames import inspect_frames
+    _,config,registry=demo
+    seen=[]
+    class VisualOnly:
+        spec=AlgorithmSpec('test__visual_only','1','Visual progress','Tests','Completion contract',category='task_value')
+        def run(self,context,params):
+            context.episode.open()
+            channel=next(n for n,c in context.episode.channels.items() if c.modality=='rgb')
+            m=inspect_frames(context.episode,{'cam_high':channel},upstream=context.upstream)
+            seen.append(m)
+            context.write_result('input-mapping.json',m)
+            return {'evaluation':{'progress':.8},'assessment_complete':False,
+                'components':{'visual':{'status':'completed'},'physical':{'status':'incomplete'}}}
+    registry.register(VisualOnly())
+    config['stages']=[config['stages'][0],{'id':'value','kind':'task_value','input':'quality','algorithms':['test__visual_only']}]
+    result=run_workflow(config,tmp_path/'incomplete-value')
+    assert seen and all(m['quality_evidence']=='upstream_reference' for m in seen)
+    assert all(m['quality_references'][0]['dataset_fingerprint'] for m in seen)
+    assert result['stages'][1]['value_completed_episodes']==[]
+    assert result['delivery_status']=='suspended'
+
+
+@pytest.mark.parametrize('whole', [False, True])
+def test_fragment_scope_propagates_to_records_and_workflow_completion(demo, tmp_path, whole):
+    _, config, registry = demo
+    class ScopedValue:
+        spec = AlgorithmSpec('test__scoped_value', '1', 'Scoped value', 'Tests',
+                             'Scope contract fixture', category='task_value')
+        def run(self, context, params):
+            return {'assessment_complete': True, 'verdict': 'NEEDS_REVIEW',
+                'assessment_scope': {'whole_episode': whole, 'source_frame_count': 10,
+                                     'original_frame_range': [0, 10] if whole else [2, 4]}}
+    registry.register(ScopedValue())
+    config['stages'] = [config['stages'][0], {'id': 'value', 'kind': 'task_value',
+        'input': 'quality', 'algorithms': ['test__scoped_value']}]
+    output = tmp_path/'scoped-value'
+    result = run_workflow(config, output)
+    stage = result['stages'][1]
+    assert bool(stage['value_completed_episodes']) is whole
+    assert bool(stage['method_output_references']) is whole
+    assert result['delivery_status'] == ('ready' if whole else 'suspended')
+    path = next((output/'_runs'/stage['run_id']).glob('*/records.jsonl'))
+    for line in path.read_text().splitlines():
+        record = json.loads(line)
+        assert record['status'] == 'completed' and record['scope_complete'] is whole
+        report = record['result']['reports'][0]
+        assert report['assessment_complete'] is True and report['verdict'] == 'NEEDS_REVIEW'
+        assert record['input_scope']['assessment_scopes'] == [report['assessment_scope']]
+    # Resume must apply the same gate; it may not release the old partial result.
+    second = run_workflow(config, output, resume=True)
+    assert bool(second['stages'][1]['value_completed_episodes']) is whole
+
+
+@pytest.mark.parametrize(('old', 'new'), [('quality', 'data_quality'), ('value', 'task_value')])
+def test_retired_stage_kinds_fail_before_execution(demo, tmp_path, old, new):
+    _, config, _ = demo
+    stage = next(s for s in config['stages'] if s['kind'] == new)
+    stage['kind'] = old
+    with pytest.raises(ValueError, match=f"Replace '{old}' with '{new}'"):
+        run_workflow(config, tmp_path / 'invalid')
+    assert not (tmp_path / 'invalid').exists()
+
+
+def test_historical_workflow_report_keeps_original_kinds(tmp_path):
+    from edc.workflows.report import render_workflow
+    manifest = {'workflow_id': 'old', 'status': 'completed', 'stages': [
+        {'kind': 'quality', 'id': 'q', 'input': 'source', 'status': 'completed'},
+        {'kind': 'value', 'id': 'v', 'input': 'q', 'status': 'completed'}]}
+    original = copy.deepcopy(manifest)
+    render_workflow(tmp_path, manifest, tmp_path)
+    html = (tmp_path / 'report.html').read_text()
+    assert '数据质量 · q' in html and '任务价值 · v' in html
+    assert manifest == original

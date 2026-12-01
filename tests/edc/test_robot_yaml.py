@@ -1,4 +1,4 @@
-"""Robot yaml, common result format and URDF check (2026-10-31 refactor)."""
+"""机器人 yaml、统一结果格式和 URDF 检查（2026-10-31 重构）。"""
 from pathlib import Path
 
 import numpy as np
@@ -129,12 +129,13 @@ def test_item_rules_and_decision_order():
 
 
 def record(report, status='completed', reason=None):
-    return {'status': status, 'reason': reason, 'result': {'reports': [report]} if report else None}
+    return {'status': status, 'reason': reason,
+            'result': {'reports': report if isinstance(report, list) else [report]} if report else None}
 
 
 def test_builtin_reports_carry_four_verdicts():
-    from edc.algorithms.quality.shared.verdicts import emit
-    from edc.algorithms.quality.adapters.results import to_result
+    from edc.algorithms.data_quality.shared.verdicts import emit
+    from edc.algorithms.data_quality.adapters.results import to_result
 
     def result(algo, report, notes=None):
         return to_result(algo, [record(emit(algo, report, {}))], notes)
@@ -154,7 +155,7 @@ def test_builtin_reports_carry_four_verdicts():
 
 def test_new_algorithm_returns_common_result():
     from edc.algorithms.base import QualityAlgorithm
-    from edc.algorithms.quality.adapters.results import to_result
+    from edc.algorithms.data_quality.adapters.results import to_result
 
     class Demo(QualityAlgorithm):
         class spec:

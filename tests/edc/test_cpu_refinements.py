@@ -1,15 +1,16 @@
-"""Scope, evidence and partial-assessment regressions; fixtures are synthetic."""
+"""检查范围、证据和“只评估了一部分”相关的回归测试；数据都是合成的。"""
 import json
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
-from edc.data.ir.metadata import DataInfo, TopicInfo
-from edc.algorithms.quality.shared.timing_scope import partition_timing_topics
-from edc.algorithms.quality.algorithms.Check_Timestamp.run_check import assess_from_ir
-from edc.algorithms.quality.algorithms.Root_Cause.root_cause import analyze_root_cause, _detect_real_stall
-from edc.algorithms.quality.algorithms.Root_Cause.run_check import assess as root_assess
+from edc.data.ir.metadata import TopicInfo
+from edc.algorithms.data_quality.shared.timing_scope import timing_exclusion_reason
+from edc.algorithms.data_quality.algorithms.Check_Timestamp import method as timestamp_method
+from edc.algorithms.data_quality.algorithms.Check_Timestamp.algorithm import alignment
+from edc.algorithms.data_quality.algorithms.Root_Cause.root_cause import analyze_root_cause, _detect_real_stall
+from edc.algorithms.data_quality.algorithms.Root_Cause.method import assess as root_assess
 
 
 def timing_info(extra=None):
@@ -18,17 +19,18 @@ def timing_info(extra=None):
     topics = {name: TopicInfo(name, count=len(ts), modality='rgb' if 'rgb' in name else 'joint_space',
                               timestamps=ts, time_source='container') for name, ts in axes.items()}
     topics.update(extra or {})
-    info = DataInfo('/synthetic', format='mcap', topics=topics)
-    reader = SimpleNamespace(require_timestamps=lambda info, **kw: {
-        name: topic.timestamps for name, topic in info.topics.items() if topic.timestamps is not None})
-    return info, reader
+    return SimpleNamespace(channels=topics, raw=topics.get, format='mcap')
+
+
+def assess_from_ir(ep):
+    return alignment(ep, timestamp_method)
 
 
 def test_metadata_does_not_reduce_timestamp_score_and_remains_auditable():
-    baseline = assess_from_ir(*timing_info())
+    baseline = assess_from_ir(timing_info())
     metadata = TopicInfo('/instruction_data', msg_type='std_msgs/msg/String', count=1,
                          timestamps=[0.], time_source='container')
-    result = assess_from_ir(*timing_info({metadata.name: metadata}))
+    result = assess_from_ir(timing_info({metadata.name: metadata}))
     assert result['score'] == baseline['score']
     assert result['sub_indicators'] == baseline['sub_indicators']
     assert result['excluded_topics'] == [{'topic': '/instruction_data', 'reason': 'non_sampled_text',
@@ -41,30 +43,47 @@ def test_metadata_does_not_reduce_timestamp_score_and_remains_auditable():
     ('other', 'sensor_msgs/msg/CameraInfo', '/calibration'), ('other', '', '/tf_static')])
 def test_explicit_metadata_scope(modality, msg_type, name):
     topic = TopicInfo(name, modality=modality, msg_type=msg_type, count=10)
-    selected, excluded = partition_timing_topics(DataInfo('/synthetic', topics={name: topic}), {name: [1.] * 10})
-    assert not selected and excluded[0]['topic'] == name
+    assert timing_exclusion_reason(name, topic)
+
+
+def test_reference_camera_scores_own_cadence_and_bad_time_excludes():
+    # 头部相机自己断 1 秒：单独一行只看节奏、只扣分（低于其他路平均才计入）；时间重复 → 不能当基准，整项 0 分排除
+    ep = timing_info()
+    head = ep.channels['/head/rgb']
+    good = assess_from_ir(ep)
+    others = [s['score'] for s in good['sub_indicators'] if s['name'] != '/head/rgb']
+    assert good['score'] == pytest.approx(sum(others) / len(others))  # 头部节奏好不加分
+    head.timestamps = (np.arange(100) / 30 + (np.arange(100) >= 50) * 1.0).tolist()
+    bad = assess_from_ir(ep)
+    row = next(s for s in bad['sub_indicators'] if s['name'] == '/head/rgb')
+    assert row['score'] < 100 and [d['name'] for d in row['details']] == ['采样稳定性']
+    assert bad['score'] < good['score']
+    head.timestamps = head.timestamps[:10] + head.timestamps[9:99]
+    result = assess_from_ir(ep)
+    assert result['score'] == 0 and result['verdict'] == 'DO_NOT_USE'
+    assert any('时间重复 1 次' in r for r in result['reasons'])
 
 
 def test_short_sensor_is_not_silently_filtered_as_metadata():
     single = TopicInfo('/wrist/rgb', modality='rgb', count=1, timestamps=[0.])
-    info, reader = timing_info({single.name: single})
-    result = assess_from_ir(info, reader)
+    ep = timing_info({single.name: single})
+    result = assess_from_ir(ep)
     assert single.name in result['timestamp_scope']['included_topics']
     assert single.name in {sub['name'] for sub in result['sub_indicators']}
     assert not result['excluded_topics']
 
 
 def test_metadata_cannot_supply_missing_second_sampled_stream():
-    info, reader = timing_info({'/metadata': TopicInfo('/metadata', count=1, timestamps=[0.])})
-    del info.topics['/arm/joint_states']
-    result = assess_from_ir(info, reader)
+    ep = timing_info({'/metadata': TopicInfo('/metadata', count=1, timestamps=[0.])})
+    del ep.channels['/arm/joint_states']
+    result = assess_from_ir(ep)
     assert result['score'] is None and result['verdict'] == 'NOT_APPLICABLE'
     assert result['excluded_topics'][0]['topic'] == '/metadata'
 
 
 def test_metadata_clock_does_not_block_but_sensor_clock_still_matters():
     from edc.data.ir.dataset import Channel
-    from edc.algorithms.quality.adapters.cpu import builtins, preflight
+    from edc.algorithms.data_quality.adapters.cpu import builtins, preflight
     channels = {name: Channel(name, modality, [], 20, '', time_source='container',
                               clock=clock, timestamps=(np.arange(20) * .1).tolist())
                 for name, modality, clock in [('/head/rgb', 'rgb', 'recorder'),
@@ -117,29 +136,20 @@ def test_unrelated_long_gap_does_not_promote_short_correlated_event():
     assert result['root_cause']['is_real_hole']
     assert not result['root_cause']['correlated_is_real_hole']
     assert result['sub_indicators'][0]['score'] == 70
+    assert result['sub_indicators'][1]['score'] == 70  # /local 单独断了 0.676 秒
     assert result['warnings']
-    assert result['verdict'] == 'OBSERVATION'
+    assert result['verdict'] == 'NEEDS_REVIEW'
 
 
-@pytest.mark.parametrize('stability', [None, {}, {'stability': {}},
-    {'primary': '/a/values', 'stability': {'/b/values': {'has_jump': False}}}])
-def test_missing_stability_is_unknown_not_no_drift(stability):
-    axes = {f'/{name}/values': (np.arange(50) * .01).tolist() for name in ('a', 'b')}
-    result = root_assess(axes, stability)
-    assert result['root_cause']['has_drift'] is None
-    assert not result['assessment_complete']
-    assert result['verdict'] == 'OBSERVATION'
-    assert result['passed'] is None
-    assert result['sub_indicators'][2]['score'] is None
-
-
-def test_root_stability_detects_negative_drift_and_preserves_measured_failure():
-    axes = {f'/{name}/values': (np.arange(50) * .01).tolist() for name in ('a', 'b')}
-    result = root_assess(axes, {'primary': '/a/values', 'stability': {
-        '/b/values': {'drift_rate_ms_per_min': -6., 'has_jump': False}}})
-    assert result['assessment_complete']
-    assert result['root_cause']['has_drift'] is True
-    assert result['verdict'] == 'DO_NOT_USE'
+def test_single_channel_gap_is_reviewed_and_named():
+    # 只有一路（如头部相机）断 1 秒、其他路正常：不是整机卡顿，判复核并写明哪一路、第几秒
+    axes = {f'/{name}/samples': (np.arange(150) * .01).tolist() for name in ('a', 'b', 'c')}
+    axes['/cam/image'] = gap_axis(1.0, index=60)
+    result = root_assess(axes)
+    single = result['sub_indicators'][1]
+    assert result['verdict'] == 'NEEDS_REVIEW' and result['assessment_complete']
+    assert single['score'] == 70 and '/cam/image 第 0.6–1.6 秒（断 1.0 秒）' in single['raw_value']
+    assert result['sub_indicators'][0]['score'] == 100
 
 
 @pytest.mark.parametrize('axes', [{}, {'/a': [1.]}, {'/a': [1., 2.], '/b': [1.]}])
@@ -148,16 +158,10 @@ def test_root_insufficient_intervals_never_pass(axes):
     assert result['score'] is None and not result['assessment_complete']
 
 
-def test_root_partial_zero_available_weights_does_not_divide_by_zero():
-    axes = {f'/{name}': (np.arange(50) * .01).tolist() for name in ('a', 'b')}
-    result = root_assess(axes, weights={'跨通道Stall': 0, '周期性丢帧': 0, '时钟漂移': 1, '时钟跳变': 0})
-    assert result['score'] is None and result['verdict'] == 'OBSERVATION'
-
-
 def test_increasing_timestamps_and_repeated_images_are_independent(tmp_path):
     cv2 = pytest.importorskip('cv2'); pytest.importorskip('xxhash')
-    from edc.algorithms.quality.algorithms.Video_Integrity.frame_quality import FrameQualityDetector
-    from edc.algorithms.quality.algorithms.Dedup_Check.run_check import assess
+    from edc.algorithms.data_quality.algorithms.Video_Integrity.frame_quality import FrameQualityDetector
+    from edc.algorithms.data_quality.algorithms.Dedup_Check.method import assess
     path = tmp_path/'lossless.avi'
     writer = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*'FFV1'), 30, (64, 64))
     assert writer.isOpened()

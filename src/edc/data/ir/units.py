@@ -1,4 +1,6 @@
-"""SI-only algorithm inputs over an unchanged, read-only source Episode."""
+"""给算法用的国际单位视图：在只读、不改动的原始 episode 上，把读出的数值换成国际单位，姿态统一为 XYZW 四元数。"""
+
+from edc.schemas import UNITS
 import copy
 from contextlib import contextmanager
 
@@ -59,7 +61,7 @@ class SIEpisode:
         self._read_counts = {}
 
     def __getattr__(self, name):
-        if name in {"id", "path", "format", "profile", "selector", "metadata",
+        if name in {"id", "path", "format", "profile", "selector", "metadata", "raw",
                     "iter_frames", "image_storage", "video_source", "materialize_video", "video_evidence"}:
             return getattr(self._source, name)
         raise AttributeError(name)
@@ -118,7 +120,7 @@ class SIEpisode:
         for rule in fields:
             rule["si_read_count"] = self._read_counts.get((rule["channel"], rule["field"]), 0)
             rule["conversion_applied"] = rule["status"] == "conversion_required" and rule["si_read_count"] > 0
-        return {"schema_version": "dqs_units_v1", "unit_policy": self.unit_policy,
+        return {"schema_version": UNITS, "unit_policy": self.unit_policy,
                 "algorithm_unit_system": "SI", "source_unchanged": True,
                 "timeline_unit": "s", "timeline_conversion": "already performed by reader; no second scaling",
                 "fields": fields, "orientation_normalization": self.orientation_evidence()}
@@ -173,19 +175,6 @@ class SIEpisode:
         self.open()
         return {**description, "channels": [c.describe() for c in self.channels.values()],
                 "unit_normalization": self.unit_evidence()}
-
-    def describe_legacy(self):
-        self.open()
-        info = copy.deepcopy(self._source.describe_legacy())
-        for name, channel in self.channels.items():
-            info.topics[name].unit = channel.unit
-            info.topics[name].field_metadata = copy.deepcopy(channel.field_metadata)
-        info.extra["unit_normalization"] = self.unit_evidence()
-        return info
-
-    def algorithm_view(self):
-        from edc.data.ir.bridge import EpisodeAccess
-        return self.describe_legacy(), EpisodeAccess(self)
 
     def transform_signal(self, channel, field, **kwargs):
         from edc.data.transforms.episode import signal

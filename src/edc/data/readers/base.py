@@ -1,18 +1,15 @@
-"""DataReader 基类: 统一入口 + 工厂 + require 取数层。
+"""DataReader 基类: 统一入口 + 工厂 + 按字段取数。
 
 统一数据读取接口的内部实现。
 """
 import os
-import sys
 from abc import ABC, abstractmethod
-from typing import Dict, List, Optional, Tuple, Any
+from typing import Dict, List, Optional
 
 from edc.data.ir.metadata import (
-    DataInfo, TopicInfo, IRNotProvided,
-    detect_format, FORMAT_MP4, FORMAT_EPISODE, FORMAT_DATASET,
-    FORMAT_JSON, FORMAT_UNKNOWN, FORMAT_ROS1_BAG, FORMAT_ROS2_BAG,
-    FORMAT_MCAP, FORMAT_PARQUET, FORMAT_HDF5, FORMAT_LEROBOT,
-    MODALITY_IMAGE, MODALITY_POSE, MODALITY_JOINT_STATE, MODALITY_IMU,
+    DataInfo, IRNotProvided,
+    detect_format, FORMAT_MP4, FORMAT_EPISODE, FORMAT_DATASET, FORMAT_ROS1_BAG, FORMAT_ROS2_BAG,
+    FORMAT_MCAP, FORMAT_PARQUET, FORMAT_HDF5, FORMAT_LEROBOT, MODALITY_POSE,
 )
 import numpy as np
 
@@ -95,10 +92,6 @@ class DataReader(ABC):
         """按索引批量取规范值字典。默认 None = 不支持。"""
         return None
 
-    def iter_values(self, name: str):
-        """流式逐条取规范值字典。默认 None = 不支持。"""
-        return None
-
     def materialize_image_channel(self, info: DataInfo, name: str,
                                   output_path: Optional[str] = None) -> str:
         """Return a file-backed video for an image channel.
@@ -137,100 +130,21 @@ class DataReader(ABC):
         yield from video_frames(self.materialize_image_channel(info, name))
 
     def frames_at(self, name, indices):
-        """只取指定索引的帧 {index: rgb ndarray}。默认顺序解码收集（慢）；
-        容器 reader（如 mcap）覆盖为关键帧 seek 快解码。"""
-        want = {int(i) for i in indices}
-        if not want:
+        """Read selected source-frame indices as RGB arrays; readers may optimize seeking."""
+        wanted = {int(index) for index in indices}
+        if not wanted:
             return {}
-        mx = max(want)
-        out = {}
-        for fr in self.iter_frames(name):
-            idx = fr['index']
-            if idx in want:
-                out[idx] = fr['image']
-            if idx >= mx:
+        last = max(wanted)
+        frames = {}
+        for frame in self.iter_frames(name):
+            index = frame['index']
+            if index in wanted:
+                frames[index] = frame['image']
+            if index >= last:
                 break
-        return out
+        return frames
 
-    # ── require 层: 算法声明式取数 ──
-
-    def require_image_channels(self, info: DataInfo) -> List[Tuple[str, str]]:
-        """返回 [(channel_name, file_path), ...] 所有 image 通道。
-
-        Raises IRNotProvided: 无 image 通道。
-        """
-        result = []
-        for name, ti in info.topics.items():
-            if ti.modality == MODALITY_IMAGE and ti.image_available:
-                result.append((name, ti.source))
-        if not result:
-            raise IRNotProvided(
-                "image 通道", info.format,
-                info.capability_summary()
-            )
-        return result
-
-    def require_pose(self, info: DataInfo, side: str = "right",
-                     field: str = "position") -> Tuple[str, TopicInfo]:
-        """返回 (channel_name, TopicInfo) 指定侧的 pose 通道, 含指定物理量。
-
-        side: "left" / "right" / "any"
-        field: "position" (笛卡尔 XYZ) / "orientation" (显式声明的姿态表示)
-        """
-        candidates = [(n, ti) for n, ti in info.topics.items()
-                       if ti.modality == MODALITY_POSE and ti.value_available
-                       and (ti.fields is None or field in ti.fields)]
-        if not candidates:
-            all_fields = sorted(set(f for ti in info.topics.values()
-                                   for f in (ti.fields or []) if ti.modality == MODALITY_POSE))
-            raise IRNotProvided(
-                f"pose 通道 (side={side}, field={field})", info.format,
-                f"可用 fields={all_fields}" if all_fields else info.capability_summary()
-            )
-        if side != "any":
-            if side not in {"left", "right"}:
-                raise ValueError(f"Invalid side: {side}")
-            for n, ti in candidates:
-                declared = getattr(ti, "side", "unknown")
-                if declared == side or (declared == "unknown" and not getattr(ti, 'strict_side', False) and side in n.lower()):
-                    return n, ti
-            raise IRNotProvided(f"pose 通道 (side={side}, field={field})", info.format,
-                                "No channel with the requested side; opposite-side fallback is forbidden")
-        return candidates[0]
-
-    def require_joint(self, info: DataInfo, field: str = "position") -> Tuple[str, TopicInfo]:
-        """返回 (channel_name, TopicInfo) 关节通道, 含指定物理量。
-
-        field: "position" (关节角) / "velocity" / "effort" (力矩/电流) / "deviation"
-        """
-        candidates = [(n, ti) for n, ti in info.topics.items()
-                       if ti.modality == MODALITY_JOINT_STATE and ti.value_available
-                       and (ti.fields is None or field in ti.fields)]
-        if not candidates:
-            all_fields = sorted(set(f for ti in info.topics.values()
-                                   for f in (ti.fields or []) if ti.modality == MODALITY_JOINT_STATE))
-            raise IRNotProvided(
-                f"joint_state 通道 (field={field})", info.format,
-                f"可用 fields={all_fields}" if all_fields else info.capability_summary()
-            )
-        # 偏好: fields 非空 (精确匹配) 优先于 fields=None (未知)
-        precise = [(n, ti) for n, ti in candidates if ti.fields is not None]
-        if precise:
-            return precise[0]
-        return candidates[0]
-
-    def require_timestamps(self, info: DataInfo, min_channels: int = 2) -> Dict[str, List[float]]:
-        """返回 {topic: [timestamps]} 多通道时间戳。
-
-        Raises IRNotProvided: 不足 min_channels 个通道有时间戳。
-        """
-        ts_map = extract_timestamps(info)
-        if len(ts_map) < min_channels:
-            raise IRNotProvided(
-                f">={min_channels} 通道时间戳", info.format,
-                info.capability_summary()
-            )
-        return ts_map
+    # ── 按字段取数（Episode.read_signal 用） ──
 
     def read_field(self, info: DataInfo, name: str, field: str) -> Optional[np.ndarray]:
         """统一提取: 从通道 name 取物理量 field → N×D numpy 数组。
@@ -323,64 +237,6 @@ class DataReader(ABC):
 
 # ── 模块级 API ──
 
-def read_data(path: str, hints: Optional[Dict] = None) -> DataInfo:
-    """一步打开: create + open + close → DataInfo (只读元数据)。"""
-    reader = DataReader.create(path, hints=hints)
-    return reader.open(path)
-
-
-def extract_timestamps(info: DataInfo) -> Dict[str, List[float]]:
-    """从 DataInfo.topics 提取 {topic: [timestamps]}, 过滤 NaN/±inf。"""
-    import numpy as np
-    ts_map = {}
-    for name, ti in info.topics.items():
-        if ti.timestamps is None:
-            continue
-        ts = [float(t) for t in ti.timestamps if np.isfinite(t)]
-        if ts:
-            ts_map[name] = ts
-    return ts_map
-
-
-def make_synthetic_report(module_name: str, module_key: str, info: DataInfo) -> dict:
-    """合成时间戳 → 降级报告 (时间类检测不适用)。"""
-    exc = IRNotProvided(
-        f"合成时间戳 (i/fps, 全通道同轴)",
-        info.format, "时间类检测 (Sync/Dedup/Check_Timestamp) 仅在真实采集时间戳上有意义"
-    )
-    return make_ir_report(module_name, module_key, exc)
-
-
-def check_synthetic_timestamps(info: DataInfo, ts_map: dict) -> Optional[bool]:
-    """DEPRECATED: 使用 filter_real_timestamps 替代。"""
-    return filter_real_timestamps(info, ts_map)[0] is None
-
-
-def filter_real_timestamps(info: DataInfo, ts_map: dict) -> tuple:
-    """剔除合成时间戳通道, 返回 (filtered_ts_map, has_synthetic)。
-    如果 filtered_ts_map 为空 → 全合成, 返回 (None, True)。
-    """
-    real = {}
-    for name, ts in ts_map.items():
-        ti = info.topics.get(name)
-        if ti and ti.timestamps_synthetic:
-            continue
-        real[name] = ts
-    return (real if real else None, len(real) < len(ts_map))
-
-
-def _all_same_axis(ts_map: dict) -> bool:
-    """所有通道共享同一时间戳数组 (同轴采样, 跨通道同步检测无意义)。"""
-    if len(ts_map) <= 1:
-        return True
-    values = list(ts_map.values())
-    first = values[0]
-    for v in values[1:]:
-        if len(v) != len(first) or v != first:
-            return False
-    return True
-
-
 def make_ir_report(module_name: str, module_key: str, exc: Exception) -> dict:
     """IRNotProvided / DependencyMissing → 标准降级报告 (统一输出契约格式)。
 
@@ -388,8 +244,7 @@ def make_ir_report(module_name: str, module_key: str, exc: Exception) -> dict:
     DependencyMissing (环境问题, pip install 可修)                → NEEDS_REVIEW
     两者均 score=None, passed=True, 不计入数据不合格。
     """
-    from edc.algorithms.quality.shared.attribution import format_report
-    from edc.algorithms.quality.shared.quality_reporter import to_grade
+    from edc.algorithms.data_quality.shared.attribution import format_report
 
     reason = str(exc)
     ir_info = {}

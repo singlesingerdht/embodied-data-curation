@@ -1,11 +1,11 @@
-"""Native-storage dispatch and exact-pixel copy elimination."""
+"""视频完整性按数据原本的存储方式（图片帧或视频）分派入口，像素完全一致，省掉多余的拷贝。"""
 from types import SimpleNamespace
 import numpy as np
 import pytest
 from edc.execution.runner import Context
 from edc.data.ir.dataset import Channel
-from edc.algorithms.quality.adapters.cpu import builtins, preflight
-from edc.algorithms.quality.adapters.video import assess, input_mode
+from edc.algorithms.data_quality.adapters.cpu import builtins, preflight
+from edc.algorithms.data_quality.algorithms.Video_Integrity.inputs import assess, input_mode
 
 
 def video_plugin():
@@ -39,7 +39,7 @@ def test_catalog_exposes_per_channel_storage_without_materialization(tmp_path):
 
 
 def test_auto_frames_no_video_or_timeline_required(tmp_path, monkeypatch):
-    import edc.algorithms.quality.adapters.cpu as cpu
+    import edc.algorithms.data_quality.adapters.cpu as cpu
     ep = episode(tmp_path, {'rgb': 'frames'})
     ep.materialize_video = ep.video_evidence = forbidden
     monkeypatch.setattr(cpu.shutil, 'which', lambda _: None)
@@ -56,7 +56,7 @@ def test_auto_frames_no_video_or_timeline_required(tmp_path, monkeypatch):
 
 
 def test_mixed_storage_routes_each_selected_channel(tmp_path, monkeypatch):
-    from edc.algorithms.quality.algorithms.Video_Integrity import run_check
+    from edc.algorithms.data_quality.algorithms.Video_Integrity import method
     ep = episode(tmp_path, {'image': 'frames', 'video': 'video'})
     calls = []
     def materialize(name, path):
@@ -65,7 +65,7 @@ def test_mixed_storage_routes_each_selected_channel(tmp_path, monkeypatch):
         return str(path)
     ep.materialize_video = materialize
     ep.video_evidence = lambda name, inspection_input: {'inspection_object': 'original_encoded_video'}
-    monkeypatch.setattr(run_check, 'assess', lambda *a, **kw: {'score': 100, 'passed': True})
+    monkeypatch.setattr(method, 'assess', lambda *a, **kw: {'score': 100, 'passed': True})
     rows = assess(ep, {'sample_step': 1}, Context(None, ep, tmp_path))
     assert [r['input_mode'] for r in rows] == ['frames', 'video']
     assert calls == ['video']
@@ -74,7 +74,7 @@ def test_mixed_storage_routes_each_selected_channel(tmp_path, monkeypatch):
 
 
 def test_auto_video_keeps_executable_dependency_requirement(tmp_path, monkeypatch):
-    import edc.algorithms.quality.adapters.cpu as cpu
+    import edc.algorithms.data_quality.adapters.cpu as cpu
     ep = episode(tmp_path, {'rgb': 'video'})
     ep.channels['rgb'].source = str(tmp_path/'original.mp4')
     monkeypatch.setattr(cpu.shutil, 'which', lambda _: None)
@@ -99,7 +99,7 @@ def test_auto_frames_reject_video_weights_and_unknown_storage(tmp_path):
 @pytest.mark.parametrize('scale', [1, 4])
 def test_rgb_view_matches_old_copy_for_exact_pixels(step, scale):
     import cv2
-    from edc.algorithms.quality.algorithms.Video_Integrity.frame_quality import FrameQualityDetector, _FrameCapture
+    from edc.algorithms.data_quality.algorithms.Video_Integrity.frame_quality import FrameQualityDetector, _FrameCapture
     rng = np.random.default_rng(7)
     frames = [rng.integers(0, 256, (101, 131, 3), dtype=np.uint8) for _ in range(40)]
     original = [f.copy() for f in frames]
@@ -119,7 +119,7 @@ def test_rgb_view_matches_old_copy_for_exact_pixels(step, scale):
 
 
 def test_frame_generator_closed_on_count_error():
-    from edc.algorithms.quality.algorithms.Video_Integrity.frame_quality import FrameQualityDetector
+    from edc.algorithms.data_quality.algorithms.Video_Integrity.frame_quality import FrameQualityDetector
     closed = []
     def frames():
         try:

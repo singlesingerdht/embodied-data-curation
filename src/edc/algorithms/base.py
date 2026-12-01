@@ -1,8 +1,8 @@
-"""The one result format every quality algorithm returns, and the base class for new algorithms.
+"""所有质检算法统一的结果格式，以及新算法的基类。
 
-Each algorithm looks at one episode and returns one Item per thing it checked (an arm, a camera, a field).
-An Item that was checked carries one of four verdicts; an Item that could not be checked says why instead.
-The episode decision follows from the verdicts alone, the same way for every algorithm.
+每个算法看一条 episode，每查一个对象（一条手臂、一个相机、一个字段）返回一个 Item。
+查了的 Item 带四种结论之一；没法查的 Item 写明原因。
+整条 episode 的结论只由各项结论决定，所有算法同一套规则。
 """
 from dataclasses import dataclass, field, asdict
 
@@ -12,8 +12,6 @@ VERDICTS = {PASS: '通过', REVIEW: '复核', SALVAGE: '可救', EXCLUDE: '排�
 CHECKED, NOT_APPLICABLE, FAILED = 'checked', 'not_applicable', 'failed'
 STATUSES = {CHECKED: '已检查', NOT_APPLICABLE: '不适用', FAILED: '没跑完'}
 WORST_FIRST = [EXCLUDE, SALVAGE, FAILED, REVIEW, PASS, NOT_APPLICABLE]
-DECISIONS = {'exclude': '排除', 'salvage': '可救', 'unassessed': '未评估完', 'review': '复核', 'keep': '通过',
-             'failed': '运行失败'}
 
 
 @dataclass
@@ -83,16 +81,29 @@ class QualityAlgorithm:
 
     Subclass it, set `spec` (an edc.algorithms.registry.AlgorithmSpec; external ids are team__name) and implement
     `check(episode, params) -> list[Item]`. `episode` gives the robot yaml's data by channel name, e.g.
-    `episode.read_signal('joint/arm/left/feedback', 'position')` (SI units) or `episode.channels`.
+    `episode.read_signal('joint/arm/left/feedback', 'position')` (SI units), `episode.channels`,
+    or `episode.raw(name)` for the source record (raw integer times, sequence numbers).
     Register it under the `edc.algorithms` entry point; `edc batch` then runs it next to the built-in ones.
     """
     spec = None
 
     def check(self, episode, params):
+        """返回 Item 列表；想在报告格子里写一句总结时，返回 AlgorithmResult(spec.id, items, note)。"""
         raise NotImplementedError
 
     def run(self, context, params):
-        items = self.check(context.episode, params)
+        result = self.check(context.episode, params)
+        items, note = (result.items, result.note) if isinstance(result, AlgorithmResult) else (result, '')
         if not items or not all(isinstance(i, Item) for i in items):
             raise ValueError(f'{self.spec.id}: check() must return a nonempty list of Item')
-        return {'edc_result': AlgorithmResult(self.spec.id, items).to_dict()}
+        return package(items, note)
+
+
+def package(items, note='', reports=None):
+    """检查项存进运行记录的统一格式：一项一份报告，带 edc_item；格子文字放在第一份的 edc_note。
+    内置算法把检查项附在自己的原始报告上（reports，与 items 一一对应）；插件没有原始报告。"""
+    reports = reports if reports is not None else [{} for _ in items]
+    for report, item in zip(reports, items):
+        report['edc_item'] = asdict(item)
+    reports[0]['edc_note'] = note
+    return reports

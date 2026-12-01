@@ -1,12 +1,11 @@
-"""Execution-only affine clock mapping; never resamples or changes source evidence."""
+"""只在运行时按线性关系（偏移、缩放）把各通道时间换到共同时钟；不重采样，不改原始数据和证据。"""
 import copy
-from edc.data.ir.bridge import EpisodeAccess
 from edc.data.transforms import RobotTransforms
 
 
 class ClockMappedEpisode:
     def __init__(self, episode, target):
-        from edc.algorithms.quality.shared.timing_scope import timing_exclusion_reason
+        from edc.algorithms.data_quality.shared.timing_scope import timing_exclusion_reason
         self._episode = episode
         self.channels = copy.deepcopy(episode.channels)
         self.evidence = []
@@ -35,14 +34,3 @@ class ClockMappedEpisode:
     def __getattr__(self, key):
         return getattr(self._episode, key)
 
-    def describe_legacy(self):
-        info = copy.deepcopy(self._episode.describe_legacy())
-        for name, c in self.channels.items():
-            info.topics[name].timestamps = c.timestamps
-            info.topics[name].clock = c.clock
-            info.topics[name].time_evidence = copy.deepcopy(c.time_evidence)
-        info.extra['clock_normalization'] = copy.deepcopy(self.evidence)
-        return info
-
-    def algorithm_view(self):
-        return self.describe_legacy(), EpisodeAccess(self)

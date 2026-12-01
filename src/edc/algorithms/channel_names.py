@@ -1,10 +1,11 @@
-"""Logical channel names are references, never destructive source renames."""
+"""逻辑通道名：校验 yaml 里声明的逻辑名，按原名或逻辑名找到通道；逻辑名只是引用，不改数据里的原始通道名。"""
+
+from edc.schemas import CHANNEL_CATALOG
 import copy
 
 from edc.data.channel_registry import NAME_PATTERN, load_channel_registry
 
 # Compatibility export; validation always reads an isolated registry snapshot.
-STANDARD_CHANNELS = load_channel_registry()['channels']
 
 
 def _validate_name(name, registry=None):
@@ -89,7 +90,7 @@ def channel_catalog(episode):
     storage = getattr(episode, 'image_storage', None)
     declared = getattr(episode, 'profile', {}).get('channels', {})
     logical = {c.logical_name for c in episode.channels.values() if c.logical_name}
-    return {'schema_version': 'dqs_channel_catalog_v1', 'episode_id': episode.id,
+    return {'schema_version': CHANNEL_CATALOG, 'episode_id': episode.id,
         'channel_registry': load_channel_registry(getattr(episode, 'profile', {}).get('channel_registry')),
         'binding_coverage': {
             'source_channel_count': len(episode.channels),

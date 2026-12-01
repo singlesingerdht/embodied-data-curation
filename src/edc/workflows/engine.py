@@ -1,5 +1,6 @@
-"""Finite stage execution with immutable upstream references and content-checked resume."""
-import copy
+"""多阶段工作流的执行：有限个阶段依次跑，上游引用不可改，续跑前核对内容没变。"""
+
+from edc.schemas import CATALOG, RECORD, require_schema
 import inspect
 import json
 import operator
@@ -15,7 +16,8 @@ from edc.data.ir.dataset import Dataset
 from edc.data.ir.canonical import open_dataset
 from edc.algorithms.registry import algorithms
 from edc.reporting.results import write_json
-from .references import DatasetView, dataset_reference, open_dataset_reference, digest, file_digest
+from edc.execution.completeness import record_complete
+from .references import DatasetView, dataset_reference, digest, file_digest
 from .validation import validate_workflow
 from .reviews import read_reviews
 from .gates import quality_gate, combine_gates
@@ -28,7 +30,8 @@ def read_records(output, entry):
         path = (output / reference).resolve()
         if not path.is_relative_to(output):
             raise ValueError('Run reference escapes output')
-        rows.extend(json.loads(line) for line in path.read_text().splitlines() if line.strip())
+        rows.extend(require_schema(json.loads(line), RECORD)
+                    for line in path.read_text().splitlines() if line.strip())
     return rows
 
 
@@ -135,8 +138,8 @@ def run_workflow(config, output='results', *, resume=False):
     try:
         catalog_path = output / 'catalog.json'
         catalog = json.loads(catalog_path.read_text()) if catalog_path.exists() else {
-            'schema_version': 'dqs_catalog_v1', 'runs': []}
-        if catalog.get('schema_version') != 'dqs_catalog_v1':
+            'schema_version': CATALOG, 'runs': []}
+        if catalog.get('schema_version') != CATALOG:
             raise ValueError('Unsupported output catalog')
         if resume:
             for item in reversed(catalog.get('workflows', [])):
@@ -184,7 +187,7 @@ def run_workflow(config, output='results', *, resume=False):
                 row['available_episodes'] = [ep.id for ep in parent['dataset'].iter_episodes()]
                 row['requested_episodes'] = list(selected)
                 row['withheld_episodes'] = awaiting_confirmation
-                if stage['kind'] == 'value':
+                if stage['kind'] == 'task_value':
                     row['withheld_episodes'] = [{'episode_id': i, 'reason': 'Quality gate is not keep',
                         'quality': parent['quality'].get(i, {})} for i in selected
                         if parent['quality'].get(i, {}).get('decision') != 'keep']
@@ -211,7 +214,7 @@ def run_workflow(config, output='results', *, resume=False):
                         if m['algorithm']['id'] in stage['algorithms']]
                 pool['dataset_algorithms'] = [m for m in pool['dataset_algorithms']
                     if m['algorithm']['id'] in stage['algorithms']]
-                if stage['kind'] == 'value':
+                if stage['kind'] == 'task_value':
                     row['method_subsets'] = {m['algorithm']['id']: m['eligible_episodes'] if m['status'] == 'runnable' else []
                         for m in pool['dataset_algorithms'] if m['algorithm']['id'] in stage['algorithms']}
                     for episode in pool['episodes']:
@@ -263,21 +266,21 @@ def run_workflow(config, output='results', *, resume=False):
                 state = {'dataset': current, 'reference': reference, 'records': records,
                          'run_id': row['run_id'], 'quality': parent['quality'],
                          'valued_ids': parent.get('valued_ids', [])}
-                if stage['kind'] == 'quality':
+                if stage['kind'] == 'data_quality':
                     # Automatic selection gates only actually selected runnable methods.
                     required = stage['algorithms'] if stage.get('selection_policy') != 'runnable' else None
                     state['quality'] = combine_gates(parent['quality'], quality_gate(
                         records, selected, row['run_id'], read_reviews(output / 'reviews.jsonl'),
                         required_algorithms=required))
                     row['gate'] = state['quality']
-                elif stage['kind'] == 'value':
+                elif stage['kind'] == 'task_value':
                     state['valued_ids'] = []
                     for ident in selected:
                         relevant = [r for r in records if (r['object']['type'] == 'dataset' and
                             ident in r.get('eligible_episodes', selected)) or r['object']['id'] == ident]
                         expected = {name for name, subset in row['method_subsets'].items() if ident in subset}
                         if (expected and expected == {r['algorithm']['id'] for r in relevant} and
-                                all(r['status'] == 'completed' and (r.get('result') or {}).get('reports') for r in relevant)):
+                                all(record_complete(r) for r in relevant)):
                             state['valued_ids'].append(ident)
                     row['value_completed_episodes'] = state['valued_ids']
                     # Hand off only successfully valued episodes, preserving
@@ -339,7 +342,7 @@ def run_workflow(config, output='results', *, resume=False):
             accepted = [e.id for e in state['dataset'].iter_episodes()
                         if state['quality'].get(e.id, {}).get('decision') == 'keep']
             final_stage = next(s for s in manifest['stages'] if s['id'] == ident)
-            if final_stage['kind'] == 'value' and final_stage['status'] != 'skipped':
+            if final_stage['kind'] == 'task_value' and final_stage['status'] != 'skipped':
                 accepted = [i for i in accepted if i in state.get('valued_ids', [])]
             manifest['outputs'].append({'stage': ident, 'data_reference': state['reference'],
                 'accepted_episodes': accepted, 'quality': state['quality'],
