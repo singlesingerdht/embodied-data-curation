@@ -4,7 +4,7 @@
 robot:
   name: x1pro_mcap
   confirmed_by: zhangjiayan
-  signature: 155fee2591026dd3
+  signature: 8cf6c254f449b09f
 
 # ROS 消息自带 header 时间，data 不用写
 
@@ -55,14 +55,15 @@ other:
   - {source: /head/joint_states, field: position, label: 头部关节, unit: unknown}
   - {source: /lift/joint_states, field: position, label: 升降机构, unit: unknown}
 
-# 价值算法参数（用 --algorithm 指定）；以下模型路径是占位示例，运行前替换。
+# 价值算法参数；未设置 EDC_MODEL_DIR 时保持占位路径，edc batch 默认仅跑 9 项 CPU 数据质量算法。
+# 设置环境变量 EDC_MODEL_DIR=<模型目录> 后，edc batch 自动并列运行这两项并合并判定（也可直接改写为本机路径）。
 # 模型安装与下载见 docs/how-to/SCENE_MODELS.zh-CN.md。
 checks:
   Initial_Placement_Assessment:
     channel: rgb/head
-    detector: /path/to/models/grounding-dino-tiny
-    segmenter: /path/to/models/sam2.1_hiera_small.pt
-    model: /path/to/models/Qwen3-VL-4B-Instruct
+    detector: ${EDC_MODEL_DIR:-/path/to/models}/grounding-dino-tiny
+    segmenter: ${EDC_MODEL_DIR:-/path/to/models}/sam2.1_hiera_small.pt
+    model: ${EDC_MODEL_DIR:-/path/to/models}/Qwen3-VL-4B-Instruct
   Hand_Intervention:
     views: {head: rgb/head, chest: rgb/chest, left_wrist: rgb/wrist/left, right_wrist: rgb/wrist/right}
-    model: /path/to/models/Qwen3-VL-4B-Instruct
+    model: ${EDC_MODEL_DIR:-/path/to/models}/Qwen3-VL-4B-Instruct

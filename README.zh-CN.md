@@ -73,7 +73,7 @@
 | [任务进度归因](src/edc/algorithms/task_value/algorithms/Progress_Stagnation_Attribution/README.zh-CN.md) | 三视角图片／视频、子任务、GRM 与物理反馈 → 进度曲线、回退／停滞归因与证据 | GRM、三视角时间映射、夹爪／负载／末端反馈与标定；复核视频可选 |
 | [人手干预检测](src/edc/algorithms/task_value/algorithms/Hand_Intervention/README.zh-CN.md) | 多路 RGB 与任务说明 → 人手入镜、接触或移动物体的时间段、确认／需复核结论与证据拼图 | 本地 Qwen3-VL、多视角时间映射 |
 
-人手干预检测使用本地 Qwen3-VL。首帧摆放检查遇到词表外的物体名时，可复用同一模型翻译。按[模型准备指南](docs/how-to/SCENE_MODELS.zh-CN.md)创建 `scene` 环境，将 [x1pro_mcap.yaml](configs/robots/x1pro_mcap.yaml) 复制为适用于数据的机器人配置，在 `checks` 中替换相机和模型路径，再用该环境的 `edc` 调用：
+人手干预检测使用本地 Qwen3-VL。首帧摆放检查遇到词表外的物体名时，可复用同一模型翻译。按[模型准备指南](docs/how-to/SCENE_MODELS.zh-CN.md)创建 `scene` 环境，将 [x1pro_mcap.yaml](configs/robots/x1pro_mcap.yaml) 复制为适用于数据的机器人配置，在 `checks` 中替换相机和模型路径（或通过 `EDC_MODEL_DIR` 指向已下载的模型目录），再用该环境的 `edc` 调用：
 
 ```bash
 /path/to/envs/scene/bin/edc run /path/to/episode.mcap \
@@ -133,17 +133,53 @@ pip install '.[formats]'
 
 准备一份与 [`x1pro_mcap.yaml`](configs/robots/x1pro_mcap.yaml) 匹配的 X1 Pro 双臂机器人真实 MCAP，放到 `/path/to/dataset/episode.mcap`。[数据说明与获取边界](https://singlesingerdht.github.io/embodied-data-curation/tutorial/QUICKSTART.zh-CN.html#quickstart-zh-cn-data)
 
-**3. 运行并查看结果**
+**3. 下载场景价值模型（可选）**
+
+按[模型准备指南](docs/how-to/SCENE_MODELS.zh-CN.md)准备好 `scene` 环境后，先指定模型目录 `EDC_MODEL_DIR` 并下载权重（`sam2.1_hiera_small.pt` 须使用原生 `.pt`，不能用 `model.safetensors` 替代）：
 
 ```bash
-edc batch /path/to/dataset/episode.mcap \
+export EDC_MODEL_DIR=/path/to/models
+# 按需启用镜像；不使用镜像时省略下一行
+export HF_ENDPOINT=https://hf-mirror.com
+python - <<'PYTHON'
+import os
+from huggingface_hub import snapshot_download, hf_hub_download
+
+model_dir = os.environ['EDC_MODEL_DIR']
+snapshot_download(
+    'IDEA-Research/grounding-dino-tiny',
+    revision='a2bb814dd30d776dcf7e30523b00659f4f141c71',
+    local_dir=f'{model_dir}/grounding-dino-tiny',
+    allow_patterns=['*.json', '*.txt', '*.safetensors'],
+)
+hf_hub_download(
+    'facebook/sam2.1-hiera-small', 'sam2.1_hiera_small.pt',
+    revision='ee5bba1d82bb8749febdf90f45e84b687142ba03',
+    local_dir=model_dir,
+)
+snapshot_download(
+    'Qwen/Qwen3-VL-4B-Instruct',
+    revision='ebb281ec70b05090aa6165b016eac8ec08e71b17',
+    local_dir=f'{model_dir}/Qwen3-VL-4B-Instruct',
+    allow_patterns=['*.json', '*.txt', '*.safetensors'],
+)
+PYTHON
+```
+
+**4. 运行并查看结果**
+
+[`x1pro_mcap.yaml`](configs/robots/x1pro_mcap.yaml) 的 `checks` 段通过 `${EDC_MODEL_DIR:-/path/to/models}` 查找模型：不设 `EDC_MODEL_DIR` 时默认只跑 9 项 CPU 质量算法；设置 `EDC_MODEL_DIR` 后，`edc batch` 按原命令自动并列运行质量 + 价值算法并输出合并结论到 `report.json` / `report.html`。
+
+```bash
+# 同时并列运行数据质量 + 场景价值算法
+EDC_MODEL_DIR=/path/to/models /path/to/envs/scene/bin/edc batch /path/to/dataset/episode.mcap \
   --robot configs/robots/x1pro_mcap.yaml \
   --output /path/to/results/report.html --jobs 1
 ```
 
 用浏览器打开 `/path/to/results/report.html`；同目录保存 `report.json`。报告列出各项检查的判定、理由和证据。[快速开始](https://singlesingerdht.github.io/embodied-data-curation/tutorial/QUICKSTART.zh-CN.html)
 
-**4. 导出选中数据（可选）**
+**5. 导出选中数据（可选）**
 
 根据 batch 的 `report.json`，默认只导出“建议保留”（`keep`）的数据，任选一种方式：
 

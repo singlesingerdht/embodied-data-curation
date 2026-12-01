@@ -278,3 +278,88 @@ def test_parallel_quality_and_task_value_decisions_and_report(tmp_path, monkeypa
     html = (output / rel).read_text(encoding='utf-8')
     assert '综合结论（数据质量 × 任务价值并列判定）' in html
     assert '含建议排除项' in html and '建议保留' in html and '>未评估完<' not in html
+
+    # edc batch summarize() and page() also surface the parallel combined decision cleanly.
+    from edc.reporting.batch import page as batch_page, summarize as batch_summarize
+    summary = batch_summarize(output)
+    assert summary['decision'] == 'exclude'
+    assert summary['data_quality_decision'] == 'keep'
+    assert summary['task_value_decision'] == 'exclude'
+    assert list(summary['algos']) == ['Structure_Check']
+    assert set(summary['task_value']) == {'Hand_Intervention', 'Initial_Placement_Assessment'}
+
+    batch_html = batch_page([{**summary, 'name': 'ep1', 'source': '/synthetic/ep1', 'seconds': 1.0}],
+                            {'robot': 'synthetic', 'inputs': '/synthetic', 'profile': 'robot.yaml',
+                             'finished': 'test', 'seconds': 1.0, 'jobs': 1})
+    assert '任务价值层一览' in batch_html and '数据质量层' in batch_html and '含建议排除项' in batch_html
+
+
+def test_env_model_dir_and_batch_auto_selection_keep_cpu_default_safe(monkeypatch):
+    from edc.execution.batch import _default_batch_algorithms, _uses_gpu
+    from edc.robots.card import card_digest, compile_card
+
+    card = {
+        'robot': {'name': 'demo', 'confirmed_by': 'tester'},
+        'cameras': {'head': {'source': '/cam/head', 'mount': 'head'}},
+        'checks': {
+            'Initial_Placement_Assessment': {
+                'channel': 'rgb/head',
+                'detector': '/path/to/models/grounding-dino-tiny',
+                'segmenter': '/path/to/models/sam2.1_hiera_small.pt',
+                'model': '/path/to/models/Qwen3-VL-4B-Instruct',
+            },
+            'Hand_Intervention': {
+                'views': {'head': 'rgb/head'},
+                'model': '${CUSTOM_VLM:-/path/to/models/Qwen3-VL-4B-Instruct}',
+            },
+        },
+    }
+    digest_before = card_digest(card)
+
+    # Without EDC_MODEL_DIR / CUSTOM_VLM: placeholders stay placeholders and CPU batch skips GPU checks.
+    monkeypatch.delenv('EDC_MODEL_DIR', raising=False)
+    monkeypatch.delenv('CUSTOM_VLM', raising=False)
+    _, params_cpu, _ = compile_card(card)
+    assert params_cpu['Initial_Placement_Assessment']['detector'] == '/path/to/models/grounding-dino-tiny'
+    assert _default_batch_algorithms(params_cpu) is None
+
+    # With EDC_MODEL_DIR: /path/to/models/ resolves without changing card signature, and batch auto-includes both checks.
+    monkeypatch.setenv('EDC_MODEL_DIR', '/mnt/models/')
+    assert card_digest(card) == digest_before
+    _, params_gpu, _ = compile_card(card)
+    assert params_gpu['Initial_Placement_Assessment']['detector'] == '/mnt/models/grounding-dino-tiny'
+    assert params_gpu['Hand_Intervention']['model'] == '/mnt/models/Qwen3-VL-4B-Instruct'
+    selected = _default_batch_algorithms(params_gpu)
+    assert 'Initial_Placement_Assessment' in selected and 'Hand_Intervention' in selected
+    assert 'Structure_Check' in selected and _uses_gpu(selected)
+
+    # Explicit checks.skip excludes a configured task_value algorithm from batch auto-selection.
+    card_skip = {**card, 'checks': {**card['checks'], 'skip': ['Hand_Intervention']}}
+    _, params_skip, _ = compile_card(card_skip)
+    selected_skip = _default_batch_algorithms(params_skip)
+    assert 'Initial_Placement_Assessment' in selected_skip and 'Hand_Intervention' not in selected_skip
+
+
+def test_batch_summarize_supports_task_value_only_run(tmp_path):
+    from edc.reporting.batch import page as batch_page, summarize as batch_summarize
+
+    run_dir = tmp_path / '_runs' / 'r1'
+    run_dir.mkdir(parents=True)
+    (run_dir / 'quality.json').write_text(json.dumps([{'episode': 'ep1', 'decision': 'unassessed', 'results': []}]))
+    (run_dir / 'decisions.json').write_text(json.dumps([{
+        'episode': 'ep1',
+        'overall_decision': 'exclude',
+        'data_quality': {'decision': None, 'algorithms': []},
+        'task_value': {
+            'decision': 'exclude',
+            'algorithms': {'Hand_Intervention': {
+                'decision': 'exclude', 'verdict': 'FAIL', 'assessment_complete': True, 'reason': '检测到人手干预'}},
+        },
+    }]))
+    summary = batch_summarize(tmp_path)
+    assert summary['decision'] == 'exclude' and summary['algos'] == {}
+    assert summary['task_value_decision'] == 'exclude'
+    html = batch_page([{**summary, 'name': 'ep1', 'source': '/synthetic/ep1', 'seconds': 1.0}],
+                      {'robot': 'synthetic', 'inputs': '/synthetic', 'profile': 'robot.yaml',
+                       'finished': 'test', 'seconds': 1.0, 'jobs': 1})
+    assert '任务价值层一览' in html and '检测到人手干预' in html

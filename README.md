@@ -73,7 +73,7 @@ Select any of the four methods with `edc run --algorithm <ID>`. Each guide cover
 | [Progress attribution](src/edc/algorithms/task_value/algorithms/Progress_Stagnation_Attribution/README.md) | Three image/video views, subtasks, GRM and physical feedback → progress curves, regression/stagnation attribution and evidence | GRM, three-view time mappings, calibrated gripper/load/end-effector feedback; optional review video |
 | [Hand intervention detection](src/edc/algorithms/task_value/algorithms/Hand_Intervention/README.md) | Multi-view RGB and task text → intervals where a human hand enters, touches or moves objects, confirmed/needs-review verdicts and evidence sheets | Local Qwen3-VL and multi-view time mappings |
 
-Hand intervention uses a local Qwen3-VL model. Initial placement can reuse that model to translate unfamiliar object names. Follow the [model setup guide](docs/how-to/SCENE_MODELS.md) to create a `scene` environment. Copy [x1pro_mcap.yaml](configs/robots/x1pro_mcap.yaml) to a configuration appropriate for your data, replace cameras and model paths under `checks`, then invoke that environment's `edc`:
+Hand intervention uses a local Qwen3-VL model. Initial placement can reuse that model to translate unfamiliar object names. Follow the [model setup guide](docs/how-to/SCENE_MODELS.md) to create a `scene` environment. Copy [x1pro_mcap.yaml](configs/robots/x1pro_mcap.yaml) to a configuration appropriate for your data, replace cameras and model paths under `checks` (or set `EDC_MODEL_DIR` to the local model directory), then invoke that environment's `edc`:
 
 ```bash
 /path/to/envs/scene/bin/edc run /path/to/episode.mcap \
@@ -133,17 +133,53 @@ pip install '.[formats]'
 
 Place a real X1 Pro dual-arm MCAP recording matching [`x1pro_mcap.yaml`](configs/robots/x1pro_mcap.yaml) at `/path/to/dataset/episode.mcap`. [Sample details and availability](https://singlesingerdht.github.io/embodied-data-curation/tutorial/QUICKSTART.html#quickstart-data)
 
-**3. Run and view results**
+**3. Download scene value models (optional)**
+
+After setting up the `scene` environment per the [model setup guide](docs/how-to/SCENE_MODELS.md), set `EDC_MODEL_DIR` and download the weights locally (`sam2.1_hiera_small.pt` must be the native `.pt` file, not `model.safetensors`):
 
 ```bash
-edc batch /path/to/dataset/episode.mcap \
+export EDC_MODEL_DIR=/path/to/models
+# Optional mirror; omit this line if downloading directly from Hugging Face
+export HF_ENDPOINT=https://hf-mirror.com
+python - <<'PYTHON'
+import os
+from huggingface_hub import snapshot_download, hf_hub_download
+
+model_dir = os.environ['EDC_MODEL_DIR']
+snapshot_download(
+    'IDEA-Research/grounding-dino-tiny',
+    revision='a2bb814dd30d776dcf7e30523b00659f4f141c71',
+    local_dir=f'{model_dir}/grounding-dino-tiny',
+    allow_patterns=['*.json', '*.txt', '*.safetensors'],
+)
+hf_hub_download(
+    'facebook/sam2.1-hiera-small', 'sam2.1_hiera_small.pt',
+    revision='ee5bba1d82bb8749febdf90f45e84b687142ba03',
+    local_dir=model_dir,
+)
+snapshot_download(
+    'Qwen/Qwen3-VL-4B-Instruct',
+    revision='ebb281ec70b05090aa6165b016eac8ec08e71b17',
+    local_dir=f'{model_dir}/Qwen3-VL-4B-Instruct',
+    allow_patterns=['*.json', '*.txt', '*.safetensors'],
+)
+PYTHON
+```
+
+**4. Run and view results**
+
+`checks` in [`x1pro_mcap.yaml`](configs/robots/x1pro_mcap.yaml) locates models via `${EDC_MODEL_DIR:-/path/to/models}`: when `EDC_MODEL_DIR` is unset, `edc batch` runs only the 9 CPU data quality checks; when `EDC_MODEL_DIR` is set, the same `edc batch` command automatically runs data quality + scene task value checks in parallel and writes the combined decision to `report.json` / `report.html`.
+
+```bash
+# Run data quality + scene task value checks in parallel
+EDC_MODEL_DIR=/path/to/models /path/to/envs/scene/bin/edc batch /path/to/dataset/episode.mcap \
   --robot configs/robots/x1pro_mcap.yaml \
   --output /path/to/results/report.html --jobs 1
 ```
 
 Open `/path/to/results/report.html` in a browser; `report.json` is saved alongside it. The report lists each check’s judgment, reasons and evidence. [Quick Start](https://singlesingerdht.github.io/embodied-data-curation/tutorial/QUICKSTART.html)
 
-**4. Export selected data (optional)**
+**5. Export selected data (optional)**
 
 Export from the batch `report.json`; only records marked for retention (`keep`) are selected by default. Choose one mode:
 
