@@ -2,7 +2,7 @@
 
 **EDC = Embodied Data Curation**。面向具身数据使用者与算法开发者的数据整理框架。
 
-[English](README.md) · [EDC · 具身数据整理框架](https://singlesingerdht.github.io/embodied-data-curation/index.html) · [快速开始](https://singlesingerdht.github.io/embodied-data-curation/tutorial/QUICKSTART.zh-CN.html) · [数据与机器人配置](https://singlesingerdht.github.io/embodied-data-curation/how-to/DATA_AND_ROBOT.zh-CN.html) · [Data Quality（数据质量）](https://singlesingerdht.github.io/embodied-data-curation/reference/ALGORITHMS.zh-CN.html) · [算法扩展](https://singlesingerdht.github.io/embodied-data-curation/how-to/ALGORITHM_PLUGIN.zh-CN.html)
+[English](README.md) · [EDC · 具身数据整理框架](https://singlesingerdht.github.io/embodied-data-curation/index.html) · [公开演示数据集（Hugging Face）](https://huggingface.co/datasets/denght/edc-x1pro-cabinet-quality-demo) · [快速开始](https://singlesingerdht.github.io/embodied-data-curation/tutorial/QUICKSTART.zh-CN.html) · [数据与机器人配置](https://singlesingerdht.github.io/embodied-data-curation/how-to/DATA_AND_ROBOT.zh-CN.html) · [Data Quality（数据质量）](https://singlesingerdht.github.io/embodied-data-curation/reference/ALGORITHMS.zh-CN.html) · [算法扩展](https://singlesingerdht.github.io/embodied-data-curation/how-to/ALGORITHM_PLUGIN.zh-CN.html)
 
 ## 框架概览
 
@@ -29,6 +29,7 @@
 
 ## 最新动态
 
+- **[2026/12]** 在 Hugging Face 公开发布演示数据集 [EDC X1 Pro 桌面开柜取物数据质量检查演示数据集](https://huggingface.co/datasets/denght/edc-x1pro-cabinet-quality-demo)（823 条 Quanta X1 Pro 原始 MCAP 轨迹，覆盖 5 项桌面开柜取物 SOP 任务，CC BY-NC 4.0），附带可直接运行的质检脚本与示例报告。
 - **[2026/11]** 新增任务价值算法[首帧摆放检查](docs/reference/VALUE_ALGORITHMS.zh-CN.md#initial-placement)，按 SOP 检查物体的初始位置。
 - **[2026/11]** 新增任务价值算法[人手干预检测](docs/reference/VALUE_ALGORITHMS.zh-CN.md#hand-intervention)，定位人手进入任务区及接触、移动物体的片段。
 - **[2026/11]** 新增[镜头污渍检测](docs/reference/ALGORITHMS.zh-CN.md#video-integrity)，识别镜头污渍，集成于视频完整性检查。
@@ -118,7 +119,15 @@ src/edc/algorithms/
 
 ## 安装与快速开始
 
-需要 Python 3.10 或以上。在仓库源码中执行，将 `/path/to/...` 替换为本机路径。
+需要 Python 3.10 或以上（视频检查另需可用的 `ffmpeg`／`ffprobe`）。在仓库源码目录执行，下文直接使用公开的 Hugging Face 演示数据集 **[`denght/edc-x1pro-cabinet-quality-demo`](https://huggingface.co/datasets/denght/edc-x1pro-cabinet-quality-demo)**（823 条 Quanta X1 Pro 双臂机器人原始 MCAP 轨迹，覆盖 5 项桌面开柜取物 SOP 任务，共约 39 GB，CC BY-NC 4.0）。
+
+| 任务目录（`data/<task_id>`） | 门型 | 目标物体 | 轨迹数 |
+|---|---|---|---:|
+| `cabinet_tape_measure_D-A` | D-A 侧开平开门 | 红色硬壳卷尺 | 170 |
+| `cabinet_screwdriver_D-B` | D-B 横向滑移门 | 黄柄螺丝刀 | 201 |
+| `cabinet_bandage_D-C` | D-C 前面上翻门 | 蓝色包装绷带卷 | 152 |
+| `cabinet_flashlight_D-A` | D-A 侧开平开门 | 黑色手电筒 | 165 |
+| `cabinet_parts_box_D-B` | D-B 横向滑移门 | 绿色零件盒 | 135 |
 
 **1. 安装**
 
@@ -126,22 +135,51 @@ src/edc/algorithms/
 cd /path/to/embodied-data-curation
 python -m venv .venv
 source .venv/bin/activate
-pip install '.[formats]'
+pip install '.[formats]' huggingface_hub
 ```
 
-**2. 准备数据**
+**2. 从 Hugging Face 下载公开演示数据**
 
-准备一份与 [`x1pro_mcap.yaml`](configs/robots/x1pro_mcap.yaml) 匹配的 X1 Pro 双臂机器人真实 MCAP，放到 `/path/to/dataset/episode.mcap`。[数据说明与获取边界](https://singlesingerdht.github.io/embodied-data-curation/tutorial/QUICKSTART.zh-CN.html#quickstart-zh-cn-data)
-
-**3. 运行并查看结果**
+首次体验可先下载单条样例轨迹（约 53 MB）跑通全流程：
 
 ```bash
-edc batch /path/to/dataset/episode.mcap \
-  --robot configs/robots/x1pro_mcap.yaml \
-  --output /path/to/results/report.html --jobs 1
+DEMO_DIR=./edc-x1pro-cabinet-quality-demo
+
+hf download denght/edc-x1pro-cabinet-quality-demo \
+  --repo-type dataset --local-dir "$DEMO_DIR" \
+  --include 'data/cabinet_tape_measure_D-A/cabinet_tape_measure_D-A_2026_11_14_16_41_01/*' \
+  --include 'examples/*' \
+  --include 'manifest.jsonl' --include 'dataset_info.json' --include 'SHA256SUMS'
+
+# 核对已下载文件的 SHA-256 校验值
+(cd "$DEMO_DIR" && sha256sum --check --ignore-missing SHA256SUMS)
 ```
 
-用浏览器打开 `/path/to/results/report.html`；同目录保存 `report.json`。报告列出各项检查的判定、理由和证据。[快速开始](https://singlesingerdht.github.io/embodied-data-curation/tutorial/QUICKSTART.zh-CN.html)
+下载单个完整任务（例如 `cabinet_tape_measure_D-A`）只需将第一条 `--include` 改为 `--include 'data/cabinet_tape_measure_D-A/*'`；去掉所有 `--include` 参数即下载全部 823 条轨迹。[数据说明与完整教程](https://singlesingerdht.github.io/embodied-data-curation/tutorial/QUICKSTART.zh-CN.html#quickstart-zh-cn-data)
+
+**3. 运行质量检查并查看结果**
+
+先从 [`x1pro_mcap.yaml`](configs/robots/x1pro_mcap.yaml) 生成仅含 CPU 质检项的配置，再对单条或整任务运行检查：
+
+```bash
+# 生成 configs/robots/x1pro_mcap_quality.yaml（保留原信号映射、单位、时钟与质检阈值）
+python "$DEMO_DIR/examples/prepare_quality_config.py" --edc .
+
+# 对单条下载的样例轨迹运行九项质检
+edc batch "$DEMO_DIR/data/cabinet_tape_measure_D-A/cabinet_tape_measure_D-A_2026_11_14_16_41_01/cabinet_tape_measure_D-A_2026_11_14_16_41_01.mcap" \
+  --robot configs/robots/x1pro_mcap_quality.yaml \
+  --output ./results/x1pro-sample/report.html \
+  --keep ./results/x1pro-sample/details --jobs 1
+
+# 或对整个已下载任务批量运行（去掉 --task 可运行清单中的全部已下载轨迹）
+python "$DEMO_DIR/examples/run_quality.py" --dataset "$DEMO_DIR" \
+  --task cabinet_tape_measure_D-A \
+  --robot configs/robots/x1pro_mcap_quality.yaml \
+  --output ./results/x1pro-task/report.html \
+  --keep ./results/x1pro-task/details --jobs 4
+```
+
+用浏览器打开 `./results/x1pro-sample/report.html` 查看各项检查的分数、判定、理由和证据（同目录保存 `report.json`；数据集自带的 `./edc-x1pro-cabinet-quality-demo/examples/report.html` 也提供了五类任务各一条的预生成示例报告）。上述单条样例 9 项 CPU 检查均完成，汇总判定为“建议保留”（`keep`）。[快速开始](https://singlesingerdht.github.io/embodied-data-curation/tutorial/QUICKSTART.zh-CN.html)
 
 **4. 导出选中数据（可选）**
 
@@ -149,10 +187,10 @@ edc batch /path/to/dataset/episode.mcap \
 
 ```bash
 # 复制数据
-edc regenerate /path/to/results/report.json --output /path/to/selected --mode copy
+edc regenerate ./results/x1pro-sample/report.json --output ./results/x1pro-selected --mode copy
 
 # 或创建指向原数据的软链接
-edc regenerate /path/to/results/report.json --output /path/to/selected-links --mode link
+edc regenerate ./results/x1pro-sample/report.json --output ./results/x1pro-selected-links --mode link
 ```
 
 输出包含数据副本或链接及来源清单 `manifest.json`。原始数据不变；软链接依赖原数据持续存在。[筛选与导出](https://singlesingerdht.github.io/embodied-data-curation/how-to/SELECTION.html)

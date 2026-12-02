@@ -2,7 +2,7 @@
 
 **EDC = Embodied Data Curation**. A data curation framework for robot data users and algorithm developers.
 
-[简体中文](README.zh-CN.md) · [EDC · Embodied Data Curation](https://singlesingerdht.github.io/embodied-data-curation/index.en.html) · [Quick Start](https://singlesingerdht.github.io/embodied-data-curation/tutorial/QUICKSTART.html) · [Data and Robot Configuration](https://singlesingerdht.github.io/embodied-data-curation/how-to/DATA_AND_ROBOT.html) · [Data Quality](https://singlesingerdht.github.io/embodied-data-curation/reference/ALGORITHMS.html) · [Algorithm Plugins](https://singlesingerdht.github.io/embodied-data-curation/how-to/ALGORITHM_PLUGIN.html)
+[简体中文](README.zh-CN.md) · [EDC · Embodied Data Curation](https://singlesingerdht.github.io/embodied-data-curation/index.en.html) · [Demo Dataset (Hugging Face)](https://huggingface.co/datasets/denght/edc-x1pro-cabinet-quality-demo) · [Quick Start](https://singlesingerdht.github.io/embodied-data-curation/tutorial/QUICKSTART.html) · [Data and Robot Configuration](https://singlesingerdht.github.io/embodied-data-curation/how-to/DATA_AND_ROBOT.html) · [Data Quality](https://singlesingerdht.github.io/embodied-data-curation/reference/ALGORITHMS.html) · [Algorithm Plugins](https://singlesingerdht.github.io/embodied-data-curation/how-to/ALGORITHM_PLUGIN.html)
 
 ## Overview
 
@@ -29,6 +29,7 @@ See [From Quality Checks to Autonomous Data Curation](https://singlesingerdht.gi
 
 ## What's New
 
+- **[2026/12]** Published the public demo dataset [EDC X1 Pro Cabinet Retrieval Quality Demo](https://huggingface.co/datasets/denght/edc-x1pro-cabinet-quality-demo) on Hugging Face (823 Quanta X1 Pro MCAP episodes across 5 tabletop cabinet-retrieval SOP tasks, CC BY-NC 4.0) with ready-to-run quality check examples.
 - **[2026/11]** Added [initial placement assessment](docs/reference/VALUE_ALGORITHMS.md#initial-placement), a task value algorithm that checks initial object positions against the SOP.
 - **[2026/11]** Added [hand intervention detection](docs/reference/VALUE_ALGORITHMS.md#hand-intervention), a task value algorithm that locates hands entering the task area and touching or moving objects.
 - **[2026/11]** Added [lens-smudge detection](docs/reference/ALGORITHMS.md#video-integrity), integrated into Video Integrity checks.
@@ -118,7 +119,15 @@ Both paths share input checks, execution, and result recording. [Interface types
 
 ## Installation and Quick Start
 
-Python 3.10 or later is required. Run from a repository checkout and replace `/path/to/...` with local paths.
+Python 3.10 or later (plus `ffmpeg`/`ffprobe` for video checks) is required. Run from a repository checkout; below uses the public Hugging Face demo dataset **[`denght/edc-x1pro-cabinet-quality-demo`](https://huggingface.co/datasets/denght/edc-x1pro-cabinet-quality-demo)** (823 real Quanta X1 Pro dual-arm MCAP episodes across 5 SOP cabinet-retrieval tasks, ~39 GB total, CC BY-NC 4.0).
+
+| Task ID (`data/<task_id>`) | Door type | Target object | Episodes |
+|---|---|---|---:|
+| `cabinet_tape_measure_D-A` | D-A side-hinged | Red hard-shell tape measure | 170 |
+| `cabinet_screwdriver_D-B` | D-B sliding | Yellow-handled screwdriver | 201 |
+| `cabinet_bandage_D-C` | D-C flip-up | Bandage roll in blue packaging | 152 |
+| `cabinet_flashlight_D-A` | D-A side-hinged | Black flashlight | 165 |
+| `cabinet_parts_box_D-B` | D-B sliding | Green parts box | 135 |
 
 **1. Install**
 
@@ -126,22 +135,51 @@ Python 3.10 or later is required. Run from a repository checkout and replace `/p
 cd /path/to/embodied-data-curation
 python -m venv .venv
 source .venv/bin/activate
-pip install '.[formats]'
+pip install '.[formats]' huggingface_hub
 ```
 
-**2. Prepare data**
+**2. Download public demo data from Hugging Face**
 
-Place a real X1 Pro dual-arm MCAP recording matching [`x1pro_mcap.yaml`](configs/robots/x1pro_mcap.yaml) at `/path/to/dataset/episode.mcap`. [Sample details and availability](https://singlesingerdht.github.io/embodied-data-curation/tutorial/QUICKSTART.html#quickstart-data)
-
-**3. Run and view results**
+Start with a single sample episode (~53 MB) to try the full workflow quickly:
 
 ```bash
-edc batch /path/to/dataset/episode.mcap \
-  --robot configs/robots/x1pro_mcap.yaml \
-  --output /path/to/results/report.html --jobs 1
+DEMO_DIR=./edc-x1pro-cabinet-quality-demo
+
+hf download denght/edc-x1pro-cabinet-quality-demo \
+  --repo-type dataset --local-dir "$DEMO_DIR" \
+  --include 'data/cabinet_tape_measure_D-A/cabinet_tape_measure_D-A_2026_11_14_16_41_01/*' \
+  --include 'examples/*' \
+  --include 'manifest.jsonl' --include 'dataset_info.json' --include 'SHA256SUMS'
+
+# Verify downloaded files
+(cd "$DEMO_DIR" && sha256sum --check --ignore-missing SHA256SUMS)
 ```
 
-Open `/path/to/results/report.html` in a browser; `report.json` is saved alongside it. The report lists each check’s judgment, reasons and evidence. [Quick Start](https://singlesingerdht.github.io/embodied-data-curation/tutorial/QUICKSTART.html)
+To download one full task (e.g. `cabinet_tape_measure_D-A`) replace the first `--include` with `--include 'data/cabinet_tape_measure_D-A/*'`; omit all `--include` flags to download all 823 episodes. [Sample details and full tutorial](https://singlesingerdht.github.io/embodied-data-curation/tutorial/QUICKSTART.html#quickstart-data)
+
+**3. Run quality checks and view results**
+
+First derive a quality-only robot config from [`x1pro_mcap.yaml`](configs/robots/x1pro_mcap.yaml), then run EDC on the single sample episode or a whole task:
+
+```bash
+# Generate configs/robots/x1pro_mcap_quality.yaml (CPU quality checks only)
+python "$DEMO_DIR/examples/prepare_quality_config.py" --edc .
+
+# Run all 9 quality checks on the single downloaded episode
+edc batch "$DEMO_DIR/data/cabinet_tape_measure_D-A/cabinet_tape_measure_D-A_2026_11_14_16_41_01/cabinet_tape_measure_D-A_2026_11_14_16_41_01.mcap" \
+  --robot configs/robots/x1pro_mcap_quality.yaml \
+  --output ./results/x1pro-sample/report.html \
+  --keep ./results/x1pro-sample/details --jobs 1
+
+# Or run on an entire downloaded task (or omit --task for all downloaded episodes)
+python "$DEMO_DIR/examples/run_quality.py" --dataset "$DEMO_DIR" \
+  --task cabinet_tape_measure_D-A \
+  --robot configs/robots/x1pro_mcap_quality.yaml \
+  --output ./results/x1pro-task/report.html \
+  --keep ./results/x1pro-task/details --jobs 4
+```
+
+Open `./results/x1pro-sample/report.html` in a browser (`report.json` is saved alongside it; `./edc-x1pro-cabinet-quality-demo/examples/report.html` also includes a pre-generated 5-episode sample report covering all five tasks). The single sample episode above completes all 9 CPU checks with aggregate judgment `keep`. [Quick Start](https://singlesingerdht.github.io/embodied-data-curation/tutorial/QUICKSTART.html)
 
 **4. Export selected data (optional)**
 
@@ -149,10 +187,10 @@ Export from the batch `report.json`; only records marked for retention (`keep`) 
 
 ```bash
 # Copy data
-edc regenerate /path/to/results/report.json --output /path/to/selected --mode copy
+edc regenerate ./results/x1pro-sample/report.json --output ./results/x1pro-selected --mode copy
 
 # Or create symbolic links to the original data
-edc regenerate /path/to/results/report.json --output /path/to/selected-links --mode link
+edc regenerate ./results/x1pro-sample/report.json --output ./results/x1pro-selected-links --mode link
 ```
 
 Output includes copies or links and a source manifest, `manifest.json`. Originals stay unchanged; links require the sources to remain available. [Selection and Export](https://singlesingerdht.github.io/embodied-data-curation/how-to/SELECTION.en.html)

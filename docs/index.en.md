@@ -40,6 +40,7 @@ Nine quality algorithms and selection/export are available, alongside initial pl
 
 ## What's New
 
+- **[2026/12]** Published the public demo dataset [EDC X1 Pro Cabinet Retrieval Quality Demo](https://huggingface.co/datasets/denght/edc-x1pro-cabinet-quality-demo) on Hugging Face (823 MCAP episodes across 5 SOP tasks, CC BY-NC 4.0); see [Quick Start](tutorial/QUICKSTART.md).
 - **[2026/11]** Added [initial placement assessment](reference/VALUE_ALGORITHMS.md#initial-placement), a task value algorithm that checks initial object positions against the SOP.
 - **[2026/11]** Added [hand intervention detection](reference/VALUE_ALGORITHMS.md#hand-intervention), a task value algorithm that locates hands entering the task area and touching or moving objects.
 - **[2026/11]** Added [lens-smudge detection](reference/ALGORITHMS.md#video-integrity), integrated into Video Integrity checks.
@@ -62,9 +63,9 @@ Nine quality algorithms and selection/export are available, alongside initial pl
 
 Check data, inspect issues and evidence, and export selected recordings.
 
-[Quick Start](tutorial/QUICKSTART.md) · [Data and Robot Configuration](how-to/DATA_AND_ROBOT.md)
+[Quick Start](tutorial/QUICKSTART.md) · [Demo Dataset (Hugging Face)](https://huggingface.co/datasets/denght/edc-x1pro-cabinet-quality-demo)
 
-[Run Algorithms](how-to/RUN_AND_SELECT.md) · [Selection and Export](how-to/SELECTION.en.md)
+[Data and Robot Configuration](how-to/DATA_AND_ROBOT.md) · [Run Algorithms](how-to/RUN_AND_SELECT.md) · [Selection and Export](how-to/SELECTION.en.md)
 :::
 
 :::{grid-item-card} Algorithm developers

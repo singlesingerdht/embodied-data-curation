@@ -39,6 +39,7 @@ html_theme.sidebar_secondary.remove: true
 
 ## 最新动态
 
+- **[2026/12]** 在 Hugging Face 公开发布演示数据集 [EDC X1 Pro 桌面开柜取物数据质量检查演示数据集](https://huggingface.co/datasets/denght/edc-x1pro-cabinet-quality-demo)（823 条原始 MCAP 轨迹，5 项 SOP 任务，CC BY-NC 4.0），详见[快速开始](tutorial/QUICKSTART.zh-CN.md)。
 - **[2026/11]** 新增任务价值算法[首帧摆放检查](reference/VALUE_ALGORITHMS.zh-CN.md#initial-placement)，按 SOP 检查物体的初始位置。
 - **[2026/11]** 新增任务价值算法[人手干预检测](reference/VALUE_ALGORITHMS.zh-CN.md#hand-intervention)，定位人手进入任务区及接触、移动物体的片段。
 - **[2026/11]** 新增[镜头污渍检测](reference/ALGORITHMS.zh-CN.md#video-integrity)，识别镜头污渍，集成于视频完整性检查。
@@ -61,9 +62,9 @@ html_theme.sidebar_secondary.remove: true
 
 检查数据、查看问题与证据，并导出选中的记录。
 
-[快速开始](tutorial/QUICKSTART.zh-CN.md) · [数据与机器人配置](how-to/DATA_AND_ROBOT.zh-CN.md)
+[快速开始](tutorial/QUICKSTART.zh-CN.md) · [公开演示数据集（HF）](https://huggingface.co/datasets/denght/edc-x1pro-cabinet-quality-demo)
 
-[算法运行](how-to/RUN_AND_SELECT.zh-CN.md) · [筛选与导出](how-to/SELECTION.md)
+[数据与机器人配置](how-to/DATA_AND_ROBOT.zh-CN.md) · [算法运行](how-to/RUN_AND_SELECT.zh-CN.md) · [筛选与导出](how-to/SELECTION.md)
 :::
 
 :::{grid-item-card} 算法开发者
