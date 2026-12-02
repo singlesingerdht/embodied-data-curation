@@ -2,7 +2,7 @@
 
 **EDC = Embodied Data Curation**。面向具身数据使用者与算法开发者的数据整理框架。
 
-[English](README.md) · [EDC · 具身数据整理框架](https://singlesingerdht.github.io/embodied-data-curation/index.html) · [公开演示数据集（Hugging Face）](https://huggingface.co/datasets/denght/edc-x1pro-cabinet-quality-demo) · [快速开始](https://singlesingerdht.github.io/embodied-data-curation/tutorial/QUICKSTART.zh-CN.html) · [数据与机器人配置](https://singlesingerdht.github.io/embodied-data-curation/how-to/DATA_AND_ROBOT.zh-CN.html) · [Data Quality（数据质量）](https://singlesingerdht.github.io/embodied-data-curation/reference/ALGORITHMS.zh-CN.html) · [算法扩展](https://singlesingerdht.github.io/embodied-data-curation/how-to/ALGORITHM_PLUGIN.zh-CN.html)
+[English](README.md) · [EDC · 具身数据整理框架](https://singlesingerdht.github.io/embodied-data-curation/index.html) · [公开演示数据集（Hugging Face）](https://huggingface.co/datasets/denght/edc-x1pro-cabinet-quality-demo) · [五任务筛选实验与 HTML 报告](https://singlesingerdht.github.io/embodied-data-curation/experiments/X1PRO_CABINET_CURATION.zh-CN.html) · [快速开始](https://singlesingerdht.github.io/embodied-data-curation/tutorial/QUICKSTART.zh-CN.html) · [数据与机器人配置](https://singlesingerdht.github.io/embodied-data-curation/how-to/DATA_AND_ROBOT.zh-CN.html) · [Data Quality（数据质量）](https://singlesingerdht.github.io/embodied-data-curation/reference/ALGORITHMS.zh-CN.html) · [算法扩展](https://singlesingerdht.github.io/embodied-data-curation/how-to/ALGORITHM_PLUGIN.zh-CN.html)
 
 ## 框架概览
 
@@ -29,6 +29,7 @@
 
 ## 最新动态
 
+- **[2026/12]** 收录 [Quanta X1 Pro 桌面五任务开柜取物筛选实验](docs/experiments/X1PRO_CABINET_CURATION.zh-CN.md)（[在线文档与最新 `main` 分支 HTML 报告](https://singlesingerdht.github.io/embodied-data-curation/experiments/X1PRO_CABINET_CURATION.zh-CN.html)）：基于 `main` 分支 9 项质量算法全量重测 823 条轨迹并输出 5 份全新交互式 HTML 报告（295 保留 / 370 复核 / 158 排除），附未筛选 vs 筛后离线同噪声回放对照及筛后模型 5×20 实机 86.0%（各任务 80%–95%）评测。
 - **[2026/12]** 在 Hugging Face 公开发布演示数据集 [EDC X1 Pro 桌面开柜取物数据质量检查演示数据集](https://huggingface.co/datasets/denght/edc-x1pro-cabinet-quality-demo)（823 条 Quanta X1 Pro 原始 MCAP 轨迹，覆盖 5 项桌面开柜取物 SOP 任务，CC BY-NC 4.0），附带可直接运行的质检脚本与示例报告。
 - **[2026/12]** 新增策略价值算法 [RoboDrop](docs/reference/POLICY_VALUE.zh-CN.md)，使用 PI05 为逐条轨迹评分，按指定比例给出筛除建议。[论文](https://arxiv.org/abs/2609.10021)。
 - **[2026/11]** 新增任务价值算法[首帧摆放检查](docs/reference/VALUE_ALGORITHMS.zh-CN.md#initial-placement)，按 SOP 检查物体的初始位置。

@@ -40,6 +40,7 @@ Nine quality algorithms and selection/export are available, alongside initial pl
 
 ## What's New
 
+- **[2026/12]** Published the [Quanta X1 Pro 5-Task Cabinet Retrieval Curation Experiment](experiments/X1PRO_CABINET_CURATION.md) (fresh `main`-branch 9-check re-run across all 823 episodes with 5 new interactive HTML reports: 295 keep / 370 review / 158 exclude, paired matched-noise offline replay, and filtered-policy real-robot eval at 86.0% [80%–95% per task]).
 - **[2026/12]** Published the public demo dataset [EDC X1 Pro Cabinet Retrieval Quality Demo](https://huggingface.co/datasets/denght/edc-x1pro-cabinet-quality-demo) on Hugging Face (823 MCAP episodes across 5 SOP tasks, CC BY-NC 4.0); see [Quick Start](tutorial/QUICKSTART.md).
 - **[2026/12]** Added [RoboDrop](reference/POLICY_VALUE.md) for PI05 policy value: per-episode gradient scores and percentage-based removal recommendations. [Paper](https://arxiv.org/abs/2609.10021).
 - **[2026/11]** Added [initial placement assessment](reference/VALUE_ALGORITHMS.md#initial-placement), a task value algorithm that checks initial object positions against the SOP.
@@ -111,6 +112,13 @@ Look up data formats, configuration fields, parameters, and interfaces.
 :link-type: doc
 
 Understand framework design, data quality, research, and validation.
+:::
+
+:::{grid-item-card} Experiments
+:link: experiments/index.en
+:link-type: doc
+
+Inspect 5-task screening HTML reports, paired offline replay, and real-robot evaluation.
 :::
 
 ::::

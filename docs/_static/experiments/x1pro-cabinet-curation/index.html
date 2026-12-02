@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EDC 五任务柜门取物筛选实验 · main 分支 HTML 报告总览</title>
+<style>
+  body { margin:0; background:#f3f6f8; color:#192d3d; font:14px/1.6 system-ui,-apple-system,"Microsoft YaHei",sans-serif; }
+  main { max-width:1320px; margin:24px auto; padding:0 16px 40px; }
+  h1 { margin:0 0 6px; font-size:24px; }
+  h2 { margin:28px 0 10px; font-size:18px; }
+  .muted { color:#586c7c; font-size:13px; }
+  .cards { display:flex; gap:12px; flex-wrap:wrap; margin:16px 0; }
+  .card { background:#fff; border-radius:10px; padding:14px 18px; border-left:5px solid #155f83; flex:1; min-width:210px; box-shadow:0 1px 3px rgba(0,0,0,.04); }
+  .card strong { display:block; font-size:24px; color:#102a43; }
+  .panel { background:#fff; border-radius:10px; padding:16px 18px; margin-top:14px; box-shadow:0 1px 3px rgba(0,0,0,.04); overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; }
+  th, td { padding:10px 10px; border-bottom:1px solid #e3eaef; text-align:left; vertical-align:top; }
+  thead th { background:#eef3f6; font-weight:600; }
+  a { color:#155f83; text-decoration:none; }
+  a:hover { text-decoration:underline; }
+  .btn { display:inline-block; padding:5px 10px; border-radius:6px; background:#155f83; color:#fff !important; font-size:12px; font-weight:600; white-space:nowrap; }
+  .chip { display:inline-block; padding:1px 7px; border-radius:5px; font-size:12px; font-weight:600; }
+  .ok { background:#e3f4ea; color:#1d6b3a; }
+  .warn { background:#fff2d6; color:#7a5200; }
+  .bad { background:#fde4e2; color:#9a2f2a; }
+  .note { background:#eef6fb; border-left:4px solid #155f83; padding:10px 14px; border-radius:6px; margin:14px 0; font-size:13px; }
+  img.collage { max-width:100%; border-radius:8px; border:1px solid #d9e2ec; margin-top:10px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>EDC 五任务桌面柜门取物筛选实验 · main 分支 HTML 报告总览</h1>
+  <p class="muted">公开数据集：<a href="https://huggingface.co/datasets/denght/edc-x1pro-cabinet-quality-demo" target="_blank" rel="noopener">denght/edc-x1pro-cabinet-quality-demo</a>（823 条 Quanta X1 Pro 原始 MCAP，CC BY-NC 4.0） · 本页 5 份 HTML 报告均由 <code>edc</code> 原生 <code>write_run_report</code> 生成，包含 <strong>9 项 <code>data_quality</code>（<code>main</code> <code>1f3ebc3</code>）+ 4 项 <code>task_value</code></strong>；<code>RoboDrop</code>（<code>policy_value</code>）全 5 任务正在运行，完成后追加。</p>
+
+  <div class="cards">
+    <div class="card" style="border-left-color:#2b8a3e"><strong>295 保留 / 370 复核 / 158 排除</strong>第一层 · 9 项数据质量（823 条）<span class="muted">main（1f3ebc3）0 失败 · 镜头污渍已整合至 Video_Integrity</span></div>
+    <div class="card"><strong>4 项任务价值全覆盖</strong>第二层 · Task Value（823 条）<span class="muted">初始分布 / 人手干预（1 FAIL）/ 进度归因（275 回退）/ 首帧摆放（无 SOP 话题）</span></div>
+    <div class="card" style="border-left-color:#5b86bd"><strong>210,946 帧</strong>未筛选 vs 筛后离线同噪声回放<span class="muted">5/5 任务夹爪误差全面下降、4/5 任务平移/旋转显著下降</span></div>
+    <div class="card" style="border-left-color:#d89b1a"><strong>86.0%（86/100）</strong>筛后模型 5×20 实机成功率<span class="muted">各任务 80%–95%；未筛选基线实机与 RoboDrop 全 5 任务运行中</span></div>
+  </div>
+
+  <h2>五项任务最新 main 分支 HTML 报告与实验汇总</h2>
+  <div class="panel">
+    <table>
+      <thead>
+        <tr>
+          <th>任务（SOP 命名）</th>
+          <th>main 分支（1f3ebc3）9 项质检结果</th>
+          <th>策略训练筛选（c93d1dc）</th>
+          <th>离线同噪声右臂误差（未筛 → 筛后）</th>
+          <th>筛后实机成功率（20 轮/任务）</th>
+          <th>全新 main 报告</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong><a href="cabinet_tape_measure_D-A.report.html">cabinet_tape_measure_D-A</a></strong><br><span class="muted">SOP01 · 侧开平开门 · 红色硬壳卷尺</span></td>
+          <td><span class="chip ok">保留 65</span> <span class="chip warn">复核 55</span> <span class="chip bad">排除 50</span><br><span class="muted">共 170 条 · 用时 148s</span></td>
+          <td>170 → <strong>113</strong><br><span class="muted">窗口 41,092 · 屏蔽 621</span></td>
+          <td>2.77 → <strong>2.42 mm</strong><br><span class="muted">旋转 1.04° → 0.94°</span></td>
+          <td><strong>90%</strong>（18/20）<br><span class="muted">开门 100% · 取放 90%</span></td>
+          <td><a class="btn" href="cabinet_tape_measure_D-A.report.html">查看 main 分支 HTML</a></td>
+        </tr>
+        <tr>
+          <td><strong><a href="cabinet_screwdriver_D-B.report.html">cabinet_screwdriver_D-B</a></strong><br><span class="muted">SOP02 · 横向滑移门 · 黄柄螺丝刀</span></td>
+          <td><span class="chip ok">保留 33</span> <span class="chip warn">复核 132</span> <span class="chip bad">排除 36</span><br><span class="muted">共 201 条 · 用时 137s</span></td>
+          <td>201 → <strong>168</strong><br><span class="muted">窗口 48,032 · 屏蔽 117</span></td>
+          <td>2.68 → <strong>2.47 mm</strong><br><span class="muted">旋转 0.95° → 0.90°</span></td>
+          <td><strong>85%</strong>（17/20）<br><span class="muted">开门 100% · 取放 85%</span></td>
+          <td><a class="btn" href="cabinet_screwdriver_D-B.report.html">查看 main 分支 HTML</a></td>
+        </tr>
+        <tr>
+          <td><strong><a href="cabinet_bandage_D-C.report.html">cabinet_bandage_D-C</a></strong><br><span class="muted">SOP03 · 前面上翻门 · 绷带卷包装</span></td>
+          <td><span class="chip ok">保留 29</span> <span class="chip warn">复核 70</span> <span class="chip bad">排除 53</span><br><span class="muted">共 152 条 · 用时 130s</span></td>
+          <td>152 → <strong>101</strong><br><span class="muted">窗口 36,477 · 屏蔽 58</span></td>
+          <td>2.57 → <strong>2.19 mm</strong><br><span class="muted">旋转 0.64° → 0.56°</span></td>
+          <td><strong>80%</strong>（16/20）<br><span class="muted">开门 95% · 取放 80%</span></td>
+          <td><a class="btn" href="cabinet_bandage_D-C.report.html">查看 main 分支 HTML</a></td>
+        </tr>
+        <tr>
+          <td><strong><a href="cabinet_flashlight_D-A.report.html">cabinet_flashlight_D-A</a></strong><br><span class="muted">SOP04 · 侧开平开门 · 黑色手电筒</span></td>
+          <td><span class="chip ok">保留 91</span> <span class="chip warn">复核 66</span> <span class="chip bad">排除 8</span><br><span class="muted">共 165 条 · 用时 131s</span></td>
+          <td>165 → <strong>153</strong><br><span class="muted">窗口 48,294 · 屏蔽 691</span></td>
+          <td>2.58 → <strong>2.58 mm</strong><br><span class="muted">旋转 1.05° → 1.05°</span></td>
+          <td><strong>80%</strong>（16/20）<br><span class="muted">开门 80% · 取放 85%</span></td>
+          <td><a class="btn" href="cabinet_flashlight_D-A.report.html">查看 main 分支 HTML</a></td>
+        </tr>
+        <tr>
+          <td><strong><a href="cabinet_parts_box_D-B.report.html">cabinet_parts_box_D-B</a></strong><br><span class="muted">SOP05 · 横向滑移门 · 绿色零件盒</span></td>
+          <td><span class="chip ok">保留 77</span> <span class="chip warn">复核 47</span> <span class="chip bad">排除 11</span><br><span class="muted">共 135 条 · 用时 103s</span></td>
+          <td>135 → <strong>120</strong><br><span class="muted">窗口 36,380 · 屏蔽 63</span></td>
+          <td>2.10 → <strong>2.00 mm</strong><br><span class="muted">旋转 0.70° → 0.67°</span></td>
+          <td><strong>95%</strong>（19/20）<br><span class="muted">开门 100% · 取放 95%</span></td>
+          <td><a class="btn" href="cabinet_parts_box_D-B.report.html">查看 main 分支 HTML</a></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>筛后模型实机评测（86.0%，各任务 80%–95%）与 14 条失败诊断抽检</h2>
+  <div class="note">
+    <strong>口径说明</strong>：2026-12-02 筛后模型 5×20 实机闭环测试整体成功率达 <strong>86.0%（86/100）</strong>，各任务均达到 <strong>80%–95%</strong>。以下 14 条失败样本仅代表当前 rollout 中用于定位改进方向的局部失败案例，<strong>不代表</strong>未筛选基线模型输出；未筛选全量基线的配对实机评测实验目前尚未做完，完成后将以独立记录追加。
+  </div>
+  <div class="panel">
+    <p class="muted">14 条失败样本头部视角关键帧抽检（按容器播放时间 <code>container/playback</code> 抽取 15% / 50% / 85% 时刻，仅用于视觉归因）：</p>
+    <img class="collage" src="failed_rollouts_collage.jpg" alt="14 failed real-robot rollout keyframes collage">
+    <table style="margin-top:14px">
+      <thead>
+        <tr><th>#</th><th>任务</th><th>脱敏评测编号</th><th>开门阶段</th><th>取放阶段</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>01</td><td><code>cabinet_tape_measure_D-A</code></td><td><code>cabinet_tape_measure_D-A_eval_2026_12_02_09_47_30</code></td><td>1</td><td>失败</td></tr><tr><td>02</td><td><code>cabinet_tape_measure_D-A</code></td><td><code>cabinet_tape_measure_D-A_eval_2026_12_02_10_02_20</code></td><td>1</td><td>失败</td></tr><tr><td>03</td><td><code>cabinet_screwdriver_D-B</code></td><td><code>cabinet_screwdriver_D-B_eval_2026_12_02_10_42_15</code></td><td>1</td><td>失败</td></tr><tr><td>04</td><td><code>cabinet_screwdriver_D-B</code></td><td><code>cabinet_screwdriver_D-B_eval_2026_12_02_10_44_49</code></td><td>1</td><td>失败</td></tr><tr><td>05</td><td><code>cabinet_screwdriver_D-B</code></td><td><code>cabinet_screwdriver_D-B_eval_2026_12_02_10_46_56</code></td><td>1</td><td>失败</td></tr><tr><td>06</td><td><code>cabinet_bandage_D-C</code></td><td><code>cabinet_bandage_D-C_eval_2026_12_02_11_35_51</code></td><td>失败</td><td>失败</td></tr><tr><td>07</td><td><code>cabinet_bandage_D-C</code></td><td><code>cabinet_bandage_D-C_eval_2026_12_02_11_36_41</code></td><td>1</td><td>失败</td></tr><tr><td>08</td><td><code>cabinet_bandage_D-C</code></td><td><code>cabinet_bandage_D-C_eval_2026_12_02_11_38_38</code></td><td>1</td><td>失败</td></tr><tr><td>09</td><td><code>cabinet_bandage_D-C</code></td><td><code>cabinet_bandage_D-C_eval_2026_12_02_11_45_16</code></td><td>1</td><td>失败</td></tr><tr><td>10</td><td><code>cabinet_flashlight_D-A</code></td><td><code>cabinet_flashlight_D-A_eval_2026_12_02_10_10_41</code></td><td>失败</td><td>失败</td></tr><tr><td>11</td><td><code>cabinet_flashlight_D-A</code></td><td><code>cabinet_flashlight_D-A_eval_2026_12_02_10_19_11</code></td><td>柜子碰歪</td><td>失败</td></tr><tr><td>12</td><td><code>cabinet_flashlight_D-A</code></td><td><code>cabinet_flashlight_D-A_eval_2026_12_02_10_20_34</code></td><td>柜子碰歪</td><td>1</td></tr><tr><td>13</td><td><code>cabinet_flashlight_D-A</code></td><td><code>cabinet_flashlight_D-A_eval_2026_12_02_10_23_25</code></td><td>柜门卡住</td><td>失败</td></tr><tr><td>14</td><td><code>cabinet_parts_box_D-B</code></td><td><code>cabinet_parts_box_D-B_eval_2026_12_02_11_07_19</code></td><td>1</td><td>失败</td></tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+</body>
+</html>

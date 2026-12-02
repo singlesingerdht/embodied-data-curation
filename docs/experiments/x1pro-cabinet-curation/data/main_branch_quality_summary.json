@@ -1,0 +1,353 @@
+{
+  "schema_version": "edc_experiment_main_quality_v1",
+  "edc_branch": "main",
+  "edc_commit": "1f3ebc34140c0801f09f34ec06b4d01ebe2c2d12",
+  "robot_config": "configs/robots/x1pro_mcap_quality.yaml (derived from configs/robots/x1pro_mcap.yaml via prepare_quality_config.py)",
+  "algorithms": [
+    "Structure_Check",
+    "Numeric_Check",
+    "Action_Smoothness",
+    "Check_Timestamp",
+    "Sync_Check",
+    "Root_Cause",
+    "Dedup_Check",
+    "Reset_Detection",
+    "Video_Integrity"
+  ],
+  "run_date": "2026-12-02",
+  "dataset_repo": "denght/edc-x1pro-cabinet-quality-demo",
+  "dataset_revision": "cb0a906f90e0f69221bb06f083972059b308e54a",
+  "totals": {
+    "total_episodes": 823,
+    "keep": 295,
+    "review": 370,
+    "exclude": 158,
+    "unassessed": 0,
+    "failed": 0,
+    "keep_ratio": 0.3584,
+    "review_ratio": 0.4496,
+    "exclude_ratio": 0.192
+  },
+  "algorithm_verdicts_total": {
+    "Structure_Check": {
+      "keep": 823
+    },
+    "Numeric_Check": {
+      "keep": 802,
+      "review": 21
+    },
+    "Action_Smoothness": {
+      "keep": 823
+    },
+    "Check_Timestamp": {
+      "review": 328,
+      "keep": 339,
+      "exclude": 156
+    },
+    "Sync_Check": {
+      "keep": 823
+    },
+    "Root_Cause": {
+      "keep": 684,
+      "exclude": 102,
+      "review": 37
+    },
+    "Dedup_Check": {
+      "keep": 823
+    },
+    "Reset_Detection": {
+      "keep": 691,
+      "review": 132
+    },
+    "Video_Integrity": {
+      "keep": 820,
+      "exclude": 2,
+      "review": 1
+    }
+  },
+  "comparison_vs_c93d1dc_quality": {
+    "main:exclude__c93d1dc:exclude": 142,
+    "main:exclude__c93d1dc:review": 16,
+    "main:keep__c93d1dc:review": 295,
+    "main:review__c93d1dc:exclude": 3,
+    "main:review__c93d1dc:review": 367
+  },
+  "tasks": [
+    {
+      "task_id": "cabinet_tape_measure_D-A",
+      "sop_id": "SOP01",
+      "door_type": "D-A",
+      "door_type_zh": "侧开平开门",
+      "door_type_en": "Side-hinged (D-A)",
+      "object_zh": "红色硬壳卷尺",
+      "object_en": "Red tape measure",
+      "total_episodes": 170,
+      "decisions": {
+        "keep": 65,
+        "review": 55,
+        "exclude": 50,
+        "unassessed": 0,
+        "failed": 0
+      },
+      "runtime_seconds": 148.08,
+      "jobs": 40,
+      "algorithm_verdicts": {
+        "Structure_Check": {
+          "keep": 170
+        },
+        "Numeric_Check": {
+          "keep": 165,
+          "review": 5
+        },
+        "Action_Smoothness": {
+          "keep": 170
+        },
+        "Check_Timestamp": {
+          "review": 52,
+          "keep": 68,
+          "exclude": 50
+        },
+        "Sync_Check": {
+          "keep": 170
+        },
+        "Root_Cause": {
+          "keep": 128,
+          "exclude": 30,
+          "review": 12
+        },
+        "Dedup_Check": {
+          "keep": 170
+        },
+        "Reset_Detection": {
+          "keep": 164,
+          "review": 6
+        },
+        "Video_Integrity": {
+          "keep": 170
+        }
+      },
+      "report_html": "_static/experiments/x1pro-cabinet-curation/cabinet_tape_measure_D-A.report.html"
+    },
+    {
+      "task_id": "cabinet_screwdriver_D-B",
+      "sop_id": "SOP02",
+      "door_type": "D-B",
+      "door_type_zh": "横向滑移门",
+      "door_type_en": "Horizontal sliding (D-B)",
+      "object_zh": "黄柄螺丝刀",
+      "object_en": "Yellow-handle screwdriver",
+      "total_episodes": 201,
+      "decisions": {
+        "keep": 33,
+        "review": 132,
+        "exclude": 36,
+        "unassessed": 0,
+        "failed": 0
+      },
+      "runtime_seconds": 137.36,
+      "jobs": 40,
+      "algorithm_verdicts": {
+        "Structure_Check": {
+          "keep": 201
+        },
+        "Numeric_Check": {
+          "keep": 197,
+          "review": 4
+        },
+        "Action_Smoothness": {
+          "keep": 201
+        },
+        "Check_Timestamp": {
+          "exclude": 34,
+          "review": 132,
+          "keep": 35
+        },
+        "Sync_Check": {
+          "keep": 201
+        },
+        "Root_Cause": {
+          "exclude": 15,
+          "keep": 178,
+          "review": 8
+        },
+        "Dedup_Check": {
+          "keep": 201
+        },
+        "Reset_Detection": {
+          "keep": 167,
+          "review": 34
+        },
+        "Video_Integrity": {
+          "keep": 198,
+          "exclude": 2,
+          "review": 1
+        }
+      },
+      "report_html": "_static/experiments/x1pro-cabinet-curation/cabinet_screwdriver_D-B.report.html"
+    },
+    {
+      "task_id": "cabinet_bandage_D-C",
+      "sop_id": "SOP03",
+      "door_type": "D-C",
+      "door_type_zh": "前面上翻门",
+      "door_type_en": "Top-hinged upward (D-C)",
+      "object_zh": "绷带卷包装",
+      "object_en": "Bandage roll",
+      "total_episodes": 152,
+      "decisions": {
+        "keep": 29,
+        "review": 70,
+        "exclude": 53,
+        "unassessed": 0,
+        "failed": 0
+      },
+      "runtime_seconds": 129.95,
+      "jobs": 40,
+      "algorithm_verdicts": {
+        "Structure_Check": {
+          "keep": 152
+        },
+        "Numeric_Check": {
+          "keep": 148,
+          "review": 4
+        },
+        "Action_Smoothness": {
+          "keep": 152
+        },
+        "Check_Timestamp": {
+          "exclude": 53,
+          "review": 46,
+          "keep": 53
+        },
+        "Sync_Check": {
+          "keep": 152
+        },
+        "Root_Cause": {
+          "review": 14,
+          "exclude": 42,
+          "keep": 96
+        },
+        "Dedup_Check": {
+          "keep": 152
+        },
+        "Reset_Detection": {
+          "keep": 76,
+          "review": 76
+        },
+        "Video_Integrity": {
+          "keep": 152
+        }
+      },
+      "report_html": "_static/experiments/x1pro-cabinet-curation/cabinet_bandage_D-C.report.html"
+    },
+    {
+      "task_id": "cabinet_flashlight_D-A",
+      "sop_id": "SOP04",
+      "door_type": "D-A",
+      "door_type_zh": "侧开平开门",
+      "door_type_en": "Side-hinged (D-A)",
+      "object_zh": "黑色手电筒",
+      "object_en": "Black flashlight",
+      "total_episodes": 165,
+      "decisions": {
+        "keep": 91,
+        "review": 66,
+        "exclude": 8,
+        "unassessed": 0,
+        "failed": 0
+      },
+      "runtime_seconds": 130.53,
+      "jobs": 40,
+      "algorithm_verdicts": {
+        "Structure_Check": {
+          "keep": 165
+        },
+        "Numeric_Check": {
+          "keep": 161,
+          "review": 4
+        },
+        "Action_Smoothness": {
+          "keep": 165
+        },
+        "Check_Timestamp": {
+          "keep": 103,
+          "review": 54,
+          "exclude": 8
+        },
+        "Sync_Check": {
+          "keep": 165
+        },
+        "Root_Cause": {
+          "keep": 156,
+          "review": 3,
+          "exclude": 6
+        },
+        "Dedup_Check": {
+          "keep": 165
+        },
+        "Reset_Detection": {
+          "keep": 150,
+          "review": 15
+        },
+        "Video_Integrity": {
+          "keep": 165
+        }
+      },
+      "report_html": "_static/experiments/x1pro-cabinet-curation/cabinet_flashlight_D-A.report.html"
+    },
+    {
+      "task_id": "cabinet_parts_box_D-B",
+      "sop_id": "SOP05",
+      "door_type": "D-B",
+      "door_type_zh": "横向滑移门",
+      "door_type_en": "Horizontal sliding (D-B)",
+      "object_zh": "绿色零件盒",
+      "object_en": "Green parts box",
+      "total_episodes": 135,
+      "decisions": {
+        "keep": 77,
+        "review": 47,
+        "exclude": 11,
+        "unassessed": 0,
+        "failed": 0
+      },
+      "runtime_seconds": 103.42,
+      "jobs": 40,
+      "algorithm_verdicts": {
+        "Structure_Check": {
+          "keep": 135
+        },
+        "Numeric_Check": {
+          "keep": 131,
+          "review": 4
+        },
+        "Action_Smoothness": {
+          "keep": 135
+        },
+        "Check_Timestamp": {
+          "review": 44,
+          "keep": 80,
+          "exclude": 11
+        },
+        "Sync_Check": {
+          "keep": 135
+        },
+        "Root_Cause": {
+          "keep": 126,
+          "exclude": 9
+        },
+        "Dedup_Check": {
+          "keep": 135
+        },
+        "Reset_Detection": {
+          "keep": 134,
+          "review": 1
+        },
+        "Video_Integrity": {
+          "keep": 135
+        }
+      },
+      "report_html": "_static/experiments/x1pro-cabinet-curation/cabinet_parts_box_D-B.report.html"
+    }
+  ]
+}

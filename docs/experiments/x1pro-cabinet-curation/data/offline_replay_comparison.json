@@ -1,0 +1,147 @@
+{
+  "schema_version": "edc_experiment_offline_replay_v1",
+  "verified_at": "2026-11-30T18:19:38+08:00",
+  "method": "same_process_paired_checkpoints_matched_noise",
+  "training_parity": {
+    "policy_architecture": "pi0.5 SM2SM",
+    "openpi_commit": "6c555fb5bb5d1e73221c3c58d0e037dd565ae1c7",
+    "steps": 30000,
+    "checkpoint_step": 29999,
+    "fps": 15,
+    "state_action_dim": 28,
+    "action_horizon": 30,
+    "batch_size": 32,
+    "seed": 42,
+    "normalization": "per_task_full_range_minmax_zero_clip",
+    "gap_threshold_ms": 150
+  },
+  "comparison_scope": "Paired open-loop replay on shared filtered trajectories using identical recorded observations, prediction start frames, and matched random noise in the same GPU process. 805 value-masked rows and 67 invalid-quality rows excluded from error calculation. Open-loop MAE does not replace paired closed-loop real-robot testing.",
+  "total_compared_target_rows": 210946,
+  "tasks": [
+    {
+      "task_id": "cabinet_tape_measure_D-A",
+      "sop_id": "SOP01",
+      "unfiltered_train_episodes": 170,
+      "filtered_train_episodes": 113,
+      "compared_target_rows": 41339,
+      "unfiltered_baseline": {
+        "follower_right_translation_mean_axis_mm": 2.77135,
+        "follower_right_rotation_mean_axis_deg": 1.039817,
+        "follower_right_gripper_rad": 0.010508
+      },
+      "edc_filtered": {
+        "follower_right_translation_mean_axis_mm": 2.423879,
+        "follower_right_rotation_mean_axis_deg": 0.938102,
+        "follower_right_gripper_rad": 0.009043
+      },
+      "delta_filtered_minus_unfiltered": {
+        "follower_right_translation_mean_axis_mm": -0.347471,
+        "follower_right_translation_pct": -12.54,
+        "follower_right_rotation_mean_axis_deg": -0.101714,
+        "follower_right_rotation_pct": -9.78,
+        "follower_right_gripper_rad": -0.001465,
+        "follower_right_gripper_pct": -13.94
+      }
+    },
+    {
+      "task_id": "cabinet_screwdriver_D-B",
+      "sop_id": "SOP02",
+      "unfiltered_train_episodes": 201,
+      "filtered_train_episodes": 168,
+      "compared_target_rows": 48137,
+      "unfiltered_baseline": {
+        "follower_right_translation_mean_axis_mm": 2.678046,
+        "follower_right_rotation_mean_axis_deg": 0.94916,
+        "follower_right_gripper_rad": 0.00803
+      },
+      "edc_filtered": {
+        "follower_right_translation_mean_axis_mm": 2.472078,
+        "follower_right_rotation_mean_axis_deg": 0.898482,
+        "follower_right_gripper_rad": 0.007081
+      },
+      "delta_filtered_minus_unfiltered": {
+        "follower_right_translation_mean_axis_mm": -0.205967,
+        "follower_right_translation_pct": -7.69,
+        "follower_right_rotation_mean_axis_deg": -0.050678,
+        "follower_right_rotation_pct": -5.34,
+        "follower_right_gripper_rad": -0.000949,
+        "follower_right_gripper_pct": -11.81
+      }
+    },
+    {
+      "task_id": "cabinet_bandage_D-C",
+      "sop_id": "SOP03",
+      "unfiltered_train_episodes": 152,
+      "filtered_train_episodes": 101,
+      "compared_target_rows": 36621,
+      "unfiltered_baseline": {
+        "follower_right_translation_mean_axis_mm": 2.567105,
+        "follower_right_rotation_mean_axis_deg": 0.640071,
+        "follower_right_gripper_rad": 0.003417
+      },
+      "edc_filtered": {
+        "follower_right_translation_mean_axis_mm": 2.194613,
+        "follower_right_rotation_mean_axis_deg": 0.560237,
+        "follower_right_gripper_rad": 0.002982
+      },
+      "delta_filtered_minus_unfiltered": {
+        "follower_right_translation_mean_axis_mm": -0.372492,
+        "follower_right_translation_pct": -14.51,
+        "follower_right_rotation_mean_axis_deg": -0.079835,
+        "follower_right_rotation_pct": -12.47,
+        "follower_right_gripper_rad": -0.000434,
+        "follower_right_gripper_pct": -12.71
+      }
+    },
+    {
+      "task_id": "cabinet_flashlight_D-A",
+      "sop_id": "SOP04",
+      "unfiltered_train_episodes": 165,
+      "filtered_train_episodes": 153,
+      "compared_target_rows": 48441,
+      "unfiltered_baseline": {
+        "follower_right_translation_mean_axis_mm": 2.575863,
+        "follower_right_rotation_mean_axis_deg": 1.04634,
+        "follower_right_gripper_rad": 0.009642
+      },
+      "edc_filtered": {
+        "follower_right_translation_mean_axis_mm": 2.579518,
+        "follower_right_rotation_mean_axis_deg": 1.053005,
+        "follower_right_gripper_rad": 0.009186
+      },
+      "delta_filtered_minus_unfiltered": {
+        "follower_right_translation_mean_axis_mm": 0.003655,
+        "follower_right_translation_pct": 0.14,
+        "follower_right_rotation_mean_axis_deg": 0.006665,
+        "follower_right_rotation_pct": 0.64,
+        "follower_right_gripper_rad": -0.000455,
+        "follower_right_gripper_pct": -4.72
+      }
+    },
+    {
+      "task_id": "cabinet_parts_box_D-B",
+      "sop_id": "SOP05",
+      "unfiltered_train_episodes": 135,
+      "filtered_train_episodes": 120,
+      "compared_target_rows": 36408,
+      "unfiltered_baseline": {
+        "follower_right_translation_mean_axis_mm": 2.099767,
+        "follower_right_rotation_mean_axis_deg": 0.696329,
+        "follower_right_gripper_rad": 0.009395
+      },
+      "edc_filtered": {
+        "follower_right_translation_mean_axis_mm": 1.996943,
+        "follower_right_rotation_mean_axis_deg": 0.666527,
+        "follower_right_gripper_rad": 0.008979
+      },
+      "delta_filtered_minus_unfiltered": {
+        "follower_right_translation_mean_axis_mm": -0.102824,
+        "follower_right_translation_pct": -4.9,
+        "follower_right_rotation_mean_axis_deg": -0.029803,
+        "follower_right_rotation_pct": -4.28,
+        "follower_right_gripper_rad": -0.000416,
+        "follower_right_gripper_pct": -4.43
+      }
+    }
+  ]
+}

@@ -1,0 +1,164 @@
+{
+  "schema_version": "edc_experiment_screening_v1",
+  "dataset_repo": "denght/edc-x1pro-cabinet-quality-demo",
+  "dataset_revision": "cb0a906f90e0f69221bb06f083972059b308e54a",
+  "dataset_license": "cc-by-nc-4.0",
+  "edc_screening_commit": "c93d1dcfdbd0036ac63da54324bc4fbf4b913340",
+  "note": "Screening ran 10 quality checks on SM2SM training channels plus task-value / original-video verification. Standalone View_Coverage in c93d1dc was subsequently consolidated into Video_Integrity on main. Total raw eligible windows (261,354) vs filtered eligible windows (210,275) follow the identical normalization window definition.",
+  "totals": {
+    "raw_episodes": 823,
+    "filtered_episodes": 655,
+    "excluded_episodes": 168,
+    "excluded_episode_ratio": 0.2041,
+    "raw_eligible_training_windows": 261354,
+    "filtered_eligible_training_windows": 210275,
+    "reduced_training_windows": 51079,
+    "reduced_window_ratio": 0.1954,
+    "value_masked_episodes": 20,
+    "value_masked_intervals": 26,
+    "value_masked_windows": 1550,
+    "exclusion_reason_counts": {
+      "EDC_S03_hand_intervention": 1,
+      "EDC_training_channel_quality": 145,
+      "original_right_wrist_door_type_mismatch": 8,
+      "original_video_door_panel_removed_target_left_in_cabinet": 1,
+      "original_video_dropped_onto_counter": 1,
+      "original_video_no_door_opening_or_pick_observed": 1,
+      "original_video_placed_outside_tray": 2,
+      "original_video_target_left_in_cabinet": 10
+    }
+  },
+  "tasks": [
+    {
+      "task_id": "cabinet_tape_measure_D-A",
+      "sop_id": "SOP01",
+      "door_type": "D-A",
+      "door_type_zh": "侧开平开门",
+      "door_type_en": "Side-hinged door (D-A)",
+      "object_zh": "红色硬壳卷尺",
+      "object_en": "Red tape measure",
+      "raw_episodes": 170,
+      "filtered_episodes": 113,
+      "excluded_episodes": 57,
+      "excluded_ratio": 0.3353,
+      "edc_quality_decisions": {
+        "exclude": 47,
+        "review": 123
+      },
+      "exclusion_reason_counts": {
+        "EDC_training_channel_quality": 47,
+        "original_right_wrist_door_type_mismatch": 8,
+        "original_video_placed_outside_tray": 1,
+        "original_video_target_left_in_cabinet": 1
+      },
+      "filtered_eligible_training_windows": 41092,
+      "value_masked_episodes": 6,
+      "value_masked_windows": 621,
+      "report_html": "_static/experiments/x1pro-cabinet-curation/cabinet_tape_measure_D-A.report.html"
+    },
+    {
+      "task_id": "cabinet_screwdriver_D-B",
+      "sop_id": "SOP02",
+      "door_type": "D-B",
+      "door_type_zh": "横向滑移门",
+      "door_type_en": "Horizontal sliding door (D-B)",
+      "object_zh": "黄柄螺丝刀",
+      "object_en": "Yellow-handle screwdriver",
+      "raw_episodes": 201,
+      "filtered_episodes": 168,
+      "excluded_episodes": 33,
+      "excluded_ratio": 0.1642,
+      "edc_quality_decisions": {
+        "exclude": 29,
+        "review": 172
+      },
+      "exclusion_reason_counts": {
+        "EDC_training_channel_quality": 29,
+        "original_video_door_panel_removed_target_left_in_cabinet": 1,
+        "original_video_target_left_in_cabinet": 4
+      },
+      "filtered_eligible_training_windows": 48032,
+      "value_masked_episodes": 2,
+      "value_masked_windows": 117,
+      "report_html": "_static/experiments/x1pro-cabinet-curation/cabinet_screwdriver_D-B.report.html"
+    },
+    {
+      "task_id": "cabinet_bandage_D-C",
+      "sop_id": "SOP03",
+      "door_type": "D-C",
+      "door_type_zh": "前面上翻门",
+      "door_type_en": "Top-hinged upward door (D-C)",
+      "object_zh": "绷带卷包装",
+      "object_en": "Bandage roll",
+      "raw_episodes": 152,
+      "filtered_episodes": 101,
+      "excluded_episodes": 51,
+      "excluded_ratio": 0.3355,
+      "edc_quality_decisions": {
+        "exclude": 50,
+        "review": 102
+      },
+      "exclusion_reason_counts": {
+        "EDC_training_channel_quality": 50,
+        "original_video_no_door_opening_or_pick_observed": 1
+      },
+      "filtered_eligible_training_windows": 36477,
+      "value_masked_episodes": 1,
+      "value_masked_windows": 58,
+      "report_html": "_static/experiments/x1pro-cabinet-curation/cabinet_bandage_D-C.report.html"
+    },
+    {
+      "task_id": "cabinet_flashlight_D-A",
+      "sop_id": "SOP04",
+      "door_type": "D-A",
+      "door_type_zh": "侧开平开门",
+      "door_type_en": "Side-hinged door (D-A)",
+      "object_zh": "黑色手电筒",
+      "object_en": "Black flashlight",
+      "raw_episodes": 165,
+      "filtered_episodes": 153,
+      "excluded_episodes": 12,
+      "excluded_ratio": 0.0727,
+      "edc_quality_decisions": {
+        "exclude": 8,
+        "review": 157
+      },
+      "exclusion_reason_counts": {
+        "EDC_S03_hand_intervention": 1,
+        "EDC_training_channel_quality": 8,
+        "original_video_dropped_onto_counter": 1,
+        "original_video_target_left_in_cabinet": 2
+      },
+      "filtered_eligible_training_windows": 48294,
+      "value_masked_episodes": 10,
+      "value_masked_windows": 691,
+      "report_html": "_static/experiments/x1pro-cabinet-curation/cabinet_flashlight_D-A.report.html"
+    },
+    {
+      "task_id": "cabinet_parts_box_D-B",
+      "sop_id": "SOP05",
+      "door_type": "D-B",
+      "door_type_zh": "横向滑移门",
+      "door_type_en": "Horizontal sliding door (D-B)",
+      "object_zh": "绿色零件盒",
+      "object_en": "Green parts box",
+      "raw_episodes": 135,
+      "filtered_episodes": 120,
+      "excluded_episodes": 15,
+      "excluded_ratio": 0.1111,
+      "edc_quality_decisions": {
+        "exclude": 11,
+        "review": 124
+      },
+      "exclusion_reason_counts": {
+        "EDC_training_channel_quality": 11,
+        "original_video_placed_outside_tray": 1,
+        "original_video_target_left_in_cabinet": 3
+      },
+      "filtered_eligible_training_windows": 36380,
+      "value_masked_episodes": 1,
+      "value_masked_windows": 63,
+      "report_html": "_static/experiments/x1pro-cabinet-curation/cabinet_parts_box_D-B.report.html"
+    }
+  ]
+}

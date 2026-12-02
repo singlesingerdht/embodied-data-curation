@@ -29,6 +29,8 @@ PAIRS = {
     'reference/OUTPUTS.zh-CN': 'reference/OUTPUTS',
     'explanation/ARCHITECTURE.zh-CN': 'explanation/ARCHITECTURE',
     'explanation/QUALITY_VALIDATION.zh-CN': 'explanation/QUALITY_VALIDATION',
+    'experiments/index': 'experiments/index.en',
+    'experiments/X1PRO_CABINET_CURATION.zh-CN': 'experiments/X1PRO_CABINET_CURATION',
 }
 SHARED = {
     'project/DOCUMENTATION',
@@ -41,12 +43,14 @@ TOP_LINKS = {
         ('how-to/index', '操作指南'),
         ('reference/index', '参考'),
         ('explanation/index', '说明'),
+        ('experiments/index', '实验'),
     ],
     'en': [
         ('tutorial/QUICKSTART', 'Tutorial'),
         ('how-to/index.en', 'How-to'),
         ('reference/index.en', 'Reference'),
         ('explanation/index.en', 'Explanation'),
+        ('experiments/index.en', 'Experiments'),
     ],
 }
 NAVIGATION = {
@@ -76,6 +80,9 @@ NAVIGATION = {
         {'title': '说明', 'index': 'explanation/index', 'items': [
             ('explanation/QUALITY_VALIDATION.zh-CN', '研究依据与验证'),
             ('explanation/ARCHITECTURE.zh-CN', '框架设计'),
+        ]},
+        {'title': '实验与基准', 'index': 'experiments/index', 'items': [
+            ('experiments/X1PRO_CABINET_CURATION.zh-CN', 'X1 Pro 五任务柜门取物筛选'),
         ]},
         {'title': '项目与维护', 'items': [
             ('project/DOCUMENTATION', '文档维护与发布'),
@@ -107,6 +114,9 @@ NAVIGATION = {
         {'title': 'Explanation', 'index': 'explanation/index.en', 'items': [
             ('explanation/QUALITY_VALIDATION', 'Research and validation'),
             ('explanation/ARCHITECTURE', 'Framework structure and design'),
+        ]},
+        {'title': 'Experiments', 'index': 'experiments/index.en', 'items': [
+            ('experiments/X1PRO_CABINET_CURATION', 'X1 Pro 5-Task Cabinet Curation'),
         ]},
         {'title': 'Project', 'items': [
             ('project/DOCUMENTATION', 'Documentation maintenance'),

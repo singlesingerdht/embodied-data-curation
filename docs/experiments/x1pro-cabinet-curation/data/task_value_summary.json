@@ -1,0 +1,185 @@
+{
+  "schema_version": "edc_experiment_task_value_v1",
+  "edc_task_value_commit": "4b19120ecb57d0afe0fd98c7b59477751d839b3b",
+  "edc_main_report_commit": "1f3ebc34140c0801f09f34ec06b4d01ebe2c2d12",
+  "note": "All 4 built-in task_value algorithms were executed natively on the exact same task_value implementation as main (4b19120..1f3ebc3 only added RoboDrop and HF docs), and rendered together with the fresh main (1f3ebc3) 9-check data_quality results using unmodified edc.reporting.run.write_run_report.",
+  "algorithms": [
+    "Initial_State_Distribution",
+    "Hand_Intervention",
+    "Progress_Stagnation_Attribution",
+    "Initial_Placement_Assessment"
+  ],
+  "tasks": [
+    {
+      "task_id": "cabinet_tape_measure_D-A",
+      "sop_id": "SOP01",
+      "episodes": 170,
+      "Initial_State_Distribution": {
+        "status": "completed",
+        "score": 0.0,
+        "valid_episodes": {
+          "tape_measure": 0
+        },
+        "warnings": [
+          "类别 tape_measure 在全部 episode 中均无有效检测，无法可靠评估"
+        ]
+      },
+      "Hand_Intervention": {
+        "verdicts": {
+          "NEEDS_REVIEW": 170
+        },
+        "event_count": 0,
+        "confirmed_event_count": 0
+      },
+      "Progress_Stagnation_Attribution": {
+        "episodes_with_regression": 56,
+        "episodes_with_stagnation": 4,
+        "visual_full_axis_completed": 26,
+        "visual_shared_interval_only": 144
+      },
+      "Initial_Placement_Assessment": {
+        "statuses": {
+          "missing_input": 170
+        },
+        "reason": "MCAP recordings do not contain /diversity_data or SOP nine-grid metadata"
+      }
+    },
+    {
+      "task_id": "cabinet_screwdriver_D-B",
+      "sop_id": "SOP02",
+      "episodes": 201,
+      "Initial_State_Distribution": {
+        "status": "completed",
+        "score": 3.2,
+        "valid_episodes": {
+          "screwdriver": 41
+        },
+        "warnings": [
+          "类别 screwdriver 仅在 41/201 个 episode 中检测到"
+        ]
+      },
+      "Hand_Intervention": {
+        "verdicts": {
+          "NEEDS_REVIEW": 201
+        },
+        "event_count": 0,
+        "confirmed_event_count": 0
+      },
+      "Progress_Stagnation_Attribution": {
+        "episodes_with_regression": 118,
+        "episodes_with_stagnation": 4,
+        "visual_full_axis_completed": 30,
+        "visual_shared_interval_only": 171
+      },
+      "Initial_Placement_Assessment": {
+        "statuses": {
+          "missing_input": 201
+        },
+        "reason": "MCAP recordings do not contain /diversity_data or SOP nine-grid metadata"
+      }
+    },
+    {
+      "task_id": "cabinet_bandage_D-C",
+      "sop_id": "SOP03",
+      "episodes": 152,
+      "Initial_State_Distribution": {
+        "status": "completed",
+        "score": 0.0,
+        "valid_episodes": {
+          "bandage": 0
+        },
+        "warnings": [
+          "类别 bandage 在全部 episode 中均无有效检测，无法可靠评估"
+        ]
+      },
+      "Hand_Intervention": {
+        "verdicts": {
+          "NEEDS_REVIEW": 152
+        },
+        "event_count": 0,
+        "confirmed_event_count": 0
+      },
+      "Progress_Stagnation_Attribution": {
+        "episodes_with_regression": 17,
+        "episodes_with_stagnation": 16,
+        "visual_full_axis_completed": 34,
+        "visual_shared_interval_only": 118
+      },
+      "Initial_Placement_Assessment": {
+        "statuses": {
+          "missing_input": 152
+        },
+        "reason": "MCAP recordings do not contain /diversity_data or SOP nine-grid metadata"
+      }
+    },
+    {
+      "task_id": "cabinet_flashlight_D-A",
+      "sop_id": "SOP04",
+      "episodes": 165,
+      "Initial_State_Distribution": {
+        "status": "completed",
+        "score": 0.0,
+        "valid_episodes": {
+          "flashlight": 0
+        },
+        "warnings": [
+          "类别 flashlight 在全部 episode 中均无有效检测，无法可靠评估"
+        ]
+      },
+      "Hand_Intervention": {
+        "verdicts": {
+          "NEEDS_REVIEW": 164,
+          "FAIL": 1
+        },
+        "event_count": 4,
+        "confirmed_event_count": 0
+      },
+      "Progress_Stagnation_Attribution": {
+        "episodes_with_regression": 26,
+        "episodes_with_stagnation": 1,
+        "visual_full_axis_completed": 37,
+        "visual_shared_interval_only": 128
+      },
+      "Initial_Placement_Assessment": {
+        "statuses": {
+          "missing_input": 165
+        },
+        "reason": "MCAP recordings do not contain /diversity_data or SOP nine-grid metadata"
+      }
+    },
+    {
+      "task_id": "cabinet_parts_box_D-B",
+      "sop_id": "SOP05",
+      "episodes": 135,
+      "Initial_State_Distribution": {
+        "status": "completed",
+        "score": 0.0,
+        "valid_episodes": {
+          "parts_box": 0
+        },
+        "warnings": [
+          "类别 parts_box 在全部 episode 中均无有效检测，无法可靠评估"
+        ]
+      },
+      "Hand_Intervention": {
+        "verdicts": {
+          "NEEDS_REVIEW": 135
+        },
+        "event_count": 0,
+        "confirmed_event_count": 0
+      },
+      "Progress_Stagnation_Attribution": {
+        "episodes_with_regression": 58,
+        "episodes_with_stagnation": 10,
+        "visual_full_axis_completed": 14,
+        "visual_shared_interval_only": 121
+      },
+      "Initial_Placement_Assessment": {
+        "statuses": {
+          "missing_input": 135
+        },
+        "reason": "MCAP recordings do not contain /diversity_data or SOP nine-grid metadata"
+      }
+    }
+  ]
+}

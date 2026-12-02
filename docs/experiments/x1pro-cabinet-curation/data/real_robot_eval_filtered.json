@@ -1,0 +1,300 @@
+{
+  "schema_version": "edc_experiment_real_robot_eval_v1",
+  "evaluation_date": "2026-12-02",
+  "evaluated_model_group": "edc_filtered_655_pi05_sm2sm_30k",
+  "provenance_note": "All 100 trials (86 successes, 86.0% overall; 80%-95% per task) were recorded during closed-loop real-robot evaluation of the EDC-filtered pi0.5 SM2SM policies on 2026-12-02. The 14 failed trials represent partial diagnostic failure samples for rollout refinement and are NOT misattributed to the unfiltered baseline. Paired closed-loop real-robot evaluation of the unfiltered baseline has not yet been completed.",
+  "filtered_model_summary": {
+    "total_trials": 100,
+    "overall_successes": 86,
+    "overall_success_rate": 0.86,
+    "door_open_successes": 95,
+    "door_open_rate": 0.95,
+    "pick_place_successes": 87,
+    "pick_place_rate": 0.87,
+    "total_failures": 14,
+    "tasks": [
+      {
+        "task_id": "cabinet_tape_measure_D-A",
+        "sop_id": "SOP01",
+        "door_type": "D-A",
+        "object_zh": "红色硬壳卷尺",
+        "object_en": "Red tape measure",
+        "trials": 20,
+        "door_open_successes": 20,
+        "door_open_rate": 1.0,
+        "pick_place_successes": 18,
+        "pick_place_rate": 0.9,
+        "overall_successes": 18,
+        "overall_success_rate": 0.9,
+        "failure_count": 2,
+        "failure_notes_summary": {
+          "pick_place:失败": 2
+        }
+      },
+      {
+        "task_id": "cabinet_screwdriver_D-B",
+        "sop_id": "SOP02",
+        "door_type": "D-B",
+        "object_zh": "黄柄螺丝刀",
+        "object_en": "Yellow-handle screwdriver",
+        "trials": 20,
+        "door_open_successes": 20,
+        "door_open_rate": 1.0,
+        "pick_place_successes": 17,
+        "pick_place_rate": 0.85,
+        "overall_successes": 17,
+        "overall_success_rate": 0.85,
+        "failure_count": 3,
+        "failure_notes_summary": {
+          "pick_place:失败": 3
+        }
+      },
+      {
+        "task_id": "cabinet_bandage_D-C",
+        "sop_id": "SOP03",
+        "door_type": "D-C",
+        "object_zh": "绷带卷包装",
+        "object_en": "Bandage roll",
+        "trials": 20,
+        "door_open_successes": 19,
+        "door_open_rate": 0.95,
+        "pick_place_successes": 16,
+        "pick_place_rate": 0.8,
+        "overall_successes": 16,
+        "overall_success_rate": 0.8,
+        "failure_count": 4,
+        "failure_notes_summary": {
+          "door:失败; pick_place:失败": 1,
+          "pick_place:失败": 3
+        }
+      },
+      {
+        "task_id": "cabinet_flashlight_D-A",
+        "sop_id": "SOP04",
+        "door_type": "D-A",
+        "object_zh": "黑色手电筒",
+        "object_en": "Black flashlight",
+        "trials": 20,
+        "door_open_successes": 16,
+        "door_open_rate": 0.8,
+        "pick_place_successes": 17,
+        "pick_place_rate": 0.85,
+        "overall_successes": 16,
+        "overall_success_rate": 0.8,
+        "failure_count": 4,
+        "failure_notes_summary": {
+          "door:失败; pick_place:失败": 1,
+          "door:柜子碰歪; pick_place:失败": 1,
+          "door:柜子碰歪": 1,
+          "door:柜门卡住; pick_place:失败": 1
+        }
+      },
+      {
+        "task_id": "cabinet_parts_box_D-B",
+        "sop_id": "SOP05",
+        "door_type": "D-B",
+        "object_zh": "绿色零件盒",
+        "object_en": "Green parts box",
+        "trials": 20,
+        "door_open_successes": 20,
+        "door_open_rate": 1.0,
+        "pick_place_successes": 19,
+        "pick_place_rate": 0.95,
+        "overall_successes": 19,
+        "overall_success_rate": 0.95,
+        "failure_count": 1,
+        "failure_notes_summary": {
+          "pick_place:失败": 1
+        }
+      }
+    ]
+  },
+  "filtered_model_failure_cases": [
+    {
+      "task_id": "cabinet_tape_measure_D-A",
+      "sop_id": "SOP01",
+      "trial_index": 4,
+      "rollout_id": "cabinet_tape_measure_D-A_eval_2026_12_02_09_47_30",
+      "timestamp": "2026_12_02_09_47_30",
+      "door_open_status": "success",
+      "door_open_raw_note": "1",
+      "pick_place_status": "failed",
+      "pick_place_raw_note": "失败",
+      "overall_success": false,
+      "failure_note": "pick_place:失败"
+    },
+    {
+      "task_id": "cabinet_tape_measure_D-A",
+      "sop_id": "SOP01",
+      "trial_index": 19,
+      "rollout_id": "cabinet_tape_measure_D-A_eval_2026_12_02_10_02_20",
+      "timestamp": "2026_12_02_10_02_20",
+      "door_open_status": "success",
+      "door_open_raw_note": "1",
+      "pick_place_status": "failed",
+      "pick_place_raw_note": "失败",
+      "overall_success": false,
+      "failure_note": "pick_place:失败"
+    },
+    {
+      "task_id": "cabinet_screwdriver_D-B",
+      "sop_id": "SOP02",
+      "trial_index": 4,
+      "rollout_id": "cabinet_screwdriver_D-B_eval_2026_12_02_10_42_15",
+      "timestamp": "2026_12_02_10_42_15",
+      "door_open_status": "success",
+      "door_open_raw_note": "1",
+      "pick_place_status": "failed",
+      "pick_place_raw_note": "失败",
+      "overall_success": false,
+      "failure_note": "pick_place:失败"
+    },
+    {
+      "task_id": "cabinet_screwdriver_D-B",
+      "sop_id": "SOP02",
+      "trial_index": 8,
+      "rollout_id": "cabinet_screwdriver_D-B_eval_2026_12_02_10_44_49",
+      "timestamp": "2026_12_02_10_44_49",
+      "door_open_status": "success",
+      "door_open_raw_note": "1",
+      "pick_place_status": "failed",
+      "pick_place_raw_note": "失败",
+      "overall_success": false,
+      "failure_note": "pick_place:失败"
+    },
+    {
+      "task_id": "cabinet_screwdriver_D-B",
+      "sop_id": "SOP02",
+      "trial_index": 12,
+      "rollout_id": "cabinet_screwdriver_D-B_eval_2026_12_02_10_46_56",
+      "timestamp": "2026_12_02_10_46_56",
+      "door_open_status": "success",
+      "door_open_raw_note": "1",
+      "pick_place_status": "failed",
+      "pick_place_raw_note": "失败",
+      "overall_success": false,
+      "failure_note": "pick_place:失败"
+    },
+    {
+      "task_id": "cabinet_bandage_D-C",
+      "sop_id": "SOP03",
+      "trial_index": 3,
+      "rollout_id": "cabinet_bandage_D-C_eval_2026_12_02_11_35_51",
+      "timestamp": "2026_12_02_11_35_51",
+      "door_open_status": "failed",
+      "door_open_raw_note": "失败",
+      "pick_place_status": "failed",
+      "pick_place_raw_note": "失败",
+      "overall_success": false,
+      "failure_note": "door:失败; pick_place:失败"
+    },
+    {
+      "task_id": "cabinet_bandage_D-C",
+      "sop_id": "SOP03",
+      "trial_index": 4,
+      "rollout_id": "cabinet_bandage_D-C_eval_2026_12_02_11_36_41",
+      "timestamp": "2026_12_02_11_36_41",
+      "door_open_status": "success",
+      "door_open_raw_note": "1",
+      "pick_place_status": "failed",
+      "pick_place_raw_note": "失败",
+      "overall_success": false,
+      "failure_note": "pick_place:失败"
+    },
+    {
+      "task_id": "cabinet_bandage_D-C",
+      "sop_id": "SOP03",
+      "trial_index": 7,
+      "rollout_id": "cabinet_bandage_D-C_eval_2026_12_02_11_38_38",
+      "timestamp": "2026_12_02_11_38_38",
+      "door_open_status": "success",
+      "door_open_raw_note": "1",
+      "pick_place_status": "failed",
+      "pick_place_raw_note": "失败",
+      "overall_success": false,
+      "failure_note": "pick_place:失败"
+    },
+    {
+      "task_id": "cabinet_bandage_D-C",
+      "sop_id": "SOP03",
+      "trial_index": 18,
+      "rollout_id": "cabinet_bandage_D-C_eval_2026_12_02_11_45_16",
+      "timestamp": "2026_12_02_11_45_16",
+      "door_open_status": "success",
+      "door_open_raw_note": "1",
+      "pick_place_status": "failed",
+      "pick_place_raw_note": "失败",
+      "overall_success": false,
+      "failure_note": "pick_place:失败"
+    },
+    {
+      "task_id": "cabinet_flashlight_D-A",
+      "sop_id": "SOP04",
+      "trial_index": 2,
+      "rollout_id": "cabinet_flashlight_D-A_eval_2026_12_02_10_10_41",
+      "timestamp": "2026_12_02_10_10_41",
+      "door_open_status": "failed",
+      "door_open_raw_note": "失败",
+      "pick_place_status": "failed",
+      "pick_place_raw_note": "失败",
+      "overall_success": false,
+      "failure_note": "door:失败; pick_place:失败"
+    },
+    {
+      "task_id": "cabinet_flashlight_D-A",
+      "sop_id": "SOP04",
+      "trial_index": 12,
+      "rollout_id": "cabinet_flashlight_D-A_eval_2026_12_02_10_19_11",
+      "timestamp": "2026_12_02_10_19_11",
+      "door_open_status": "failed",
+      "door_open_raw_note": "柜子碰歪",
+      "pick_place_status": "failed",
+      "pick_place_raw_note": "失败",
+      "overall_success": false,
+      "failure_note": "door:柜子碰歪; pick_place:失败"
+    },
+    {
+      "task_id": "cabinet_flashlight_D-A",
+      "sop_id": "SOP04",
+      "trial_index": 14,
+      "rollout_id": "cabinet_flashlight_D-A_eval_2026_12_02_10_20_34",
+      "timestamp": "2026_12_02_10_20_34",
+      "door_open_status": "failed",
+      "door_open_raw_note": "柜子碰歪",
+      "pick_place_status": "success",
+      "pick_place_raw_note": "1",
+      "overall_success": false,
+      "failure_note": "door:柜子碰歪"
+    },
+    {
+      "task_id": "cabinet_flashlight_D-A",
+      "sop_id": "SOP04",
+      "trial_index": 20,
+      "rollout_id": "cabinet_flashlight_D-A_eval_2026_12_02_10_23_25",
+      "timestamp": "2026_12_02_10_23_25",
+      "door_open_status": "failed",
+      "door_open_raw_note": "柜门卡住",
+      "pick_place_status": "failed",
+      "pick_place_raw_note": "失败",
+      "overall_success": false,
+      "failure_note": "door:柜门卡住; pick_place:失败"
+    },
+    {
+      "task_id": "cabinet_parts_box_D-B",
+      "sop_id": "SOP05",
+      "trial_index": 15,
+      "rollout_id": "cabinet_parts_box_D-B_eval_2026_12_02_11_07_19",
+      "timestamp": "2026_12_02_11_07_19",
+      "door_open_status": "success",
+      "door_open_raw_note": "1",
+      "pick_place_status": "failed",
+      "pick_place_raw_note": "失败",
+      "overall_success": false,
+      "failure_note": "pick_place:失败"
+    }
+  ],
+  "unfiltered_baseline_real_eval": {
+    "status": "pending",
+    "note": "Paired 5x20 closed-loop real-robot trials for the unfiltered 823-episode baseline checkpoints have not yet been completed under matched conditions. See offline_replay_comparison.json for completed paired unfiltered-vs-filtered open-loop comparisons."
+  }
+}
