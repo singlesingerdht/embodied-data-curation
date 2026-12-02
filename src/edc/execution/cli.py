@@ -62,7 +62,8 @@ def main(argv=None):
     group = p.add_mutually_exclusive_group(required=True)
     group.add_argument('--robot', help='机器人 yaml 的路径，如 configs/robots/x1pro.yaml')
     group.add_argument('--profile', help='Robot yaml path')
-    p.add_argument('--jobs', type=int, help='Episodes run at the same time (default: 16)')
+    p.add_argument('--jobs', type=int, help='Episodes run at the same time (default: 16; 1 when GPU checks run)')
+    p.add_argument('--algorithm', action='append', help='Only these algorithms')
     p.add_argument('--output', help='Report file (default: <robot>_report_<time>.html)')
     p.add_argument('--keep', help='Keep the full run output of every episode under this new folder')
     p.add_argument('--tmp', help='Where temporary run folders go (default: system temp)')
@@ -129,7 +130,8 @@ def main(argv=None):
         elif args.command == 'batch':
             from edc.execution.batch import run_batch
             result = run_batch(args.inputs, profile=args.profile, robot=args.robot,
-                               jobs=args.jobs, output=args.output, keep=args.keep, tmp=args.tmp)
+                               jobs=args.jobs, output=args.output, keep=args.keep, tmp=args.tmp,
+                               algorithm_ids=args.algorithm)
             return 1 if result['failed'] else 0
         elif args.command == 'algorithms':
             from edc.algorithms.registry import algorithms
@@ -167,7 +169,11 @@ def run_one(args):
     profile = robot_path(args.robot) if args.robot else args.profile
     params = robot_settings(profile)[0] if profile else {}
     if args.algorithm:
-        params = {k: v for k, v in params.items() if k in args.algorithm}
+        selected_ids = set(args.algorithm)
+    else:
+        from edc.algorithms.registry import algorithms
+        selected_ids = {k for k, p in algorithms().plugins.items() if 'quality_cpu' in p.spec.presets}
+    params = {k: v for k, v in params.items() if k in selected_ids}
     if args.params:
         from pathlib import Path
         import yaml

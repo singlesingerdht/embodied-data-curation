@@ -76,7 +76,7 @@
 | [任务进度归因](src/edc/algorithms/task_value/algorithms/Progress_Stagnation_Attribution/README.zh-CN.md) | 三视角图片／视频、子任务、GRM 与物理反馈 → 进度曲线、回退／停滞归因与证据 | GRM、三视角时间映射、夹爪／负载／末端反馈与标定；复核视频可选 |
 | [人手干预检测](src/edc/algorithms/task_value/algorithms/Hand_Intervention/README.zh-CN.md) | 多路 RGB 与任务说明 → 人手入镜、接触或移动物体的时间段、确认／需复核结论与证据拼图 | 本地 Qwen3-VL、多视角时间映射 |
 
-人手干预检测使用本地 Qwen3-VL。首帧摆放检查遇到词表外的物体名时，可复用同一模型翻译。按[模型准备指南](docs/how-to/SCENE_MODELS.zh-CN.md)创建 `scene` 环境，将 [x1pro_mcap.yaml](configs/robots/x1pro_mcap.yaml) 复制为适用于数据的机器人配置，在 `checks` 中替换相机和模型路径，再用该环境的 `edc` 调用：
+人手干预检测使用本地 Qwen3-VL。首帧摆放检查遇到词表外的物体名时，可复用同一模型翻译。按[模型准备指南](docs/how-to/SCENE_MODELS.zh-CN.md)创建 `scene` 环境，将 [x1pro_mcap.yaml](configs/robots/x1pro_mcap.yaml) 复制为适用于数据的机器人配置，在 `checks` 中替换相机和模型路径（或通过 `EDC_MODEL_DIR` 指向已下载的模型目录），再用该环境的 `edc` 调用：
 
 ```bash
 /path/to/envs/scene/bin/edc run /path/to/episode.mcap \
@@ -166,6 +166,8 @@ hf download denght/edc-x1pro-cabinet-quality-demo \
 (cd "$DEMO_DIR" && sha256sum --check --ignore-missing SHA256SUMS)
 ```
 
+> 若需并列运行场景任务价值模型（`Initial_Placement_Assessment` / `Hand_Intervention`），按[模型准备指南](docs/how-to/SCENE_MODELS.zh-CN.md)配置好 `scene` 环境后，设置 `EDC_MODEL_DIR=/path/to/models` 再直接对 [`x1pro_mcap.yaml`](configs/robots/x1pro_mcap.yaml) 运行 `edc batch`，即可自动并列运行数据质量与场景价值算法并输出「数据质量 × 任务价值并列判定」报告。
+
 下载单个完整任务（例如 `cabinet_tape_measure_D-A`）只需将第一条 `--include` 改为 `--include 'data/cabinet_tape_measure_D-A/*'`；去掉所有 `--include` 参数即下载全部 823 条轨迹。[数据说明与完整教程](https://singlesingerdht.github.io/embodied-data-curation/tutorial/QUICKSTART.zh-CN.html#quickstart-zh-cn-data)
 
 **3. 运行质量检查并查看结果**
@@ -192,7 +194,7 @@ python "$DEMO_DIR/examples/run_quality.py" --dataset "$DEMO_DIR" \
 
 用浏览器打开 `./results/x1pro-sample/report.html` 查看各项检查的分数、判定、理由和证据（同目录保存 `report.json`；数据集自带的 `./edc-x1pro-cabinet-quality-demo/examples/report.html` 也提供了五类任务各一条的预生成示例报告）。上述单条样例 9 项 CPU 检查均完成，汇总判定为“建议保留”（`keep`）。[快速开始](https://singlesingerdht.github.io/embodied-data-curation/tutorial/QUICKSTART.zh-CN.html)
 
-**4. 导出选中数据（可选）**
+**5. 导出选中数据（可选）**
 
 根据 batch 的 `report.json`，默认只导出“建议保留”（`keep`）的数据，任选一种方式：
 

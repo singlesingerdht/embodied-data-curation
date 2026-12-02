@@ -129,6 +129,21 @@ class DataReader(ABC):
             raise ValueError("Reader must be opened before reading frames")
         yield from video_frames(self.materialize_image_channel(info, name))
 
+    def frames_at(self, name, indices):
+        """Read selected source-frame indices as RGB arrays; readers may optimize seeking."""
+        wanted = {int(index) for index in indices}
+        if not wanted:
+            return {}
+        last = max(wanted)
+        frames = {}
+        for frame in self.iter_frames(name):
+            index = frame['index']
+            if index in wanted:
+                frames[index] = frame['image']
+            if index >= last:
+                break
+        return frames
+
     # ── 按字段取数（Episode.read_signal 用） ──
 
     def read_field(self, info: DataInfo, name: str, field: str) -> Optional[np.ndarray]:

@@ -360,6 +360,11 @@ class Episode:
             raise ValueError(f'Image decoding not available: {channel}')
         return self._reader.image_storage(channel)
 
+    def frames_at(self, channel, indices):
+        """Read selected source frames; the container reader handles decoding and seeking."""
+        self.open()
+        return self._reader.frames_at(channel, indices)
+
     def iter_frames(self, channel):
         self.open()
         c = self.channels[channel]

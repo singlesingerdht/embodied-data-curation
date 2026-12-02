@@ -76,7 +76,7 @@ Select any of the four methods with `edc run --algorithm <ID>`. Each guide cover
 | [Progress attribution](src/edc/algorithms/task_value/algorithms/Progress_Stagnation_Attribution/README.md) | Three image/video views, subtasks, GRM and physical feedback → progress curves, regression/stagnation attribution and evidence | GRM, three-view time mappings, calibrated gripper/load/end-effector feedback; optional review video |
 | [Hand intervention detection](src/edc/algorithms/task_value/algorithms/Hand_Intervention/README.md) | Multi-view RGB and task text → intervals where a human hand enters, touches or moves objects, confirmed/needs-review verdicts and evidence sheets | Local Qwen3-VL and multi-view time mappings |
 
-Hand intervention uses a local Qwen3-VL model. Initial placement can reuse that model to translate unfamiliar object names. Follow the [model setup guide](docs/how-to/SCENE_MODELS.md) to create a `scene` environment. Copy [x1pro_mcap.yaml](configs/robots/x1pro_mcap.yaml) to a configuration appropriate for your data, replace cameras and model paths under `checks`, then invoke that environment's `edc`:
+Hand intervention uses a local Qwen3-VL model. Initial placement can reuse that model to translate unfamiliar object names. Follow the [model setup guide](docs/how-to/SCENE_MODELS.md) to create a `scene` environment. Copy [x1pro_mcap.yaml](configs/robots/x1pro_mcap.yaml) to a configuration appropriate for your data, replace cameras and model paths under `checks` (or set `EDC_MODEL_DIR` to the local model directory), then invoke that environment's `edc`:
 
 ```bash
 /path/to/envs/scene/bin/edc run /path/to/episode.mcap \
@@ -166,6 +166,8 @@ hf download denght/edc-x1pro-cabinet-quality-demo \
 (cd "$DEMO_DIR" && sha256sum --check --ignore-missing SHA256SUMS)
 ```
 
+> To run scene task-value models (`Initial_Placement_Assessment` / `Hand_Intervention`) in parallel, set up the `scene` environment per the [model setup guide](docs/how-to/SCENE_MODELS.md) and export `EDC_MODEL_DIR=/path/to/models` when running `edc batch` with [`x1pro_mcap.yaml`](configs/robots/x1pro_mcap.yaml) to output the combined `Data Quality × Task Value` report.
+
 To download one full task (e.g. `cabinet_tape_measure_D-A`) replace the first `--include` with `--include 'data/cabinet_tape_measure_D-A/*'`; omit all `--include` flags to download all 823 episodes. [Sample details and full tutorial](https://singlesingerdht.github.io/embodied-data-curation/tutorial/QUICKSTART.html#quickstart-data)
 
 **3. Run quality checks and view results**
@@ -192,7 +194,7 @@ python "$DEMO_DIR/examples/run_quality.py" --dataset "$DEMO_DIR" \
 
 Open `./results/x1pro-sample/report.html` in a browser (`report.json` is saved alongside it; `./edc-x1pro-cabinet-quality-demo/examples/report.html` also includes a pre-generated 5-episode sample report covering all five tasks). The single sample episode above completes all 9 CPU checks with aggregate judgment `keep`. [Quick Start](https://singlesingerdht.github.io/embodied-data-curation/tutorial/QUICKSTART.html)
 
-**4. Export selected data (optional)**
+**5. Export selected data (optional)**
 
 Export from the batch `report.json`; only records marked for retention (`keep`) are selected by default. Choose one mode:
 
