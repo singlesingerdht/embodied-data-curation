@@ -30,6 +30,7 @@
 ## 最新动态
 
 - **[2026/12]** 在 Hugging Face 公开发布演示数据集 [EDC X1 Pro 桌面开柜取物数据质量检查演示数据集](https://huggingface.co/datasets/denght/edc-x1pro-cabinet-quality-demo)（823 条 Quanta X1 Pro 原始 MCAP 轨迹，覆盖 5 项桌面开柜取物 SOP 任务，CC BY-NC 4.0），附带可直接运行的质检脚本与示例报告。
+- **[2026/12]** 新增策略价值算法 [RoboDrop](docs/reference/POLICY_VALUE.zh-CN.md)，使用 PI05 为逐条轨迹评分，按指定比例给出筛除建议。[论文](https://arxiv.org/abs/2609.10021)。
 - **[2026/11]** 新增任务价值算法[首帧摆放检查](docs/reference/VALUE_ALGORITHMS.zh-CN.md#initial-placement)，按 SOP 检查物体的初始位置。
 - **[2026/11]** 新增任务价值算法[人手干预检测](docs/reference/VALUE_ALGORITHMS.zh-CN.md#hand-intervention)，定位人手进入任务区及接触、移动物体的片段。
 - **[2026/11]** 新增[镜头污渍检测](docs/reference/ALGORITHMS.zh-CN.md#video-integrity)，识别镜头污渍，集成于视频完整性检查。
@@ -89,7 +90,15 @@
 
 ### 第三层 · 策略价值（`policy_value`）
 
-策略价值衡量一条示范对指定策略模型训练的贡献。**OpenPI Episode Shapley 即将推出。**
+[RoboDrop](docs/reference/POLICY_VALUE.zh-CN.md) 使用 PI05（π0.5）短期训练中的梯度相容性，为每条训练轨迹评分。显式配置训练／验证划分和筛除比例，HTML 展示模型、逐条分数、建议和按任务着色的散点图。
+
+```bash
+edc run /path/to/libero_10 --backend compat --algorithm RoboDrop \
+  --episode-id libero_10:0 --episode-id libero_10:157 --episode-id libero_10:367 \
+  --params /path/to/robodrop.yaml --output /path/to/results
+```
+
+[环境、模型下载和完整示例](docs/reference/POLICY_VALUE.zh-CN.md) · [参数模板](configs/algorithms/robodrop.yaml)
 
 ## 算法目录
 
@@ -101,7 +110,8 @@ src/edc/algorithms/
 │   ├── Initial_State_Distribution/
 │   ├── Progress_Stagnation_Attribution/
 │   └── Hand_Intervention/
-├── policy_value/algorithms/      # 策略价值（即将推出）
+├── policy_value/algorithms/
+│   └── RoboDrop/                  # PI05 策略价值
 ├── augmentation/algorithms/      # 数据增强扩展
 └── editing/algorithms/           # 数据编辑扩展
 ```

@@ -186,10 +186,10 @@ def sections(output, run_dir, report_dir, loaded):
             '<h3>逐条详情</h3>' + ''.join(details) + '</section>')
 
 
-def page(content, metadata):
+def page(content, metadata, *, title="任务价值评估报告"):
     return f'''<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1"><title>任务价值评估报告</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>{esc(title)}</title>
 <style>body{{background:#f3f6f8;color:#192d3d;font:15px/1.6 system-ui,sans-serif}}
 main{{max-width:1300px;margin:24px auto;padding:0 16px}}a{{color:#155f83}}
 .scroll{{overflow:auto}}table{{border-collapse:collapse;width:100%}}td,th{{padding:8px;text-align:left;border-bottom:1px solid #dce5eb}}
-{STYLE}</style></head><body><main><h1>任务价值评估报告</h1><p>运行：{esc(metadata['run_id'])}</p>{content}</main></body></html>'''
+{STYLE}</style></head><body><main><h1>{esc(title)}</h1><p>运行：{esc(metadata['run_id'])}</p>{content}</main></body></html>'''

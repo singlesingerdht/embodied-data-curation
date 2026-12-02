@@ -51,8 +51,9 @@ def check_release(root, dist):
                       if (reason := forbidden_reason(name)))
     # Discover owned implementations from source; every published method must
     # carry its callable entry, origin statement and user documentation.
-    value_root = root / 'src/edc/algorithms/task_value/algorithms'
-    expected = [p.parent.name for p in value_root.glob('*/algorithm.py')]
+    expected = [(category, p.parent.name)
+                for category in ('task_value', 'policy_value')
+                for p in (root / f'src/edc/algorithms/{category}/algorithms').glob('*/algorithm.py')]
     for archive in archives:
         if archive.suffix == '.whl':
             with zipfile.ZipFile(archive) as package:
@@ -60,9 +61,9 @@ def check_release(root, dist):
         else:
             with tarfile.open(archive, 'r:gz') as package:
                 names = package.getnames()
-        for method in expected:
+        for category, method in expected:
             for resource in ('algorithm.py', 'SOURCE.json', 'README.md', 'README.zh-CN.md'):
-                suffix = f'edc/algorithms/task_value/algorithms/{method}/{resource}'
+                suffix = f'edc/algorithms/{category}/algorithms/{method}/{resource}'
                 if not any(name.endswith('/' + suffix) or name == suffix for name in names):
                     errors.append(f'{archive.name}: missing built-in resource {method}/{resource}')
         errors.extend(f'{archive.name}: bundled model or data {name}' for name in names

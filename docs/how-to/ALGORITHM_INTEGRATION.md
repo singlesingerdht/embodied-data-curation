@@ -32,9 +32,9 @@ src/edc/algorithms/
 └── editing/algorithms/
 ```
 
-Use the category names in the table for both `AlgorithmSpec.category` and workflow stage `kind`. Update `quality` to `data_quality` and `value` to `task_value` in configurations and plugins before running them. Select methods by ID with `edc run --algorithm <ID>`. Reports can read historical run records directly.
+Use these names for `AlgorithmSpec.category`. Workflow stages currently support data_quality, task_value, augmentation and editing; policy_value runs independently through `edc run`. Update `quality` to `data_quality` and `value` to `task_value` in configurations and plugins before running them. Select methods by ID with `edc run --algorithm <ID>`. Reports can read historical run records directly.
 
-The nine data quality checks load in preset order. Task value discovery loads `plugin` from each `task_value/algorithms/<Algorithm_Name>/algorithm.py` and verifies its category and directory/ID match. The policy value directory is reserved for OpenPI Episode Shapley. Editing and augmentation use plugins. [Task value methods](../reference/VALUE_ALGORITHMS.md)
+The nine data quality checks load in preset order. Task value discovery loads `plugin` from each `task_value/algorithms/<Algorithm_Name>/algorithm.py` and verifies its category and directory/ID match. Policy value discovery also loads `policy_value/algorithms/<Algorithm_Name>/algorithm.py`; RoboDrop is available. Editing and augmentation use plugins. [Task value methods](../reference/VALUE_ALGORITHMS.md)
 
 Use `algorithm.py` for lightweight declarations and execution entry points. Organize computation
 in files such as `method.py`, `extractor.py` and `metrics.py` as needed. Include `README.md` and

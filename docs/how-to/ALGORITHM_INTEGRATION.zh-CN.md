@@ -30,9 +30,9 @@ src/edc/algorithms/
 └── editing/algorithms/
 ```
 
-注册算法的 `AlgorithmSpec.category` 和工作流阶段的 `kind` 使用表中的名称。新配置和插件须将 `quality` 改为 `data_quality`，将 `value` 改为 `task_value`。用 `edc run --algorithm <ID>` 按算法 ID 调用。历史运行记录可直接生成报告。
+注册算法的 `AlgorithmSpec.category` 使用表中的名称。工作流阶段当前支持 data_quality、task_value、augmentation 和 editing；policy_value 使用独立的 `edc run`。新配置和插件须将 `quality` 改为 `data_quality`，将 `value` 改为 `task_value`。用 `edc run --algorithm <ID>` 按算法 ID 调用。历史运行记录可直接生成报告。
 
-九项数据质量算法按质检预设的顺序加载。任务价值算法从 `task_value/algorithms/<算法名>/algorithm.py` 加载 `plugin`，并校验目录名、ID 和类别。策略价值目录为 OpenPI Episode Shapley 预留。增强和编辑通过插件接入。[任务价值算法说明](../reference/VALUE_ALGORITHMS.zh-CN.md)
+九项数据质量算法按质检预设的顺序加载。任务价值算法从 `task_value/algorithms/<算法名>/algorithm.py` 加载 `plugin`，并校验目录名、ID 和类别。策略价值同样从 `policy_value/algorithms/<算法名>/algorithm.py` 发现，当前提供 RoboDrop。增强和编辑通过插件接入。[任务价值算法说明](../reference/VALUE_ALGORITHMS.zh-CN.md)
 
 内置实现以 `algorithm.py` 提供轻量声明和执行入口，计算模块按实际需要组织为
 `method.py`、`extractor.py`、`metrics.py` 等文件。附上 `README.md` 和可追溯的 `SOURCE.json`，

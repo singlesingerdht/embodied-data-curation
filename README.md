@@ -30,6 +30,7 @@ See [From Quality Checks to Autonomous Data Curation](https://singlesingerdht.gi
 ## What's New
 
 - **[2026/12]** Published the public demo dataset [EDC X1 Pro Cabinet Retrieval Quality Demo](https://huggingface.co/datasets/denght/edc-x1pro-cabinet-quality-demo) on Hugging Face (823 Quanta X1 Pro MCAP episodes across 5 tabletop cabinet-retrieval SOP tasks, CC BY-NC 4.0) with ready-to-run quality check examples.
+- **[2026/12]** Added [RoboDrop](docs/reference/POLICY_VALUE.md) for PI05 policy value: per-episode gradient scores and percentage-based removal recommendations. [Paper](https://arxiv.org/abs/2609.10021).
 - **[2026/11]** Added [initial placement assessment](docs/reference/VALUE_ALGORITHMS.md#initial-placement), a task value algorithm that checks initial object positions against the SOP.
 - **[2026/11]** Added [hand intervention detection](docs/reference/VALUE_ALGORITHMS.md#hand-intervention), a task value algorithm that locates hands entering the task area and touching or moving objects.
 - **[2026/11]** Added [lens-smudge detection](docs/reference/ALGORITHMS.md#video-integrity), integrated into Video Integrity checks.
@@ -89,7 +90,15 @@ Open `report.html` for scores, judgments, completion status and reasons. Use `ca
 
 ### Layer 3 · Policy value (`policy_value`)
 
-Policy value measures a demonstration’s contribution to training a particular policy. **OpenPI Episode Shapley is coming soon.**
+[RoboDrop](docs/reference/POLICY_VALUE.md) scores demonstrations using gradient compatibility during a short PI05 (π0.5) run. Configure a train/validation split and removal percentage; HTML shows the model, per-episode scores, recommendations and task-colored scatter.
+
+```bash
+edc run /path/to/libero_10 --backend compat --algorithm RoboDrop \
+  --episode-id libero_10:0 --episode-id libero_10:157 --episode-id libero_10:367 \
+  --params /path/to/robodrop.yaml --output /path/to/results
+```
+
+[Environment, model downloads and complete example](docs/reference/POLICY_VALUE.md) · [Parameter template](configs/algorithms/robodrop.yaml)
 
 ## Algorithm directories
 
@@ -101,7 +110,8 @@ src/edc/algorithms/
 │   ├── Initial_State_Distribution/
 │   ├── Progress_Stagnation_Attribution/
 │   └── Hand_Intervention/
-├── policy_value/algorithms/      # policy value (coming soon)
+├── policy_value/algorithms/
+│   └── RoboDrop/                  # PI05 policy value
 ├── augmentation/algorithms/      # augmentation extensions
 └── editing/algorithms/           # editing extensions
 ```

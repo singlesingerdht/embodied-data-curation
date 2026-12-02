@@ -35,11 +35,12 @@ html_theme.sidebar_secondary.remove: true
 |---|---|---|
 | [Data Quality · 数据质量](reference/ALGORITHMS.zh-CN.md) | 检查记录是否完整、有效和同步 | 9 项质量算法 |
 | [Task Value · 任务价值](reference/VALUE_ALGORITHMS.zh-CN.md) | 评估任务表现与示教内容 | 首帧摆放、初始状态分布、任务进度归因、人手干预 |
-| [Policy Value · 策略价值](reference/POLICY_VALUE.zh-CN.md) | 评估数据对策略训练的贡献 | OpenPI Episode Shapley 即将推出 |
+| [Policy Value · 策略价值](reference/POLICY_VALUE.zh-CN.md) | 评估数据对策略训练的贡献 | RoboDrop · PI05 梯度相容性评分 |
 
 ## 最新动态
 
 - **[2026/12]** 在 Hugging Face 公开发布演示数据集 [EDC X1 Pro 桌面开柜取物数据质量检查演示数据集](https://huggingface.co/datasets/denght/edc-x1pro-cabinet-quality-demo)（823 条原始 MCAP 轨迹，5 项 SOP 任务，CC BY-NC 4.0），详见[快速开始](tutorial/QUICKSTART.zh-CN.md)。
+- **[2026/12]** 新增策略价值算法 [RoboDrop](reference/POLICY_VALUE.zh-CN.md)，使用 PI05 为逐条轨迹评分，按指定比例给出筛除建议。[论文](https://arxiv.org/abs/2609.10021)。
 - **[2026/11]** 新增任务价值算法[首帧摆放检查](reference/VALUE_ALGORITHMS.zh-CN.md#initial-placement)，按 SOP 检查物体的初始位置。
 - **[2026/11]** 新增任务价值算法[人手干预检测](reference/VALUE_ALGORITHMS.zh-CN.md#hand-intervention)，定位人手进入任务区及接触、移动物体的片段。
 - **[2026/11]** 新增[镜头污渍检测](reference/ALGORITHMS.zh-CN.md#video-integrity)，识别镜头污渍，集成于视频完整性检查。

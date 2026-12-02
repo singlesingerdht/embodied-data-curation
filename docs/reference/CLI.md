@@ -14,7 +14,7 @@
 | `edc robot urdf --robot <yaml> --data <数据1> [数据2]` | 核对 YAML 中 URDF 段的关节方向与坐标系 | [数据与机器人配置](../how-to/DATA_AND_ROBOT.zh-CN.md#urdf) |
 | `edc batch <输入...> --robot <yaml>` | 对每条轨迹运行已登记质量集合，生成一份 HTML | [算法运行](../how-to/RUN_AND_SELECT.zh-CN.md) |
 | `edc run <数据> --output <目录>` | 单份数据、完整输出目录；可指定算法 | [算法运行](../how-to/RUN_AND_SELECT.zh-CN.md) |
-| `edc algorithms` | 列出已注册的质量算法（内置与已安装） | [算法运行](../how-to/RUN_AND_SELECT.zh-CN.md) |
+| `edc algorithms` | 列出已注册算法及类别（内置与已安装） | [算法运行](../how-to/RUN_AND_SELECT.zh-CN.md) |
 | `edc regenerate <report.json> --output <目录>` | 按 batch 报告复制或链接选中数据 | [筛选与导出](../how-to/SELECTION.md) |
 | `edc workflow check <配置>` | 校验阶段顺序、方法与强制复检 | — |
 | `edc workflow run <配置> --output <目录>` | 执行配置的阶段并保存放行决定 | — |
@@ -96,3 +96,9 @@ EDC_PLUGINS=examples/plugins/algorithm/joint_jump edc algorithms
 ## edc env
 
 `edc env list`, `edc env plan`, `edc env create`, `edc env check`: [模型环境与依赖](MODEL_ENVIRONMENTS.zh-CN.md).
+
+## 精确选择和算法参数
+
+`edc run` 支持重复的 `--episode-id ID`，按稳定轨迹 ID 选择，不能和按序号的 `--episode` 混用。`--params FILE` 读取 JSON/YAML 的算法 ID → 参数映射，覆盖机器人 checks 的同名参数；其他参数保留。配置中不得包含未被 `--algorithm` 选择的算法。参数随运行配置保存。
+
+[PI05 RoboDrop 示例](POLICY_VALUE.zh-CN.md)

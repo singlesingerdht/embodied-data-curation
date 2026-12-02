@@ -12,7 +12,8 @@ def write_run_report(output, run_dir, quality, *, seconds, episode_seconds):
     metadata = require_schema(json.loads((run_dir / 'run.json').read_text(encoding='utf-8')), RUN)
     algorithm_ids = [a['id'] for a in metadata['algorithms'] if a['category'] in {'data_quality', 'quality'}]
     value_specs = [a for a in metadata['algorithms'] if a['category'] in {'task_value', 'value'}]
-    if not algorithm_ids and not value_specs:
+    policy_specs = [a for a in metadata['algorithms'] if a['category'] == 'policy_value']
+    if not algorithm_ids and not value_specs and not policy_specs:
         return None
     sources = {e['id']: e['source'] for e in metadata['dataset']['episodes']}
     bags = [{'name': row['episode'], 'source': sources[row['episode']],
@@ -25,13 +26,17 @@ def write_run_report(output, run_dir, quality, *, seconds, episode_seconds):
             'finished': f'{datetime.now():%Y-%m-%d %H:%M}', 'seconds': seconds, 'jobs': 1}
     html = page(bags, info, algorithm_ids=algorithm_ids, title='质检报告') if algorithm_ids else None
     report = run_dir / 'report.html'
-    if value_specs:
+    if value_specs or policy_specs:
         from edc.reporting import value
         loaded = value.load_records(output, run_dir, value_specs)
+        policy_loaded = value.load_records(output, run_dir, policy_specs)
         for destination in (report, output / 'report.html'):
-            content = value.sections(output, run_dir, destination.parent, loaded)
+            content = value.sections(output, run_dir, destination.parent, loaded) if loaded else ''
+            if policy_loaded:
+                from edc.reporting.policy import sections
+                content += sections(output, run_dir, destination.parent, policy_loaded)
             rendered = (html.replace('</style>', value.STYLE + '</style>', 1)
-                        .replace('</main>', content + '</main>', 1) if html else value.page(content, metadata))
+                        .replace('</main>', content + '</main>', 1) if html else value.page(content, metadata, title=("策略价值评估报告" if policy_specs and not value_specs else "价值评估报告" if policy_specs else "任务价值评估报告")))
             destination.write_text(rendered, encoding='utf-8')
     else:
         report.write_text(html, encoding='utf-8')

@@ -74,7 +74,10 @@ def main(argv=None):
     group.add_argument('--robot')
     p.add_argument('--output', required=True)
     p.add_argument('--algorithm', action='append', help='Only these algorithms')
-    p.add_argument('--episode', type=int, help='Only the k-th episode (0-based) found in the input')
+    p.add_argument('--params', help='JSON/YAML mapping algorithm IDs to parameters; overrides robot check parameters')
+    episodes = p.add_mutually_exclusive_group()
+    episodes.add_argument('--episode', type=int, help='Only the k-th episode (0-based) found in the input')
+    episodes.add_argument('--episode-id', action='append', help='Select an exact stable episode ID; repeat for multiple episodes')
     p.add_argument('--backend', choices=['auto', 'official', 'compat'], default='auto')
     p.add_argument('--no-html', action='store_true', help='Skip HTML generation; keep JSON results and evidence')
     p = sub.add_parser('regenerate', help='根据质检 JSON 报告筛选并重生成数据集（复制或软链接）')
@@ -165,7 +168,23 @@ def run_one(args):
     params = robot_settings(profile)[0] if profile else {}
     if args.algorithm:
         params = {k: v for k, v in params.items() if k in args.algorithm}
+    if args.params:
+        from pathlib import Path
+        import yaml
+        overrides = yaml.safe_load(Path(args.params).read_text(encoding='utf-8'))
+        if not isinstance(overrides, dict) or any(not isinstance(k, str) or not isinstance(v, dict)
+                                                 for k, v in overrides.items()):
+            raise ValueError('--params must map algorithm IDs to parameter objects')
+        if args.algorithm and set(overrides) - set(args.algorithm):
+            raise ValueError('--params contains an algorithm not selected by --algorithm')
+        params = {**params, **{k: {**params.get(k, {}), **v} for k, v in overrides.items()}}
     with open_dataset(args.input, profile=profile, backend=args.backend) as dataset:
+        if args.episode_id:
+            selected = set(args.episode_id)
+            episodes = list(dataset.iter_episodes())
+            if len(selected) != len(args.episode_id) or selected - {e.id for e in episodes}:
+                raise ValueError('--episode-id must contain unique IDs present in the dataset')
+            dataset._episodes = [e for e in episodes if e.id in selected]
         if args.episode is not None:
             episodes = list(dataset.iter_episodes())
             if not 0 <= args.episode < len(episodes):
