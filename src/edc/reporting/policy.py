@@ -5,7 +5,7 @@ from edc.execution.completeness import record_complete
 
 
 def sections(output, run_dir, report_dir, loaded):
-    blocks = ['<section class="policy-report"><h2>策略价值 · Policy Value</h2>']
+    blocks = ['<section class="policy-report" id="layer-policy-value"><h2>策略价值 · Policy Value</h2>']
     for spec, record, record_path in loaded:
         blocks.append(f'<h3>{esc(spec.get("name", spec["id"]))}</h3>')
         if record is None:

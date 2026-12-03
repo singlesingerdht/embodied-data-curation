@@ -10,11 +10,16 @@ from edc.schemas import RECORD, require_schema
 
 
 STYLE = """
+.layer-nav{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:#fff;border:1px solid #d7e2ea;border-radius:10px;padding:10px 14px;margin:0 0 18px}
+.layer-nav strong{font-size:13px;color:#526675;margin-right:4px}
+.layer-nav a{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;background:#eef5f9;color:#145675;font-size:13px;font-weight:600;text-decoration:none}
+.layer-nav a:hover{background:#dcecf5}
+.layer-nav .layer-badge{font-size:11px;font-weight:600;padding:1px 7px;border-radius:999px;background:#fff;color:#3d5668}
 .value-summary td{white-space:normal;overflow-wrap:anywhere}.value-summary small{display:block;color:#586c7c}
 .value-report details{background:white;border-radius:10px;padding:10px 16px;margin:8px 0}
-.value-report summary{cursor:pointer;font-weight:600}.value-report .chip{display:inline-block;padding:1px 8px;border-radius:5px;font-size:12px;font-weight:600}
-.value-report .ok{background:#e3f4ea;color:#1d6b3a}.value-report .warn{background:#fff2d6;color:#7a5200}
-.value-report .bad{background:#fde4e2;color:#9a2f2a}.value-report .na{background:#eef1f3;color:#66737d}
+.value-report summary{cursor:pointer;font-weight:600}.value-report .chip,.parallel-decision .chip{display:inline-block;padding:1px 8px;border-radius:5px;font-size:12px;font-weight:600}
+.value-report .ok,.parallel-decision .ok{background:#e3f4ea;color:#1d6b3a}.value-report .warn,.parallel-decision .warn{background:#fff2d6;color:#7a5200}
+.value-report .bad,.parallel-decision .bad{background:#fde4e2;color:#9a2f2a}.value-report .na,.parallel-decision .na{background:#eef1f3;color:#66737d}
 """
 STATUS = {'completed': '处理完成', 'processing_error': '处理失败',
           'missing_input': '缺少输入', 'missing_dependency': '缺少依赖',
@@ -178,7 +183,7 @@ def sections(output, run_dir, report_dir, loaded):
                        f'<p>{" · ".join(links)}</p></details>')
     rows = ['<tr><th>' + esc(obj) + '</th>' + ''.join('<td>' + '<hr>'.join(cells.get(ident, [])) + '</td>'
             for ident in columns) + '</tr>' for obj, cells in objects.items()]
-    return ('<section class="value-report"><h2>任务价值算法结果</h2><p>分数与判定沿用算法原始输出；未设通过阈值时不补造判定，'
+    return ('<section class="value-report" id="layer-task-value"><h2>任务价值算法结果</h2><p>分数与判定沿用算法原始输出；未设通过阈值时不补造判定，'
             '评估未完成不等于数据不合格。详细指标、图表和证据见完整结果。</p>'
             '<h3>逐条一览</h3><div class="scroll"><table class="value-summary"><thead><tr><th>数据</th>' +
             ''.join(f'<th>{esc(name)}</th>' for name in columns.values()) +

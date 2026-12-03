@@ -208,3 +208,50 @@ def test_historical_mixed_run_can_render_both_categories(tmp_path):
     html = render(output, root, mixed=True)
     assert '质检报告' in html and '任务价值算法结果' in html and '原生分数：42' in html
     assert (run_file.read_bytes(), records.read_bytes()) == original
+
+
+def test_three_layer_report_surfaces_policy_value_in_top_nav_and_summary(tmp_path):
+    output, root, _, _ = setup_run(tmp_path, [{'assessment_complete': True, 'verdict': 'PASS'}], mixed=True)
+    run_file = root / 'run.json'
+    metadata = json.loads(run_file.read_text())
+    metadata['algorithms'].append({
+        'id': 'RoboDrop',
+        'name': 'RoboDrop · PI05 policy value',
+        'category': 'policy_value',
+        'scope': 'dataset',
+        'version': '1.0.0',
+    })
+    run_file.write_text(json.dumps(metadata))
+    policy_dir = root / 'RoboDrop'
+    policy_dir.mkdir(parents=True, exist_ok=True)
+    policy_rec = {
+        'schema_version': 'edc_record_v1',
+        'run_id': 'test',
+        'algorithm': {'id': 'RoboDrop', 'version': '1.0.0', 'category': 'policy_value'},
+        'object': {'type': 'dataset', 'id': 'test-dataset', 'source': '/tmp/dataset'},
+        'status': 'completed',
+        'scope_complete': True,
+        'result': {'reports': [{
+            'assessment_complete': True,
+            'model': 'PI05',
+            'drop_percent': 0,
+            'episodes': [{
+                'episode_id': 'ep',
+                'task': 'pick cup',
+                'score': 0.3125,
+                'sample_coverage': 1.0,
+                'recommendation': 'retain_candidate',
+            }],
+        }]},
+        'artifacts': [],
+    }
+    (policy_dir / 'records.jsonl').write_text(json.dumps(policy_rec) + '\n', encoding='utf-8')
+
+    html = render(output, root, mixed=True)
+    assert 'class="layer-nav"' in html
+    assert 'href="#layer-quality"' in html
+    assert 'href="#layer-task-value"' in html
+    assert 'href="#layer-policy-value"' in html
+    assert '<th>策略价值层</th>' in html
+    assert 'RoboDrop：0.3125 · 覆盖 100.0%' in html
+    assert 'id="layer-policy-value"' in html
