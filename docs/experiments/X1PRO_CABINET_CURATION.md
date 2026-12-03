@@ -114,16 +114,9 @@ On 2026-12-02, each of the five EDC-filtered policies was evaluated over 20 cons
 In trial #14 of `cabinet_flashlight_D-A`, the cabinet shifted during door opening while the subsequent pick-and-place still succeeded; under strict end-to-end scoring this counts as door-open failed, pick-and-place succeeded, and overall failed (hence 85% pick-and-place vs. 80% overall).
 :::
 
-### Diagnostic Keyframe Collage (14/100, for Rollout Refinement)
+### Diagnostic Failure Summary (14/100, for Rollout Refinement)
 
-Alongside the 86.0% (80%–95% per task) real-robot success rate, the remaining 14 failed trials are preserved as partial diagnostic samples for targeted rollout improvement (head-camera keyframes sampled at 15% / 50% / 85% along `container/playback` time strictly for visual inspection, never used to assert acquisition sync):
-
-<figure>
-  <a href="../_static/experiments/x1pro-cabinet-curation/failed_rollouts_collage.jpg" target="_blank" rel="noopener">
-    <img src="../_static/experiments/x1pro-cabinet-curation/failed_rollouts_collage.jpg" alt="14 diagnostic failure rollout keyframes collage (2x7 grid, 15%/50%/85% progress frames)" style="width:100%; border-radius:8px; border:1px solid #d9e2ec;">
-  </a>
-  <figcaption>Click to view full resolution (1920×1442). All 14 samples are partial failure cases from the 2026-12-02 filtered-policy evaluation (86.0% overall success).</figcaption>
-</figure>
+Alongside the 86.0% (80%–95% per task) real-robot success rate, the remaining 14 failed trials are summarized below as structured diagnostics for targeted rollout improvement:
 
 | # | Task ID | Trial | Desensitized rollout ID | Door-open stage | Pick & place stage | Attribution note |
 |---:|---|---:|---|---|---|---|

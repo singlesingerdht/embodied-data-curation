@@ -118,3 +118,18 @@ def test_actual_problem_location_and_missing_input_reason_remain_visible():
     html = render([reviewed, unavailable])
     assert reason in html and '缺少采集时间' in html
     assert '建议复核' in html and '记录与采集时间差' not in html
+
+
+def test_batch_page_renders_dynamic_svg_donut_charts():
+    info = {'robot': 'test_bot', 'inputs': 'demo', 'profile': 'test.yaml',
+            'finished': '2026-12-03 14:00', 'seconds': 2, 'jobs': 1}
+    keep_bag = {'name': 'ep_ok.mcap', 'source': 'ep_ok.mcap', 'decision': 'keep', 'seconds': 1,
+                'algos': {'Check_Timestamp': AlgorithmResult('Check_Timestamp', [Item('本条', verdict='PASS')]).to_dict()}}
+    excl_bag = {'name': 'ep_bad.mcap', 'source': 'ep_bad.mcap', 'decision': 'exclude', 'seconds': 1,
+                'algos': {'Check_Timestamp': AlgorithmResult('Check_Timestamp', [Item('本条', verdict='EXCLUDE', reason='断档')]).to_dict()}}
+    html_mixed = page([keep_bag, excl_bag], info, algorithm_ids=['Check_Timestamp'])
+    assert 'class="charts"' in html_mixed and '<svg class="donut"' in html_mixed
+    assert '2 条' in html_mixed and '含建议排除项：1（50.0%）' in html_mixed and '建议保留：1（50.0%）' in html_mixed
+    assert '1 项' in html_mixed
+    html_clean = page([keep_bag], info, algorithm_ids=['Check_Timestamp'])
+    assert '1 条' in html_clean and '0 异常' in html_clean and '全部检查项均无异常' in html_clean

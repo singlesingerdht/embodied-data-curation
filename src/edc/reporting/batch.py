@@ -1,5 +1,6 @@
 """多条 episode 汇成一页 HTML 报告。只展示统一结果（edc.algorithms.base），自己不做任何判断。"""
 import json
+import math
 from collections import Counter
 from pathlib import Path
 
@@ -156,6 +157,98 @@ def _decision_chip(decision):
     return f'<span class="chip {tone}" title="{esc(meaning)}">{esc(word)}</span>'
 
 
+_TONE_COLOR = {'ok': '#3b9b5e', 'warn': '#d89b1a', 'bad': '#d0524a', 'fix': '#8b5cc4', 'info': '#5b86bd', 'na': '#9aa5b1'}
+_ALGO_PALETTE = ('#d0524a', '#e07a3d', '#d89b1a', '#5b86bd', '#8b5cc4', '#66737d')
+
+
+def _svg_donut(slices, center_big, center_small, *, size=152, thickness=24):
+    total = sum(v for _, v, _ in slices)
+    r = (size - thickness) / 2
+    cx = cy = size / 2
+    circ = 2 * math.pi * r
+    offset = 0.0
+    segs = []
+    if total > 0:
+        for label, val, color in slices:
+            if val <= 0:
+                continue
+            frac = val / total
+            dash = frac * circ
+            segs.append(
+                f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r:.1f}" fill="none" stroke="{color}" '
+                f'stroke-width="{thickness}" stroke-dasharray="{dash:.2f} {circ - dash:.2f}" '
+                f'stroke-dashoffset="{-offset:.2f}" transform="rotate(-90 {cx:.1f} {cy:.1f})">'
+                f'<title>{esc(label)}：{val}（{frac * 100:.1f}%）</title></circle>'
+            )
+            offset += dash
+    else:
+        segs.append(
+            f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r:.1f}" fill="none" stroke="#3b9b5e" stroke-width="{thickness}"/>'
+        )
+    return (
+        f'<svg class="donut" width="{size}" height="{size}" viewBox="0 0 {size} {size}" role="img" '
+        f'aria-label="{esc(center_big)} {esc(center_small)}">'
+        f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r:.1f}" fill="none" stroke="#e9eff3" stroke-width="{thickness}"/>'
+        + ''.join(segs)
+        + f'<text x="{cx:.1f}" y="{cy - 2:.1f}" text-anchor="middle" font-size="18" font-weight="700" fill="#192d3d">{esc(center_big)}</text>'
+        + f'<text x="{cx:.1f}" y="{cy + 15:.1f}" text-anchor="middle" font-size="11" fill="#586c7c">{esc(center_small)}</text>'
+        + '</svg>'
+    )
+
+
+def _chart_legend(slices):
+    total = sum(v for _, v, _ in slices)
+    if not total:
+        return '<ul class="chart-legend"><li><span class="dot" style="background:#3b9b5e"></span>全部检查项均无异常</li></ul>'
+    items = []
+    for label, val, color in slices:
+        if val <= 0:
+            continue
+        pct = val / total * 100
+        items.append(
+            f'<li><span class="dot" style="background:{color}"></span>'
+            f'<span class="lbl">{esc(label)}</span>'
+            f'<span class="val"><b>{val}</b>（{pct:.1f}%）</span></li>'
+        )
+    return '<ul class="chart-legend">' + ''.join(items) + '</ul>'
+
+
+def _summary_charts(total_bags, decisions, algos, issues, names):
+    if not total_bags:
+        return ''
+    dec_slices = [
+        (DECISION[d][0], decisions[d], _TONE_COLOR.get(DECISION[d][1], '#9aa5b1'))
+        for d in DECISION if decisions[d]
+    ]
+    algo_counts = sorted(
+        ((names.get(a, a), len(issues[a])) for a in algos if issues[a]),
+        key=lambda item: (-item[1], item[0]),
+    )
+    if len(algo_counts) > 5:
+        head = algo_counts[:5]
+        other = sum(n for _, n in algo_counts[5:])
+        algo_counts = head + [('其他算法', other)]
+    algo_slices = [
+        (label, count, _ALGO_PALETTE[idx % len(_ALGO_PALETTE)])
+        for idx, (label, count) in enumerate(algo_counts)
+    ]
+    issue_total = sum(c for _, c in algo_counts)
+    return (
+        '<div class="charts">'
+        '<div class="chart-card"><h3>结论占比分布</h3>'
+        '<div class="chart-body">'
+        f'{_svg_donut(dec_slices, f"{total_bags} 条", "评估总数")}'
+        f'{_chart_legend(dec_slices)}'
+        '</div></div>'
+        '<div class="chart-card"><h3>问题检出算法分布 <span class="muted">（排除 / 复核 / 可救 / 失败）</span></h3>'
+        '<div class="chart-body">'
+        f'{_svg_donut(algo_slices, f"{issue_total} 项" if issue_total else "0 异常", "问题命中" if issue_total else "全部通过")}'
+        f'{_chart_legend(algo_slices)}'
+        '</div></div>'
+        '</div>'
+    )
+
+
 def page(bags, info, *, algorithm_ids=None, title='批量质检报告'):
     rank = list(DECISION)
     bags = sorted(bags, key=lambda b: (rank.index(b['decision']) if b['decision'] in rank else 9, b['name']))
@@ -261,6 +354,7 @@ def page(bags, info, *, algorithm_ids=None, title='批量质检报告'):
         )
     parallel_note = ('数据质量层与任务价值层并列判定：两层全部通过才建议保留，任一层含排除项整条即为“含建议排除项”。'
                      if has_value else '')
+    charts_html = _summary_charts(len(bags), decisions, algos, issues, names)
     return f'''<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>{esc(title)} · {esc(info['robot'])}</title><style>
 body{{margin:0;background:#f3f6f8;color:#192d3d;font:14px/1.6 system-ui,"Microsoft YaHei",sans-serif}}
@@ -269,6 +363,14 @@ main{{max-width:1400px;margin:24px auto;padding:0 16px}}h1{{margin:0 0 4px}}h2{{
 .box ul{{margin:4px 0;padding-left:18px}}.cards{{display:flex;gap:12px;flex-wrap:wrap}}
 .card{{background:#fff;border-radius:10px;padding:12px 16px;border-left:5px solid;min-width:200px;flex:1}}
 .card strong{{font-size:28px;margin-right:8px}}.card small{{display:block;color:#586c7c}}
+.charts{{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;margin-top:12px}}
+.chart-card{{background:#fff;border-radius:10px;padding:14px 18px}}
+.chart-card h3{{margin:0 0 10px;font-size:15px}}
+.chart-body{{display:flex;align-items:center;gap:16px;flex-wrap:wrap}}
+.donut{{flex-shrink:0}}.chart-legend{{list-style:none;margin:0;padding:0;flex:1;min-width:160px;font-size:13px}}
+.chart-legend li{{display:flex;align-items:center;gap:7px;margin:5px 0}}
+.chart-legend .dot{{width:10px;height:10px;border-radius:3px;flex-shrink:0}}
+.chart-legend .lbl{{flex:1}}.chart-legend .val{{white-space:nowrap;color:#586c7c}}
 .scroll{{overflow-x:auto;background:#fff;border-radius:10px}}table{{border-collapse:collapse;width:100%}}
 td,th{{padding:6px 8px;border-bottom:1px solid #e3eaef;text-align:left;vertical-align:top}}
 .scroll td,.scroll th{{white-space:nowrap}}thead th{{background:#eef3f6;position:sticky;top:0}}tbody th{{font-weight:500}}
@@ -290,7 +392,7 @@ pre{{white-space:pre-wrap;background:#f4f6f8;padding:10px;font-size:12px}}
 <span class="muted">每个算法对每一项（一条手臂、一路相机、一个字段）给出 通过／复核／可救／排除 之一，没法检查的写明原因。
 表格格子显示该算法最差的一项。整条的结论：有“排除”就是“含建议排除项”；否则有“可救”就是“可救”；
 否则有“复核”就是“建议复核”；其余是“建议保留”。“不适用”不影响结论。{parallel_note}</span></div>
-<h2>整体结论</h2><div class="cards">{cards}</div>
+<h2>整体结论</h2><div class="cards">{cards}</div>{charts_html}
 <h2>逐条一览 <span class="muted">点名字看该条详情，鼠标停在格子上看原因</span></h2>
 <div class="scroll"><table><thead><tr><th>数据</th>{head}</tr></thead><tbody>{''.join(rows)}</tbody></table></div>
 {value_section}

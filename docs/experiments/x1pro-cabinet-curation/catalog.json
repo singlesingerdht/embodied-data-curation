@@ -1,7 +1,7 @@
 {
   "schema_version": "edc_experiment_catalog_v1",
   "experiment_id": "x1pro-cabinet-curation-202612",
-  "generated_at": "2026-12-02T13:46:29.286109+00:00",
+  "generated_at": "2026-12-03T06:17:33.865466+00:00",
   "dataset_ref": {
     "huggingface_repo": "denght/edc-x1pro-cabinet-quality-demo",
     "revision": "cb0a906f90e0f69221bb06f083972059b308e54a",
@@ -56,37 +56,32 @@
     {
       "role": "overview_html",
       "path": "docs/_static/experiments/x1pro-cabinet-curation/index.html",
-      "sha256": "7efac3403ea4c307de85a163cfa6354e774ff0d9b075a3f6301107d4c89482f1"
-    },
-    {
-      "role": "failed_rollouts_collage",
-      "path": "docs/_static/experiments/x1pro-cabinet-curation/failed_rollouts_collage.jpg",
-      "sha256": "d6364773e9906f10d3ada3102242adf091c4ec0cd4a651c54c90f82d64ff04d0"
+      "sha256": "3c985d655b08d1ef4927aaf5ebd3c750071781ba3d85bc79a6a538bb6337967c"
     },
     {
       "role": "task_report_html:cabinet_tape_measure_D-A",
       "path": "docs/_static/experiments/x1pro-cabinet-curation/cabinet_tape_measure_D-A.report.html",
-      "sha256": "6e50453c3d4a3900a4e31956be3126d6057b01f20819453b9084ac6d3a9279d7"
+      "sha256": "5682e484d61968874e65419e04eefe4ba165b3f47ab9e41b41706540fec1dd7a"
     },
     {
       "role": "task_report_html:cabinet_screwdriver_D-B",
       "path": "docs/_static/experiments/x1pro-cabinet-curation/cabinet_screwdriver_D-B.report.html",
-      "sha256": "41e6bfb2be7f97f55df184aade4dd000b9a1c0c748332e4b2318d00448ed2fe1"
+      "sha256": "66b434b34e84d44e6c703f4f8bfa4ce25bcb9e4d37e8be19c7545b89431d2fbb"
     },
     {
       "role": "task_report_html:cabinet_bandage_D-C",
       "path": "docs/_static/experiments/x1pro-cabinet-curation/cabinet_bandage_D-C.report.html",
-      "sha256": "70186c5a05fd6da8b84ec5c95df71c0ce070efa3108207bb5fdef8970a90e876"
+      "sha256": "dd0540a8d0f99c18fed3d6e7c78b7e1cb0d24a48bf030411e7d60b9947eb25bf"
     },
     {
       "role": "task_report_html:cabinet_flashlight_D-A",
       "path": "docs/_static/experiments/x1pro-cabinet-curation/cabinet_flashlight_D-A.report.html",
-      "sha256": "7ecc1069db9104b583eda51ee34a675502ca92bb5d5fe9a9f8a6647703b24fb4"
+      "sha256": "d10e929dab26ed9faa50ccb67ff62d2487e8928507b3954d13dc3c90af50867e"
     },
     {
       "role": "task_report_html:cabinet_parts_box_D-B",
       "path": "docs/_static/experiments/x1pro-cabinet-curation/cabinet_parts_box_D-B.report.html",
-      "sha256": "0cfb5005005c11afff97051a3dbe2628d84f9a57da4c18cb6b42d431e49ce654"
+      "sha256": "2bf1ecc5ae124f382c411cb9c0ed7c4d6ea650cedf790b08bb4dba0f73792fae"
     }
   ],
   "task_html_reports": [
@@ -105,8 +100,8 @@
       },
       "static_path": "docs/_static/experiments/x1pro-cabinet-curation/cabinet_tape_measure_D-A.report.html",
       "relative_href": "cabinet_tape_measure_D-A.report.html",
-      "size_bytes": 1500060,
-      "sha256": "6e50453c3d4a3900a4e31956be3126d6057b01f20819453b9084ac6d3a9279d7"
+      "size_bytes": 1504455,
+      "sha256": "5682e484d61968874e65419e04eefe4ba165b3f47ab9e41b41706540fec1dd7a"
     },
     {
       "task_id": "cabinet_screwdriver_D-B",
@@ -123,8 +118,8 @@
       },
       "static_path": "docs/_static/experiments/x1pro-cabinet-curation/cabinet_screwdriver_D-B.report.html",
       "relative_href": "cabinet_screwdriver_D-B.report.html",
-      "size_bytes": 2068458,
-      "sha256": "41e6bfb2be7f97f55df184aade4dd000b9a1c0c748332e4b2318d00448ed2fe1"
+      "size_bytes": 2073228,
+      "sha256": "66b434b34e84d44e6c703f4f8bfa4ce25bcb9e4d37e8be19c7545b89431d2fbb"
     },
     {
       "task_id": "cabinet_bandage_D-C",
@@ -141,8 +136,8 @@
       },
       "static_path": "docs/_static/experiments/x1pro-cabinet-curation/cabinet_bandage_D-C.report.html",
       "relative_href": "cabinet_bandage_D-C.report.html",
-      "size_bytes": 1413843,
-      "sha256": "70186c5a05fd6da8b84ec5c95df71c0ce070efa3108207bb5fdef8970a90e876"
+      "size_bytes": 1418238,
+      "sha256": "dd0540a8d0f99c18fed3d6e7c78b7e1cb0d24a48bf030411e7d60b9947eb25bf"
     },
     {
       "task_id": "cabinet_flashlight_D-A",
@@ -159,8 +154,8 @@
       },
       "static_path": "docs/_static/experiments/x1pro-cabinet-curation/cabinet_flashlight_D-A.report.html",
       "relative_href": "cabinet_flashlight_D-A.report.html",
-      "size_bytes": 1319643,
-      "sha256": "7ecc1069db9104b583eda51ee34a675502ca92bb5d5fe9a9f8a6647703b24fb4"
+      "size_bytes": 1324029,
+      "sha256": "d10e929dab26ed9faa50ccb67ff62d2487e8928507b3954d13dc3c90af50867e"
     },
     {
       "task_id": "cabinet_parts_box_D-B",
@@ -177,8 +172,8 @@
       },
       "static_path": "docs/_static/experiments/x1pro-cabinet-curation/cabinet_parts_box_D-B.report.html",
       "relative_href": "cabinet_parts_box_D-B.report.html",
-      "size_bytes": 1115458,
-      "sha256": "0cfb5005005c11afff97051a3dbe2628d84f9a57da4c18cb6b42d431e49ce654"
+      "size_bytes": 1119840,
+      "sha256": "2bf1ecc5ae124f382c411cb9c0ed7c4d6ea650cedf790b08bb4dba0f73792fae"
     }
   ],
   "edc_task_value_commit": "4b19120ecb57d0afe0fd98c7b59477751d839b3b"

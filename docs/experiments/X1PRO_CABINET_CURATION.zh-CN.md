@@ -114,16 +114,9 @@
 `cabinet_flashlight_D-A` 第 14 轮出现「柜子碰歪」但后续仍完成了目标取放，按严格端到端口径计为「开门失败、取放成功、整体失败」，因此该任务取放成功率为 85%（17/20）、整体成功率为 80%（16/20）。
 :::
 
-### 局部失败样本关键帧抽检（14/100，用于 rollout 改进定位）
+### 局部失败样本归因汇总（14/100，用于 rollout 改进定位）
 
-在 86.0%（各任务 80%–95%）整体成功率下，其余 14 条失败轨迹作为局部诊断样本保留，用于针对性指导下一轮 rollout 优化与数据增补（关键帧按容器播放时间 `container/playback` 抽取 15% / 50% / 85% 进度帧，仅作视觉归因，不用于采集同步结论）：
-
-<figure>
-  <a href="../_static/experiments/x1pro-cabinet-curation/failed_rollouts_collage.jpg" target="_blank" rel="noopener">
-    <img src="../_static/experiments/x1pro-cabinet-curation/failed_rollouts_collage.jpg" alt="筛后模型实机评测 14 条局部失败诊断样本关键帧拼图（2×7 网格，每条含 15%/50%/85% 时刻）" style="width:100%; border-radius:8px; border:1px solid #d9e2ec;">
-  </a>
-  <figcaption>点击图片查看原图（1920×1442）。14 条样本均来自 2026-12-02 筛后模型 5×20 实机测试（86% 整体成功率下的局部失败案例）。</figcaption>
-</figure>
+在 86.0%（各任务 80%–95%）整体成功率下，其余 14 条失败轨迹的结构化归因记录如下，用于针对性指导下一轮 rollout 优化与数据增补：
 
 | # | 任务 ID | 轮次 | 脱敏评测编号 | 开门阶段 | 取放阶段 | 归因备注 |
 |---:|---|---:|---|---|---|---|
