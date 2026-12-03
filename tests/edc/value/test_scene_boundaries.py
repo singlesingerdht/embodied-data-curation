@@ -124,24 +124,27 @@ def test_unknown_time_retains_mapping_without_inventing_seconds(tmp_path):
     assert frames == {} and not mapping['coverage_complete']
 
 
-@pytest.mark.parametrize('objects,alarm,expected,complete', [
-    ([{'field': 'cup', 'sop_cell': '中上', 'result': '没找到'}], False, 'NEEDS_REVIEW', False),
-    ([{'field': 'cup', 'sop_cell': '中上', 'result': '不判'}], False, 'NEEDS_REVIEW', False),
-    ([], False, 'NEEDS_REVIEW', False),
-    (None, False, 'NEEDS_REVIEW', False),
-    ([{'field': 'cup', 'result': '通过', 'cells_off': 1}], False, 'PASS', True),
-    ([{'field': 'cup', 'sop_cell': '中上', 'actual_cell': '中下', 'result': '报警', 'cells_off': 2},
-      {'field': 'bowl', 'result': '没找到'}], True, 'FAIL', False),
+@pytest.mark.parametrize('entries,expected,complete', [
+    # 只判位置：没找到、不判的物体记进 coverage，不改结论（S08 不做缺失检测）
+    ([{'field': 'cup', 'sop_cell': '中上', 'result': '没找到'}], 'PASS', False),
+    ([{'field': 'cup', 'sop_cell': '中上', 'result': '不判'}], 'PASS', False),
+    ([], 'PASS', False),
+    (None, 'NEEDS_REVIEW', False),
+    ([{'field': 'cup', 'sop_cell': '中上', 'actual_cell': '中上', 'result': '通过', 'cells_off': 0}], 'PASS', True),
+    ([{'field': 'cup', 'sop_cell': '中上', 'actual_cell': '中下', 'result': '位置不符', 'cells_off': 2},
+      {'field': 'bowl', 'sop_cell': '中上', 'result': '没找到'}], 'FAIL', False),
 ])
-def test_placement_required_object_coverage(tmp_path, monkeypatch, objects, alarm, expected, complete):
+def test_placement_required_object_coverage(tmp_path, monkeypatch, entries, expected, complete):
     ep = episode(tmp_path, {'head': [0, 1]}); ep.metadata['diversity'] = {'cup': '中上'}
     monkeypatch.setattr(placement, 'save_provenance', lambda *a, **kw: {})
     monkeypatch.setattr(names, 'lookup', lambda *a, **kw: {})
     monkeypatch.setattr(method, 'models', lambda *a: None)
-    monkeypatch.setattr(method, 'check', lambda *a: (objects, alarm))
-    params = resolve_parameters(placement.plugin.spec, {'channel': 'head', 'detector': 'unused', 'segmenter': 'unused'})
-    result = placement.plugin.run(NS(episode=ep, workdir=tmp_path), params)
-    assert result['verdict'] == expected and result['assessment_complete'] is complete
+    monkeypatch.setattr(method, 'draw', lambda *a, **kw: None)
+    monkeypatch.setattr(method, 'check', lambda *a: (None if entries is None else {'notes': []}, entries))
+    params = resolve_parameters(placement.plugin.spec, {'channel': 'head', 'detector': 'unused', 'segmenter': 'unused',
+                                                        'model': 'unused'})
+    s08, s19 = placement.plugin.run(NS(episode=ep, workdir=tmp_path), params)
+    assert s08['sow'] == 'S08' and s08['verdict'] == expected and s08['assessment_complete'] is complete
 
 
 def test_vocabulary_never_writes_installation(tmp_path, monkeypatch):
