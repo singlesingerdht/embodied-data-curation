@@ -56,7 +56,7 @@
     {
       "role": "overview_html",
       "path": "docs/_static/experiments/x1pro-cabinet-curation/index.html",
-      "sha256": "0d0914674998ea7ac30293a89fa357ebc9ecd7c50e8fb1d6b3115057442affb4"
+      "sha256": "7efac3403ea4c307de85a163cfa6354e774ff0d9b075a3f6301107d4c89482f1"
     },
     {
       "role": "failed_rollouts_collage",

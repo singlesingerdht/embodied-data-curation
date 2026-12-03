@@ -3,17 +3,31 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>EDC 五任务柜门取物筛选实验 · main 分支 HTML 报告总览</title>
+<title>EDC 五任务柜门取物筛选实验 · 报告总览</title>
 <style>
   body { margin:0; background:#f3f6f8; color:#192d3d; font:14px/1.6 system-ui,-apple-system,"Microsoft YaHei",sans-serif; }
-  main { max-width:1320px; margin:24px auto; padding:0 16px 40px; }
+  main { max-width:1320px; margin:24px auto; padding:0 16px 48px; }
   h1 { margin:0 0 6px; font-size:24px; }
   h2 { margin:28px 0 10px; font-size:18px; }
+  h3 { margin:0 0 8px; font-size:15px; color:#102a43; }
   .muted { color:#586c7c; font-size:13px; }
   .cards { display:flex; gap:12px; flex-wrap:wrap; margin:16px 0; }
   .card { background:#fff; border-radius:10px; padding:14px 18px; border-left:5px solid #155f83; flex:1; min-width:210px; box-shadow:0 1px 3px rgba(0,0,0,.04); }
-  .card strong { display:block; font-size:24px; color:#102a43; }
+  .card strong { display:block; font-size:22px; color:#102a43; }
+  .charts { display:grid; grid-template-columns:repeat(auto-fit, minmax(340px, 1fr)); gap:14px; margin-top:14px; }
+  .chart-card { background:#fff; border-radius:10px; padding:16px 18px; box-shadow:0 1px 3px rgba(0,0,0,.04); }
+  .chart-body { display:flex; align-items:center; gap:16px; flex-wrap:wrap; margin-top:8px; }
+  .donut { flex-shrink:0; }
+  .legend { list-style:none; margin:0; padding:0; flex:1; min-width:170px; font-size:12.5px; }
+  .legend li { display:flex; align-items:center; gap:7px; margin:6px 0; }
+  .legend .dot { width:10px; height:10px; border-radius:3px; flex-shrink:0; }
+  .legend .lbl { flex:1; color:#243b53; }
+  .legend .val { white-space:nowrap; color:#586c7c; }
   .panel { background:#fff; border-radius:10px; padding:16px 18px; margin-top:14px; box-shadow:0 1px 3px rgba(0,0,0,.04); overflow-x:auto; }
+  .bar-row { margin:10px 0; }
+  .bar-head { display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; font-size:13px; margin-bottom:4px; }
+  .bar-track { height:12px; border-radius:6px; overflow:hidden; display:flex; background:#edf2f7; }
+  .bar-seg { height:100%; }
   table { border-collapse:collapse; width:100%; }
   th, td { padding:10px 10px; border-bottom:1px solid #e3eaef; text-align:left; vertical-align:top; }
   thead th { background:#eef3f6; font-weight:600; }
@@ -24,75 +38,112 @@
   .ok { background:#e3f4ea; color:#1d6b3a; }
   .warn { background:#fff2d6; color:#7a5200; }
   .bad { background:#fde4e2; color:#9a2f2a; }
+  .na { background:#eef1f3; color:#586c7c; }
   .note { background:#eef6fb; border-left:4px solid #155f83; padding:10px 14px; border-radius:6px; margin:14px 0; font-size:13px; }
   img.collage { max-width:100%; border-radius:8px; border:1px solid #d9e2ec; margin-top:10px; }
 </style>
 </head>
 <body>
 <main>
-  <h1>EDC 五任务桌面柜门取物筛选实验 · main 分支 HTML 报告总览</h1>
-  <p class="muted">公开数据集：<a href="https://huggingface.co/datasets/denght/edc-x1pro-cabinet-quality-demo" target="_blank" rel="noopener">denght/edc-x1pro-cabinet-quality-demo</a>（823 条 Quanta X1 Pro 原始 MCAP，CC BY-NC 4.0） · 本页 5 份 HTML 报告均由 <code>edc</code> 原生 <code>write_run_report</code> 生成，包含 <strong>9 项 <code>data_quality</code>（<code>main</code> <code>1f3ebc3</code>）+ 4 项 <code>task_value</code></strong>；<code>RoboDrop</code>（<code>policy_value</code>）全 5 任务正在运行，完成后追加。</p>
+  <h1>EDC 五任务桌面柜门取物筛选实验 · 可视化报告总览</h1>
+  <p class="muted">公开数据集：<a href="https://huggingface.co/datasets/denght/edc-x1pro-cabinet-quality-demo" target="_blank" rel="noopener">denght/edc-x1pro-cabinet-quality-demo</a>（823 条 Quanta X1 Pro 原始 MCAP，CC BY-NC 4.0） · 本页 5 份原生 <code>edc</code> 报告均包含顶部「<strong>综合结论（数据质量 × 任务价值并列判定）</strong>」、<strong>9 项数据质量</strong>与<strong>4 项任务价值</strong>。</p>
 
   <div class="cards">
-    <div class="card" style="border-left-color:#2b8a3e"><strong>295 保留 / 370 复核 / 158 排除</strong>第一层 · 9 项数据质量（823 条）<span class="muted">main（1f3ebc3）0 失败 · 镜头污渍已整合至 Video_Integrity</span></div>
-    <div class="card"><strong>4 项任务价值全覆盖</strong>第二层 · Task Value（823 条）<span class="muted">初始分布 / 人手干预（1 FAIL）/ 进度归因（275 回退）/ 首帧摆放（无 SOP 话题）</span></div>
-    <div class="card" style="border-left-color:#5b86bd"><strong>210,946 帧</strong>未筛选 vs 筛后离线同噪声回放<span class="muted">5/5 任务夹爪误差全面下降、4/5 任务平移/旋转显著下降</span></div>
-    <div class="card" style="border-left-color:#d89b1a"><strong>86.0%（86/100）</strong>筛后模型 5×20 实机成功率<span class="muted">各任务 80%–95%；未筛选基线实机与 RoboDrop 全 5 任务运行中</span></div>
+    <div class="card" style="border-left-color:#2b8a3e"><strong>295 保留 / 370 复核 / 158 排除</strong>第一层 · 9 项数据质量（823 条）<span class="muted">0 失败 · 镜头污渍已整合至 Video_Integrity</span></div>
+    <div class="card"><strong>4 项任务价值全覆盖</strong>第二层 · Task Value（823 条）<span class="muted">初始分布 / 人手干预（1 FAIL）/ 进度归因（275 回退）/ 首帧摆放</span></div>
+    <div class="card" style="border-left-color:#5b86bd"><strong>误差降幅 4.9%–14.5%</strong>筛后策略动作预测更准（210,946 帧）<span class="muted">同画面同噪声下，5/5 夹爪误差与 4/5 右臂位姿误差下降</span></div>
+    <div class="card" style="border-left-color:#d89b1a"><strong>86.0%（86/100）</strong>筛后模型 5×20 实机成功率<span class="muted">各任务 80%–95%；未筛选基线实机与 RoboDrop 持续更新中</span></div>
   </div>
 
-  <h2>五项任务最新 main 分支 HTML 报告与实验汇总</h2>
+  <h2>一眼看懂：数据到底犯了什么错 &amp; 实机表现分布</h2>
+  <div class="charts">
+    <div class="chart-card">
+      <h3>① 823 条原始数据 · 9 项质检结论分布</h3>
+      <div class="muted">当前 <code>main</code> 分支全量实测结果（悬停色块可看明细）</div>
+      <div class="chart-body">
+        <svg width="170" height="170" viewBox="0 0 170 170" class="donut" role="img"><circle cx="85.0" cy="85.0" r="71.0" fill="none" stroke="#edf2f7" stroke-width="28"/><circle cx="85.0" cy="85.0" r="71.0" fill="none" stroke="#2b8a3e" stroke-width="28" stroke-dasharray="159.90 286.20" stroke-dashoffset="-0.00" transform="rotate(-90 85.0 85.0)"><title>建议保留（9 项全通过）: 295 (35.8%)</title></circle><circle cx="85.0" cy="85.0" r="71.0" fill="none" stroke="#e09f1f" stroke-width="28" stroke-dasharray="200.56 245.55" stroke-dashoffset="-159.90" transform="rotate(-90 85.0 85.0)"><title>建议复核（存在轻微提示）: 370 (45.0%)</title></circle><circle cx="85.0" cy="85.0" r="71.0" fill="none" stroke="#d0524a" stroke-width="28" stroke-dasharray="85.64 360.46" stroke-dashoffset="-360.46" transform="rotate(-90 85.0 85.0)"><title>含建议排除项（不可直接入训）: 158 (19.2%)</title></circle><text x="85.0" y="82.0" text-anchor="middle" font-size="20" font-weight="700" fill="#102a43">823 条</text><text x="85.0" y="101.0" text-anchor="middle" font-size="11" fill="#586c7c">9 项质检</text></svg>
+        <ul class="legend"><li><span class="dot" style="background:#2b8a3e"></span><span class="lbl">建议保留（9 项全通过）</span><span class="val"><strong>295</strong>（35.8%）</span></li><li><span class="dot" style="background:#e09f1f"></span><span class="lbl">建议复核（存在轻微提示）</span><span class="val"><strong>370</strong>（45.0%）</span></li><li><span class="dot" style="background:#d0524a"></span><span class="lbl">含建议排除项（不可直接入训）</span><span class="val"><strong>158</strong>（19.2%）</span></li></ul>
+      </div>
+    </div>
+    <div class="chart-card">
+      <h3>② 被剔除的 168 条坏数据到底犯了什么错？</h3>
+      <div class="muted">按具体错误原因归类（1 条同时命中两项，共 169 次命中）</div>
+      <div class="chart-body">
+        <svg width="170" height="170" viewBox="0 0 170 170" class="donut" role="img"><circle cx="85.0" cy="85.0" r="71.0" fill="none" stroke="#edf2f7" stroke-width="28"/><circle cx="85.0" cy="85.0" r="71.0" fill="none" stroke="#d0524a" stroke-width="28" stroke-dasharray="382.75 63.35" stroke-dashoffset="-0.00" transform="rotate(-90 85.0 85.0)"><title>采集时间断档 / 同步与视频异常: 145 (85.8%)</title></circle><circle cx="85.0" cy="85.0" r="71.0" fill="none" stroke="#e8590c" stroke-width="28" stroke-dasharray="31.68 414.43" stroke-dashoffset="-382.75" transform="rotate(-90 85.0 85.0)"><title>任务未完成（物体留柜内 / 未开门）: 12 (7.1%)</title></circle><circle cx="85.0" cy="85.0" r="71.0" fill="none" stroke="#7950f2" stroke-width="28" stroke-dasharray="21.12 424.99" stroke-dashoffset="-414.43" transform="rotate(-90 85.0 85.0)"><title>柜门类型与 SOP 要求错配: 8 (4.7%)</title></circle><circle cx="85.0" cy="85.0" r="71.0" fill="none" stroke="#1971c2" stroke-width="28" stroke-dasharray="7.92 438.19" stroke-dashoffset="-435.55" transform="rotate(-90 85.0 85.0)"><title>放置偏出托盘 / 掉落台面: 3 (1.8%)</title></circle><circle cx="85.0" cy="85.0" r="71.0" fill="none" stroke="#0ca678" stroke-width="28" stroke-dasharray="2.64 443.47" stroke-dashoffset="-443.47" transform="rotate(-90 85.0 85.0)"><title>人手干预任务区: 1 (0.6%)</title></circle><text x="85.0" y="82.0" text-anchor="middle" font-size="20" font-weight="700" fill="#102a43">168 条</text><text x="85.0" y="101.0" text-anchor="middle" font-size="11" fill="#586c7c">剔除原因</text></svg>
+        <ul class="legend"><li><span class="dot" style="background:#d0524a"></span><span class="lbl">采集时间断档 / 同步与视频异常</span><span class="val"><strong>145</strong>（85.8%）</span></li><li><span class="dot" style="background:#e8590c"></span><span class="lbl">任务未完成（物体留柜内 / 未开门）</span><span class="val"><strong>12</strong>（7.1%）</span></li><li><span class="dot" style="background:#7950f2"></span><span class="lbl">柜门类型与 SOP 要求错配</span><span class="val"><strong>8</strong>（4.7%）</span></li><li><span class="dot" style="background:#1971c2"></span><span class="lbl">放置偏出托盘 / 掉落台面</span><span class="val"><strong>3</strong>（1.8%）</span></li><li><span class="dot" style="background:#0ca678"></span><span class="lbl">人手干预任务区</span><span class="val"><strong>1</strong>（0.6%）</span></li></ul>
+      </div>
+    </div>
+    <div class="chart-card">
+      <h3>③ 筛后模型 100 轮实机测试结果构成</h3>
+      <div class="muted">5 任务 × 20 轮，86% 成功，14 条失败原因拆分</div>
+      <div class="chart-body">
+        <svg width="170" height="170" viewBox="0 0 170 170" class="donut" role="img"><circle cx="85.0" cy="85.0" r="71.0" fill="none" stroke="#edf2f7" stroke-width="28"/><circle cx="85.0" cy="85.0" r="71.0" fill="none" stroke="#2b8a3e" stroke-width="28" stroke-dasharray="383.65 62.45" stroke-dashoffset="-0.00" transform="rotate(-90 85.0 85.0)"><title>实机完整成功: 86 (86.0%)</title></circle><circle cx="85.0" cy="85.0" r="71.0" fill="none" stroke="#e09f1f" stroke-width="28" stroke-dasharray="40.15 405.96" stroke-dashoffset="-383.65" transform="rotate(-90 85.0 85.0)"><title>开门成功，但取放阶段失误: 9 (9.0%)</title></circle><circle cx="85.0" cy="85.0" r="71.0" fill="none" stroke="#d0524a" stroke-width="28" stroke-dasharray="22.31 423.80" stroke-dashoffset="-423.80" transform="rotate(-90 85.0 85.0)"><title>开门阶段异常（柜子碰歪 2 / 卡门 1 / 未开 2）: 5 (5.0%)</title></circle><text x="85.0" y="82.0" text-anchor="middle" font-size="20" font-weight="700" fill="#102a43">86.0%</text><text x="85.0" y="101.0" text-anchor="middle" font-size="11" fill="#586c7c">100 轮实机</text></svg>
+        <ul class="legend"><li><span class="dot" style="background:#2b8a3e"></span><span class="lbl">实机完整成功</span><span class="val"><strong>86</strong>（86.0%）</span></li><li><span class="dot" style="background:#e09f1f"></span><span class="lbl">开门成功，但取放阶段失误</span><span class="val"><strong>9</strong>（9.0%）</span></li><li><span class="dot" style="background:#d0524a"></span><span class="lbl">开门阶段异常（柜子碰歪 2 / 卡门 1 / 未开 2）</span><span class="val"><strong>5</strong>（5.0%）</span></li></ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h3>各质检算法检出问题分布（823 条轨迹，红 = 排除 / 黄 = 复核 / 浅绿 = 通过）</h3>
+    <div class="bar-row"><div class="bar-head"><span><strong>Check_Timestamp · 时间戳对齐</strong></span><span class="muted">156 排除 / 328 复核（最主要的采集质量问题）</span></div><div class="bar-track"><div class="bar-seg" style="width:18.96%;background:#d0524a" title="排除 156"></div><div class="bar-seg" style="width:39.85%;background:#e09f1f" title="复核 328"></div><div class="bar-seg" style="width:41.19%;background:#e3f4ea" title="通过 339"></div></div></div><div class="bar-row"><div class="bar-head"><span><strong>Root_Cause · 多路采集断档归因</strong></span><span class="muted">102 排除 / 37 复核（多路同时中断）</span></div><div class="bar-track"><div class="bar-seg" style="width:12.39%;background:#d0524a" title="排除 102"></div><div class="bar-seg" style="width:4.50%;background:#e09f1f" title="复核 37"></div><div class="bar-seg" style="width:83.11%;background:#e3f4ea" title="通过 684"></div></div></div><div class="bar-row"><div class="bar-head"><span><strong>Reset_Detection · 首尾复位检测</strong></span><span class="muted">0 排除 / 132 复核（起止未完全回 Home 位）</span></div><div class="bar-track"><div class="bar-seg" style="width:0.00%;background:#d0524a" title="排除 0"></div><div class="bar-seg" style="width:16.04%;background:#e09f1f" title="复核 132"></div><div class="bar-seg" style="width:83.96%;background:#e3f4ea" title="通过 691"></div></div></div><div class="bar-row"><div class="bar-head"><span><strong>Numeric_Check · 数值与速度边界</strong></span><span class="muted">0 排除 / 21 复核（瞬时速度偏高或短时冻结）</span></div><div class="bar-track"><div class="bar-seg" style="width:0.00%;background:#d0524a" title="排除 0"></div><div class="bar-seg" style="width:2.55%;background:#e09f1f" title="复核 21"></div><div class="bar-seg" style="width:97.45%;background:#e3f4ea" title="通过 802"></div></div></div><div class="bar-row"><div class="bar-head"><span><strong>Video_Integrity · 视频与镜头污渍</strong></span><span class="muted">2 排除（严重模糊遮挡）/ 1 复核（右腕镜头污渍）</span></div><div class="bar-track"><div class="bar-seg" style="width:0.24%;background:#d0524a" title="排除 2"></div><div class="bar-seg" style="width:0.12%;background:#e09f1f" title="复核 1"></div><div class="bar-seg" style="width:99.64%;background:#e3f4ea" title="通过 820"></div></div></div><div class="bar-row"><div class="bar-head"><span><strong>其余 4 项（结构 / 平滑度 / 同步 / 去重）</strong></span><span class="muted">823/823 全部通过</span></div><div class="bar-track"><div class="bar-seg" style="width:0.00%;background:#d0524a" title="排除 0"></div><div class="bar-seg" style="width:0.00%;background:#e09f1f" title="复核 0"></div><div class="bar-seg" style="width:100.00%;background:#e3f4ea" title="通过 823"></div></div></div>
+  </div>
+
+  <h2>五项任务原生 EDC 报告与前后对照总表</h2>
+  <div class="note">
+    <strong>指标说明</strong>：表格中「<strong>策略动作预测误差（未筛 → 筛后，越小越准）</strong>」是指用未筛选数据（823 条）和筛后数据（655 条）分别训练相同配置的 π0.5 模型，在相同画面和相同随机噪声下，对比模型预测的右臂末端位置/姿态与专家真实动作的平均误差（MAE），<strong>数值越小表示模型动作预测越精准</strong>。
+  </div>
   <div class="panel">
     <table>
       <thead>
         <tr>
           <th>任务（SOP 命名）</th>
-          <th>main 分支（1f3ebc3）9 项质检结果</th>
-          <th>策略训练筛选（c93d1dc）</th>
-          <th>离线同噪声右臂误差（未筛 → 筛后）</th>
-          <th>筛后实机成功率（20 轮/任务）</th>
-          <th>全新 main 报告</th>
+          <th>main（1f3ebc3）质检结果</th>
+          <th>训练数据筛选</th>
+          <th>策略动作预测误差<br><span class="muted">未筛 → 筛后（越小越准）</span></th>
+          <th>筛后实机成功率<br><span class="muted">20 轮/任务</span></th>
+          <th>完整 EDC 报告</th>
         </tr>
       </thead>
       <tbody>
         <tr>
           <td><strong><a href="cabinet_tape_measure_D-A.report.html">cabinet_tape_measure_D-A</a></strong><br><span class="muted">SOP01 · 侧开平开门 · 红色硬壳卷尺</span></td>
-          <td><span class="chip ok">保留 65</span> <span class="chip warn">复核 55</span> <span class="chip bad">排除 50</span><br><span class="muted">共 170 条 · 用时 148s</span></td>
-          <td>170 → <strong>113</strong><br><span class="muted">窗口 41,092 · 屏蔽 621</span></td>
-          <td>2.77 → <strong>2.42 mm</strong><br><span class="muted">旋转 1.04° → 0.94°</span></td>
+          <td><span class="chip ok">保留 65</span> <span class="chip warn">复核 55</span> <span class="chip bad">排除 50</span><br><span class="muted">共 170 条 · 9 项质检 + 4 项任务价值</span></td>
+          <td>170 → <strong>113</strong><br><span class="muted">剔除 57 条 · 屏蔽 621 失败窗口</span></td>
+          <td>2.77 → <strong>2.42 mm</strong> <span class="chip ok">-12.5%</span><br><span class="muted">旋转 1.04° → 0.94°（越小越准）</span></td>
           <td><strong>90%</strong>（18/20）<br><span class="muted">开门 100% · 取放 90%</span></td>
-          <td><a class="btn" href="cabinet_tape_measure_D-A.report.html">查看 main 分支 HTML</a></td>
+          <td><a class="btn" href="cabinet_tape_measure_D-A.report.html">打开完整 EDC 报告</a></td>
         </tr>
         <tr>
           <td><strong><a href="cabinet_screwdriver_D-B.report.html">cabinet_screwdriver_D-B</a></strong><br><span class="muted">SOP02 · 横向滑移门 · 黄柄螺丝刀</span></td>
-          <td><span class="chip ok">保留 33</span> <span class="chip warn">复核 132</span> <span class="chip bad">排除 36</span><br><span class="muted">共 201 条 · 用时 137s</span></td>
-          <td>201 → <strong>168</strong><br><span class="muted">窗口 48,032 · 屏蔽 117</span></td>
-          <td>2.68 → <strong>2.47 mm</strong><br><span class="muted">旋转 0.95° → 0.90°</span></td>
+          <td><span class="chip ok">保留 33</span> <span class="chip warn">复核 132</span> <span class="chip bad">排除 36</span><br><span class="muted">共 201 条 · 9 项质检 + 4 项任务价值</span></td>
+          <td>201 → <strong>168</strong><br><span class="muted">剔除 33 条 · 屏蔽 117 失败窗口</span></td>
+          <td>2.68 → <strong>2.47 mm</strong> <span class="chip ok">-7.7%</span><br><span class="muted">旋转 0.95° → 0.90°（越小越准）</span></td>
           <td><strong>85%</strong>（17/20）<br><span class="muted">开门 100% · 取放 85%</span></td>
-          <td><a class="btn" href="cabinet_screwdriver_D-B.report.html">查看 main 分支 HTML</a></td>
+          <td><a class="btn" href="cabinet_screwdriver_D-B.report.html">打开完整 EDC 报告</a></td>
         </tr>
         <tr>
           <td><strong><a href="cabinet_bandage_D-C.report.html">cabinet_bandage_D-C</a></strong><br><span class="muted">SOP03 · 前面上翻门 · 绷带卷包装</span></td>
-          <td><span class="chip ok">保留 29</span> <span class="chip warn">复核 70</span> <span class="chip bad">排除 53</span><br><span class="muted">共 152 条 · 用时 130s</span></td>
-          <td>152 → <strong>101</strong><br><span class="muted">窗口 36,477 · 屏蔽 58</span></td>
-          <td>2.57 → <strong>2.19 mm</strong><br><span class="muted">旋转 0.64° → 0.56°</span></td>
+          <td><span class="chip ok">保留 29</span> <span class="chip warn">复核 70</span> <span class="chip bad">排除 53</span><br><span class="muted">共 152 条 · 9 项质检 + 4 项任务价值</span></td>
+          <td>152 → <strong>101</strong><br><span class="muted">剔除 51 条 · 屏蔽 58 失败窗口</span></td>
+          <td>2.57 → <strong>2.19 mm</strong> <span class="chip ok">-14.5%</span><br><span class="muted">旋转 0.64° → 0.56°（越小越准）</span></td>
           <td><strong>80%</strong>（16/20）<br><span class="muted">开门 95% · 取放 80%</span></td>
-          <td><a class="btn" href="cabinet_bandage_D-C.report.html">查看 main 分支 HTML</a></td>
+          <td><a class="btn" href="cabinet_bandage_D-C.report.html">打开完整 EDC 报告</a></td>
         </tr>
         <tr>
           <td><strong><a href="cabinet_flashlight_D-A.report.html">cabinet_flashlight_D-A</a></strong><br><span class="muted">SOP04 · 侧开平开门 · 黑色手电筒</span></td>
-          <td><span class="chip ok">保留 91</span> <span class="chip warn">复核 66</span> <span class="chip bad">排除 8</span><br><span class="muted">共 165 条 · 用时 131s</span></td>
-          <td>165 → <strong>153</strong><br><span class="muted">窗口 48,294 · 屏蔽 691</span></td>
-          <td>2.58 → <strong>2.58 mm</strong><br><span class="muted">旋转 1.05° → 1.05°</span></td>
+          <td><span class="chip ok">保留 91</span> <span class="chip warn">复核 66</span> <span class="chip bad">排除 8</span><br><span class="muted">共 165 条 · 9 项质检 + 4 项任务价值</span></td>
+          <td>165 → <strong>153</strong><br><span class="muted">剔除 12 条 · 屏蔽 691 失败窗口</span></td>
+          <td>2.58 → <strong>2.58 mm</strong> <span class="chip na">+0.1%</span><br><span class="muted">旋转 1.05° → 1.05°（越小越准）</span></td>
           <td><strong>80%</strong>（16/20）<br><span class="muted">开门 80% · 取放 85%</span></td>
-          <td><a class="btn" href="cabinet_flashlight_D-A.report.html">查看 main 分支 HTML</a></td>
+          <td><a class="btn" href="cabinet_flashlight_D-A.report.html">打开完整 EDC 报告</a></td>
         </tr>
         <tr>
           <td><strong><a href="cabinet_parts_box_D-B.report.html">cabinet_parts_box_D-B</a></strong><br><span class="muted">SOP05 · 横向滑移门 · 绿色零件盒</span></td>
-          <td><span class="chip ok">保留 77</span> <span class="chip warn">复核 47</span> <span class="chip bad">排除 11</span><br><span class="muted">共 135 条 · 用时 103s</span></td>
-          <td>135 → <strong>120</strong><br><span class="muted">窗口 36,380 · 屏蔽 63</span></td>
-          <td>2.10 → <strong>2.00 mm</strong><br><span class="muted">旋转 0.70° → 0.67°</span></td>
+          <td><span class="chip ok">保留 77</span> <span class="chip warn">复核 47</span> <span class="chip bad">排除 11</span><br><span class="muted">共 135 条 · 9 项质检 + 4 项任务价值</span></td>
+          <td>135 → <strong>120</strong><br><span class="muted">剔除 15 条 · 屏蔽 63 失败窗口</span></td>
+          <td>2.10 → <strong>2.00 mm</strong> <span class="chip ok">-4.9%</span><br><span class="muted">旋转 0.70° → 0.67°（越小越准）</span></td>
           <td><strong>95%</strong>（19/20）<br><span class="muted">开门 100% · 取放 95%</span></td>
-          <td><a class="btn" href="cabinet_parts_box_D-B.report.html">查看 main 分支 HTML</a></td>
+          <td><a class="btn" href="cabinet_parts_box_D-B.report.html">打开完整 EDC 报告</a></td>
         </tr>
       </tbody>
     </table>
