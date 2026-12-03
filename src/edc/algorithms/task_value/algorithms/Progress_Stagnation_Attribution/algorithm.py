@@ -85,7 +85,7 @@ def physical_inputs(episode, params, reference):
 
 class ProgressAttribution:
     spec = AlgorithmSpec(id='Progress_Stagnation_Attribution', version='1.3.2',
-        name='Task progress and stagnation attribution', author='EDC', category='task_value',
+        name='任务进度归因', author='EDC', category='task_value',
         description='Native GRM multi-view progress, physical attribution and optional training_filter_v8.',
         device='optional_cuda', parameter_schema={'type':'object','additionalProperties':False,
         'required':['views','model','task','physical_signals'], 'properties':{

@@ -4,7 +4,7 @@ import html
 import re
 
 def algorithm_names():
-    """算法 id → 报告里显示的名字：各算法 spec 里写的 name（内置九项是中文名，新算法用它自己写的）。"""
+    """算法 id → 报告里显示的名字：各算法 spec 里写的 name（内置质量与价值算法均为中文名，新算法用它自己写的）。"""
     from edc.algorithms.registry import algorithms
     return {ident: plugin.spec.name or ident for ident, plugin in algorithms().plugins.items()}
 

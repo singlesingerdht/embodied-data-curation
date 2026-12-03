@@ -52,7 +52,7 @@ def reports(entries, notes, channel, frame_index, diversity):
 class InitialPlacement:
     spec = AlgorithmSpec(
         id='Initial_Placement_Assessment', version='3.2.0', author='EDC', category='task_value', device='cuda',
-        name='Initial placement and target uniqueness (SOP nine-grid)',
+        name='首帧摆放检查',
         description='首帧 RGB：SOP 写的物体是否放在指定的桌面九宫格（S08，只判位置，找不到的物体不判），符合描述的是否唯一（S19）。'
                     'Grounding DINO 找桌面/机械臂/候选，SAM2 抠桌面和机械臂，Qwen3-VL 按 SOP 描述复核候选。',
         data_requirements=({'id': 'initial_rgb', 'channel_param': 'channel', 'modality': 'rgb',

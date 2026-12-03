@@ -6,7 +6,7 @@ from pathlib import Path
 
 from edc.execution.decisions import evaluate_decisions
 from edc.reporting.batch import DECISION, page
-from edc.reporting.text import esc
+from edc.reporting.text import algorithm_names, esc
 
 
 def _decision_chip(decision):
@@ -16,8 +16,9 @@ def _decision_chip(decision):
     return f'<span class="chip {tone}" title="{esc(meaning)}">{esc(word)}</span>'
 
 
-def _parallel_summary_html(decisions):
+def _parallel_summary_html(decisions, names=None):
     """Render parallel combined decision summary (data_quality x task_value)."""
+    names = algorithm_names() if names is None else names
     counts = Counter(row['overall_decision'] for row in decisions if row.get('overall_decision'))
     cards = ''.join(
         f'<div class="card {DECISION[d][1]}"><strong>{counts[d]}</strong>{DECISION[d][0]}'
@@ -27,7 +28,7 @@ def _parallel_summary_html(decisions):
     rows = []
     for row in decisions:
         v_algos = row['task_value']['algorithms']
-        v_notes = [f"{aid}：{'通过' if info['decision'] == 'keep' else info['reason'] or info['verdict']}"
+        v_notes = [f"{names.get(aid, aid)}：{'通过' if info['decision'] == 'keep' else info['reason'] or info['verdict']}"
                    for aid, info in v_algos.items()]
         rows.append(
             f"<tr><th>{esc(row['episode'])}</th>"
@@ -70,7 +71,11 @@ def write_run_report(output, run_dir, quality, *, seconds, episode_seconds, deci
         if decisions is None:
             decisions = evaluate_decisions(run_dir, [row['episode'] for row in quality], quality)
         if any(row['task_value']['decision'] is not None for row in decisions):
-            html = html.replace('<h2>整体结论</h2>', _parallel_summary_html(decisions) + '<h2>数据质量整体结论</h2>', 1)
+            names = algorithm_names()
+            for spec in metadata['algorithms']:
+                if spec['id'] not in names and spec.get('name'):
+                    names[spec['id']] = spec['name']
+            html = html.replace('<h2>整体结论</h2>', _parallel_summary_html(decisions, names) + '<h2>数据质量整体结论</h2>', 1)
     report = run_dir / 'report.html'
     if value_specs:
         from edc.reporting import value

@@ -293,6 +293,11 @@ def test_parallel_quality_and_task_value_decisions_and_report(tmp_path, monkeypa
     html = (output / rel).read_text(encoding='utf-8')
     assert '综合结论（数据质量 × 任务价值并列判定）' in html
     assert '含建议排除项' in html and '建议保留' in html and '>未评估完<' not in html
+    assert '首帧摆放检查：' in html and '人手干预检测：通过' in html
+    assert '<th>人手干预检测</th>' in html and '<th>首帧摆放检查</th>' in html and '<th>初始状态分布</th>' in html
+    assert 'Initial_Placement_Assessment：' not in html and 'Hand_Intervention：' not in html
+    assert 'Human hand intervention' not in html and 'Initial placement (SOP nine-grid)' not in html
+    assert 'Initial-state spatial distribution' not in html
 
     # edc batch summarize() and page() also surface the parallel combined decision cleanly.
     from edc.reporting.batch import page as batch_page, summarize as batch_summarize
@@ -307,6 +312,9 @@ def test_parallel_quality_and_task_value_decisions_and_report(tmp_path, monkeypa
                             {'robot': 'synthetic', 'inputs': '/synthetic', 'profile': 'robot.yaml',
                              'finished': 'test', 'seconds': 1.0, 'jobs': 1})
     assert '任务价值层一览' in batch_html and '数据质量层' in batch_html and '含建议排除项' in batch_html
+    assert '<th>人手干预检测</th>' in batch_html and '<th>首帧摆放检查</th>' in batch_html
+    assert '<td>人手干预检测</td>' in batch_html and '<td>首帧摆放检查</td>' in batch_html
+    assert 'Human hand intervention' not in batch_html and 'Initial placement (SOP nine-grid)' not in batch_html
 
 
 def test_env_model_dir_and_batch_auto_selection_keep_cpu_default_safe(monkeypatch):
@@ -378,3 +386,5 @@ def test_batch_summarize_supports_task_value_only_run(tmp_path):
                       {'robot': 'synthetic', 'inputs': '/synthetic', 'profile': 'robot.yaml',
                        'finished': 'test', 'seconds': 1.0, 'jobs': 1})
     assert '任务价值层一览' in html and '检测到人手干预' in html
+    assert '<th>人手干预检测</th>' in html and '<td>人手干预检测</td>' in html
+    assert 'Human hand intervention' not in html
