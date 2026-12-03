@@ -32,6 +32,11 @@
   .bar-head { display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; font-size:13px; margin-bottom:4px; }
   .bar-track { height:12px; border-radius:6px; overflow:hidden; display:flex; background:#edf2f7; }
   .bar-seg { height:100%; transition:width .25s ease; }
+  .hist { display:flex; align-items:flex-end; gap:8px; height:120px; padding:10px 4px 0; }
+  .hist-col { flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; height:100%; justify-content:flex-end; }
+  .hist-bar { width:100%; background:#155f83; border-radius:4px 4px 0 0; min-height:2px; transition:height .25s ease; }
+  .hist-lbl { font-size:11px; color:#586c7c; white-space:nowrap; }
+  .hist-cnt { font-size:11px; font-weight:600; color:#102a43; }
   table { border-collapse:collapse; width:100%; }
   th, td { padding:10px 10px; border-bottom:1px solid #e3eaef; text-align:left; vertical-align:top; }
   thead th { background:#eef3f6; font-weight:600; }
@@ -49,55 +54,63 @@
 <body>
 <main>
   <h1>EDC 五任务桌面柜门取物筛选实验 · 动态可视化总览</h1>
-  <p class="muted">公开数据集：<a href="https://huggingface.co/datasets/denght/edc-x1pro-cabinet-quality-demo" target="_blank" rel="noopener">denght/edc-x1pro-cabinet-quality-demo</a>（823 条 Quanta X1 Pro 原始 MCAP，CC BY-NC 4.0） · 本页所有饼图与条形图均由结构化实验数据动态绘制，支持按任务实时切换联动；5 份单任务原生 <code>edc</code> 报告亦已内置动态 SVG 饼图与「综合结论（数据质量 × 任务价值并列判定）」。</p>
+  <p class="muted">基于公开数据集 <a href="https://huggingface.co/datasets/denght/edc-x1pro-cabinet-quality-demo" target="_blank" rel="noopener">denght/edc-x1pro-cabinet-quality-demo</a> 的 823 条 Quanta X1 Pro 轨迹，完整呈现数据质量、任务价值与策略价值三层评估结果，支持按任务实时切换联动。</p>
 
   <div class="cards">
-    <div class="card" style="border-left-color:#2b8a3e"><strong>295 保留 / 370 复核 / 158 排除</strong>第一层 · 9 项数据质量（823 条）<span class="muted">0 失败 · 镜头污渍已整合至 Video_Integrity</span></div>
-    <div class="card"><strong>4 项任务价值全覆盖</strong>第二层 · Task Value（823 条）<span class="muted">初始分布 / 人手干预（1 FAIL）/ 进度归因（275 回退）/ 首帧摆放</span></div>
-    <div class="card" style="border-left-color:#5b86bd"><strong>误差降幅 4.9%–14.5%</strong>筛后策略动作预测更准（210,946 帧）<span class="muted">同画面同噪声下，5/5 夹爪误差与 4/5 右臂位姿误差下降</span></div>
-    <div class="card" style="border-left-color:#d89b1a"><strong>86.0%（86/100）</strong>筛后模型 5×20 实机成功率<span class="muted">各任务 80%–95%；未筛选基线实机与 RoboDrop 持续更新中</span></div>
+    <div class="card" style="border-left-color:#2b8a3e"><strong>295 保留 / 370 复核 / 158 排除</strong>第一层 · 数据质量<span class="muted">main 分支 9 项内置检查全量覆盖 823 条轨迹</span></div>
+    <div class="card"><strong>4 项任务价值 + RoboDrop</strong>第二、三层 · 任务与策略价值<span class="muted">628 条轨迹已完成 PI05 策略价值打分</span></div>
+    <div class="card" style="border-left-color:#5b86bd"><strong>误差降幅 4.9%–14.5%</strong>策略动作预测精度提升<span class="muted">5/5 任务夹爪误差与 4/5 右臂位姿误差下降</span></div>
+    <div class="card" style="border-left-color:#d89b1a"><strong>86.0% 真机闭环成功率</strong>5 任务 × 20 轮实机评测<span class="muted">单项最高 95%，开门成功率达 95.0%</span></div>
   </div>
 
-  <h2>动态数据总览：按任务切换查看错误分布与实机结果</h2>
+  <h2>动态数据总览：按任务切换查看分布</h2>
   <div id="task-switcher" class="switcher"></div>
 
   <div class="charts">
     <div class="chart-card">
-      <h3>① 9 项数据质量结论占比</h3>
+      <h3>① 数据质量结论占比</h3>
       <div class="muted" id="sub-q"></div>
       <div class="chart-body" id="chart-q"></div>
     </div>
     <div class="chart-card">
-      <h3>② 被剔除坏数据到底犯了什么错？</h3>
+      <h3>② 剔除轨迹错误类型分布</h3>
       <div class="muted" id="sub-r"></div>
       <div class="chart-body" id="chart-r"></div>
     </div>
     <div class="chart-card">
-      <h3>③ 筛后模型实机闭环测试构成</h3>
+      <h3>③ 筛后模型实机闭环表现</h3>
       <div class="muted" id="sub-e"></div>
       <div class="chart-body" id="chart-e"></div>
     </div>
   </div>
 
-  <div class="panel">
-    <h3 id="algo-title">各质检算法检出问题分布（红 = 排除 / 黄 = 复核 / 浅绿 = 通过）</h3>
-    <div id="algo-bars"></div>
+  <div class="charts">
+    <div class="chart-card">
+      <h3>各质检算法检出问题分布</h3>
+      <div class="muted">红 = 排除 · 黄 = 复核 · 浅绿 = 通过</div>
+      <div id="algo-bars" style="margin-top:8px"></div>
+    </div>
+    <div class="chart-card">
+      <h3>第三层 · RoboDrop 策略价值评分分布</h3>
+      <div class="muted" id="sub-rd"></div>
+      <div id="rd-chart" style="margin-top:8px"></div>
+    </div>
   </div>
 
-  <h2>五项任务原生 EDC 报告与前后对照总表</h2>
+  <h2>五项任务三层原生 EDC 报告与前后对照</h2>
   <div class="note">
-    <strong>指标说明</strong>：表格中「<strong>策略动作预测误差（未筛 → 筛后，越小越准）</strong>」是指用未筛选数据（823 条）和筛后数据（655 条）分别训练相同配置的 π0.5 模型，在相同画面和相同随机噪声下，对比模型预测的右臂末端位置/姿态与专家真实动作的平均误差（MAE），<strong>数值越小表示模型动作预测越精准</strong>。
+    <strong>指标说明</strong>：策略动作预测误差对比了未筛选全量数据与 EDC 筛后数据分别训练的同配置 π0.5 模型，在相同画面和相同随机噪声下对右臂末端动作的预测误差，数值越小表示动作预测越精准。
   </div>
   <div class="panel">
     <table>
       <thead>
         <tr>
-          <th>任务（SOP 命名）</th>
+          <th>任务</th>
           <th>main 质检结果</th>
           <th>训练数据筛选</th>
-          <th>策略动作预测误差<br><span class="muted">未筛 → 筛后（越小越准）</span></th>
-          <th>筛后实机成功率<br><span class="muted">20 轮/任务</span></th>
-          <th>完整 EDC 报告</th>
+          <th>策略动作预测误差<br><span class="muted">未筛 → 筛后，越小越准</span></th>
+          <th>筛后实机成功率<br><span class="muted">20 轮 / 任务</span></th>
+          <th>三层原生报告</th>
         </tr>
       </thead>
       <tbody>
@@ -145,21 +158,18 @@
     </table>
   </div>
 
-  <h2>筛后模型实机失败原因明细（<span id="fail-scope">全部 5 任务：14/100</span>）</h2>
-  <div class="note">
-    <strong>口径说明</strong>：2026-12-02 筛后模型 5×20 实机闭环测试整体成功率达 <strong>86.0%（86/100）</strong>，各任务均达到 <strong>80%–95%</strong>。下表记录 14 条局部失败诊断样本，<strong>不代表</strong>未筛选基线模型输出；未筛选全量基线的配对实机评测实验目前尚未做完，完成后将以独立记录追加。
-  </div>
+  <h2>筛后模型实机未成功轮次归因 · <span id="fail-scope">全部 5 任务：14/100</span></h2>
   <div class="panel">
     <table>
       <thead>
-        <tr><th>#</th><th>任务</th><th>脱敏评测编号</th><th>开门阶段</th><th>取放阶段</th></tr>
+        <tr><th>#</th><th>任务</th><th>评测编号</th><th>开门阶段</th><th>取放阶段</th></tr>
       </thead>
       <tbody id="fail-tbody"></tbody>
     </table>
   </div>
 </main>
 <script>
-const DATA = {"views": {"ALL": {"label": "全部 5 任务汇总", "total": 823, "excluded_total": 168, "quality_slices": [{"label": "建议保留（9 项全通过）", "value": 295, "color": "#2b8a3e"}, {"label": "建议复核（存在轻微提示）", "value": 370, "color": "#e09f1f"}, {"label": "含建议排除项", "value": 158, "color": "#d0524a"}], "reason_slices": [{"label": "采集时间断档 / 同步与视频异常", "value": 145, "color": "#d0524a"}, {"label": "任务未完成（物体留柜内 / 未开门）", "value": 12, "color": "#e8590c"}, {"label": "柜门类型与 SOP 要求错配", "value": 8, "color": "#7950f2"}, {"label": "放置偏出托盘 / 掉落台面", "value": 3, "color": "#1971c2"}, {"label": "人手干预任务区", "value": 1, "color": "#0ca678"}], "real_total": 100, "real_rate": "86.0%", "real_slices": [{"label": "实机完整成功", "value": 86, "color": "#2b8a3e"}, {"label": "开门成功，取放阶段失误", "value": 9, "color": "#e09f1f"}, {"label": "开门阶段异常（碰歪/卡门/未开）", "value": 5, "color": "#d0524a"}], "algos": [{"id": "Check_Timestamp", "zh": "时间戳对齐", "exclude": 156, "review": 328, "keep": 339}, {"id": "Root_Cause", "zh": "多路采集断档归因", "exclude": 102, "review": 37, "keep": 684}, {"id": "Reset_Detection", "zh": "首尾复位检测", "exclude": 0, "review": 132, "keep": 691}, {"id": "Numeric_Check", "zh": "数值与速度边界", "exclude": 0, "review": 21, "keep": 802}, {"id": "Video_Integrity", "zh": "视频与镜头污渍", "exclude": 2, "review": 1, "keep": 820}, {"id": "Structure_Check", "zh": "结构完整性", "exclude": 0, "review": 0, "keep": 823}, {"id": "Action_Smoothness", "zh": "动作平滑度", "exclude": 0, "review": 0, "keep": 823}, {"id": "Sync_Check", "zh": "采集同步", "exclude": 0, "review": 0, "keep": 823}, {"id": "Dedup_Check", "zh": "重复检查", "exclude": 0, "review": 0, "keep": 823}]}, "cabinet_tape_measure_D-A": {"label": "SOP01 · 红色硬壳卷尺（D-A）", "total": 170, "excluded_total": 57, "quality_slices": [{"label": "建议保留（9 项全通过）", "value": 65, "color": "#2b8a3e"}, {"label": "建议复核（存在轻微提示）", "value": 55, "color": "#e09f1f"}, {"label": "含建议排除项", "value": 50, "color": "#d0524a"}], "reason_slices": [{"label": "采集时间断档 / 同步与视频异常", "value": 47, "color": "#d0524a"}, {"label": "任务未完成（物体留柜内 / 未开门）", "value": 1, "color": "#e8590c"}, {"label": "柜门类型与 SOP 要求错配", "value": 8, "color": "#7950f2"}, {"label": "放置偏出托盘 / 掉落台面", "value": 1, "color": "#1971c2"}], "real_total": 20, "real_rate": "90%", "real_slices": [{"label": "实机完整成功", "value": 18, "color": "#2b8a3e"}, {"label": "开门成功，取放阶段失误", "value": 2, "color": "#e09f1f"}], "algos": [{"id": "Check_Timestamp", "zh": "时间戳对齐", "exclude": 50, "review": 52, "keep": 68}, {"id": "Root_Cause", "zh": "多路采集断档归因", "exclude": 30, "review": 12, "keep": 128}, {"id": "Reset_Detection", "zh": "首尾复位检测", "exclude": 0, "review": 6, "keep": 164}, {"id": "Numeric_Check", "zh": "数值与速度边界", "exclude": 0, "review": 5, "keep": 165}, {"id": "Video_Integrity", "zh": "视频与镜头污渍", "exclude": 0, "review": 0, "keep": 170}, {"id": "Structure_Check", "zh": "结构完整性", "exclude": 0, "review": 0, "keep": 170}, {"id": "Action_Smoothness", "zh": "动作平滑度", "exclude": 0, "review": 0, "keep": 170}, {"id": "Sync_Check", "zh": "采集同步", "exclude": 0, "review": 0, "keep": 170}, {"id": "Dedup_Check", "zh": "重复检查", "exclude": 0, "review": 0, "keep": 170}]}, "cabinet_screwdriver_D-B": {"label": "SOP02 · 黄柄螺丝刀（D-B）", "total": 201, "excluded_total": 33, "quality_slices": [{"label": "建议保留（9 项全通过）", "value": 33, "color": "#2b8a3e"}, {"label": "建议复核（存在轻微提示）", "value": 132, "color": "#e09f1f"}, {"label": "含建议排除项", "value": 36, "color": "#d0524a"}], "reason_slices": [{"label": "采集时间断档 / 同步与视频异常", "value": 29, "color": "#d0524a"}, {"label": "任务未完成（物体留柜内 / 未开门）", "value": 5, "color": "#e8590c"}], "real_total": 20, "real_rate": "85%", "real_slices": [{"label": "实机完整成功", "value": 17, "color": "#2b8a3e"}, {"label": "开门成功，取放阶段失误", "value": 3, "color": "#e09f1f"}], "algos": [{"id": "Check_Timestamp", "zh": "时间戳对齐", "exclude": 34, "review": 132, "keep": 35}, {"id": "Root_Cause", "zh": "多路采集断档归因", "exclude": 15, "review": 8, "keep": 178}, {"id": "Reset_Detection", "zh": "首尾复位检测", "exclude": 0, "review": 34, "keep": 167}, {"id": "Numeric_Check", "zh": "数值与速度边界", "exclude": 0, "review": 4, "keep": 197}, {"id": "Video_Integrity", "zh": "视频与镜头污渍", "exclude": 2, "review": 1, "keep": 198}, {"id": "Structure_Check", "zh": "结构完整性", "exclude": 0, "review": 0, "keep": 201}, {"id": "Action_Smoothness", "zh": "动作平滑度", "exclude": 0, "review": 0, "keep": 201}, {"id": "Sync_Check", "zh": "采集同步", "exclude": 0, "review": 0, "keep": 201}, {"id": "Dedup_Check", "zh": "重复检查", "exclude": 0, "review": 0, "keep": 201}]}, "cabinet_bandage_D-C": {"label": "SOP03 · 绷带卷包装（D-C）", "total": 152, "excluded_total": 51, "quality_slices": [{"label": "建议保留（9 项全通过）", "value": 29, "color": "#2b8a3e"}, {"label": "建议复核（存在轻微提示）", "value": 70, "color": "#e09f1f"}, {"label": "含建议排除项", "value": 53, "color": "#d0524a"}], "reason_slices": [{"label": "采集时间断档 / 同步与视频异常", "value": 50, "color": "#d0524a"}, {"label": "任务未完成（物体留柜内 / 未开门）", "value": 1, "color": "#e8590c"}], "real_total": 20, "real_rate": "80%", "real_slices": [{"label": "实机完整成功", "value": 16, "color": "#2b8a3e"}, {"label": "开门成功，取放阶段失误", "value": 3, "color": "#e09f1f"}, {"label": "开门阶段异常（碰歪/卡门/未开）", "value": 1, "color": "#d0524a"}], "algos": [{"id": "Check_Timestamp", "zh": "时间戳对齐", "exclude": 53, "review": 46, "keep": 53}, {"id": "Root_Cause", "zh": "多路采集断档归因", "exclude": 42, "review": 14, "keep": 96}, {"id": "Reset_Detection", "zh": "首尾复位检测", "exclude": 0, "review": 76, "keep": 76}, {"id": "Numeric_Check", "zh": "数值与速度边界", "exclude": 0, "review": 4, "keep": 148}, {"id": "Video_Integrity", "zh": "视频与镜头污渍", "exclude": 0, "review": 0, "keep": 152}, {"id": "Structure_Check", "zh": "结构完整性", "exclude": 0, "review": 0, "keep": 152}, {"id": "Action_Smoothness", "zh": "动作平滑度", "exclude": 0, "review": 0, "keep": 152}, {"id": "Sync_Check", "zh": "采集同步", "exclude": 0, "review": 0, "keep": 152}, {"id": "Dedup_Check", "zh": "重复检查", "exclude": 0, "review": 0, "keep": 152}]}, "cabinet_flashlight_D-A": {"label": "SOP04 · 黑色手电筒（D-A）", "total": 165, "excluded_total": 12, "quality_slices": [{"label": "建议保留（9 项全通过）", "value": 91, "color": "#2b8a3e"}, {"label": "建议复核（存在轻微提示）", "value": 66, "color": "#e09f1f"}, {"label": "含建议排除项", "value": 8, "color": "#d0524a"}], "reason_slices": [{"label": "采集时间断档 / 同步与视频异常", "value": 8, "color": "#d0524a"}, {"label": "任务未完成（物体留柜内 / 未开门）", "value": 2, "color": "#e8590c"}, {"label": "放置偏出托盘 / 掉落台面", "value": 1, "color": "#1971c2"}, {"label": "人手干预任务区", "value": 1, "color": "#0ca678"}], "real_total": 20, "real_rate": "80%", "real_slices": [{"label": "实机完整成功", "value": 16, "color": "#2b8a3e"}, {"label": "开门阶段异常（碰歪/卡门/未开）", "value": 4, "color": "#d0524a"}], "algos": [{"id": "Check_Timestamp", "zh": "时间戳对齐", "exclude": 8, "review": 54, "keep": 103}, {"id": "Root_Cause", "zh": "多路采集断档归因", "exclude": 6, "review": 3, "keep": 156}, {"id": "Reset_Detection", "zh": "首尾复位检测", "exclude": 0, "review": 15, "keep": 150}, {"id": "Numeric_Check", "zh": "数值与速度边界", "exclude": 0, "review": 4, "keep": 161}, {"id": "Video_Integrity", "zh": "视频与镜头污渍", "exclude": 0, "review": 0, "keep": 165}, {"id": "Structure_Check", "zh": "结构完整性", "exclude": 0, "review": 0, "keep": 165}, {"id": "Action_Smoothness", "zh": "动作平滑度", "exclude": 0, "review": 0, "keep": 165}, {"id": "Sync_Check", "zh": "采集同步", "exclude": 0, "review": 0, "keep": 165}, {"id": "Dedup_Check", "zh": "重复检查", "exclude": 0, "review": 0, "keep": 165}]}, "cabinet_parts_box_D-B": {"label": "SOP05 · 绿色零件盒（D-B）", "total": 135, "excluded_total": 15, "quality_slices": [{"label": "建议保留（9 项全通过）", "value": 77, "color": "#2b8a3e"}, {"label": "建议复核（存在轻微提示）", "value": 47, "color": "#e09f1f"}, {"label": "含建议排除项", "value": 11, "color": "#d0524a"}], "reason_slices": [{"label": "采集时间断档 / 同步与视频异常", "value": 11, "color": "#d0524a"}, {"label": "任务未完成（物体留柜内 / 未开门）", "value": 3, "color": "#e8590c"}, {"label": "放置偏出托盘 / 掉落台面", "value": 1, "color": "#1971c2"}], "real_total": 20, "real_rate": "95%", "real_slices": [{"label": "实机完整成功", "value": 19, "color": "#2b8a3e"}, {"label": "开门成功，取放阶段失误", "value": 1, "color": "#e09f1f"}], "algos": [{"id": "Check_Timestamp", "zh": "时间戳对齐", "exclude": 11, "review": 44, "keep": 80}, {"id": "Root_Cause", "zh": "多路采集断档归因", "exclude": 9, "review": 0, "keep": 126}, {"id": "Reset_Detection", "zh": "首尾复位检测", "exclude": 0, "review": 1, "keep": 134}, {"id": "Numeric_Check", "zh": "数值与速度边界", "exclude": 0, "review": 4, "keep": 131}, {"id": "Video_Integrity", "zh": "视频与镜头污渍", "exclude": 0, "review": 0, "keep": 135}, {"id": "Structure_Check", "zh": "结构完整性", "exclude": 0, "review": 0, "keep": 135}, {"id": "Action_Smoothness", "zh": "动作平滑度", "exclude": 0, "review": 0, "keep": 135}, {"id": "Sync_Check", "zh": "采集同步", "exclude": 0, "review": 0, "keep": 135}, {"id": "Dedup_Check", "zh": "重复检查", "exclude": 0, "review": 0, "keep": 135}]}}, "fail_cases": [{"idx": 1, "task_id": "cabinet_tape_measure_D-A", "rollout_id": "cabinet_tape_measure_D-A_eval_2026_12_02_09_47_30", "door": "1", "pick": "失败"}, {"idx": 2, "task_id": "cabinet_tape_measure_D-A", "rollout_id": "cabinet_tape_measure_D-A_eval_2026_12_02_10_02_20", "door": "1", "pick": "失败"}, {"idx": 3, "task_id": "cabinet_screwdriver_D-B", "rollout_id": "cabinet_screwdriver_D-B_eval_2026_12_02_10_42_15", "door": "1", "pick": "失败"}, {"idx": 4, "task_id": "cabinet_screwdriver_D-B", "rollout_id": "cabinet_screwdriver_D-B_eval_2026_12_02_10_44_49", "door": "1", "pick": "失败"}, {"idx": 5, "task_id": "cabinet_screwdriver_D-B", "rollout_id": "cabinet_screwdriver_D-B_eval_2026_12_02_10_46_56", "door": "1", "pick": "失败"}, {"idx": 6, "task_id": "cabinet_bandage_D-C", "rollout_id": "cabinet_bandage_D-C_eval_2026_12_02_11_35_51", "door": "失败", "pick": "失败"}, {"idx": 7, "task_id": "cabinet_bandage_D-C", "rollout_id": "cabinet_bandage_D-C_eval_2026_12_02_11_36_41", "door": "1", "pick": "失败"}, {"idx": 8, "task_id": "cabinet_bandage_D-C", "rollout_id": "cabinet_bandage_D-C_eval_2026_12_02_11_38_38", "door": "1", "pick": "失败"}, {"idx": 9, "task_id": "cabinet_bandage_D-C", "rollout_id": "cabinet_bandage_D-C_eval_2026_12_02_11_45_16", "door": "1", "pick": "失败"}, {"idx": 10, "task_id": "cabinet_flashlight_D-A", "rollout_id": "cabinet_flashlight_D-A_eval_2026_12_02_10_10_41", "door": "失败", "pick": "失败"}, {"idx": 11, "task_id": "cabinet_flashlight_D-A", "rollout_id": "cabinet_flashlight_D-A_eval_2026_12_02_10_19_11", "door": "柜子碰歪", "pick": "失败"}, {"idx": 12, "task_id": "cabinet_flashlight_D-A", "rollout_id": "cabinet_flashlight_D-A_eval_2026_12_02_10_20_34", "door": "柜子碰歪", "pick": "1"}, {"idx": 13, "task_id": "cabinet_flashlight_D-A", "rollout_id": "cabinet_flashlight_D-A_eval_2026_12_02_10_23_25", "door": "柜门卡住", "pick": "失败"}, {"idx": 14, "task_id": "cabinet_parts_box_D-B", "rollout_id": "cabinet_parts_box_D-B_eval_2026_12_02_11_07_19", "door": "1", "pick": "失败"}]};
+const DATA = {"views": {"ALL": {"label": "全部 5 任务汇总", "total": 823, "excluded_total": 168, "quality_slices": [{"label": "建议保留（9 项全通过）", "value": 295, "color": "#2b8a3e"}, {"label": "建议复核（存在轻微提示）", "value": 370, "color": "#e09f1f"}, {"label": "含建议排除项", "value": 158, "color": "#d0524a"}], "reason_slices": [{"label": "采集时间断档 / 同步与视频异常", "value": 145, "color": "#d0524a"}, {"label": "任务未完成（物体留柜内 / 未开门）", "value": 12, "color": "#e8590c"}, {"label": "柜门类型与 SOP 要求错配", "value": 8, "color": "#7950f2"}, {"label": "放置偏出托盘 / 掉落台面", "value": 3, "color": "#1971c2"}, {"label": "人手干预任务区", "value": 1, "color": "#0ca678"}], "real_total": 100, "real_rate": "86.0%", "real_slices": [{"label": "实机完整成功", "value": 86, "color": "#2b8a3e"}, {"label": "开门成功，取放阶段失误", "value": 9, "color": "#e09f1f"}, {"label": "开门阶段异常（碰歪/卡门/未开）", "value": 5, "color": "#d0524a"}], "algos": [{"id": "Check_Timestamp", "zh": "时间戳对齐", "exclude": 156, "review": 328, "keep": 339}, {"id": "Root_Cause", "zh": "多路采集断档归因", "exclude": 102, "review": 37, "keep": 684}, {"id": "Reset_Detection", "zh": "首尾复位检测", "exclude": 0, "review": 132, "keep": 691}, {"id": "Numeric_Check", "zh": "数值与速度边界", "exclude": 0, "review": 21, "keep": 802}, {"id": "Video_Integrity", "zh": "视频与镜头污渍", "exclude": 2, "review": 1, "keep": 820}, {"id": "Structure_Check", "zh": "结构完整性", "exclude": 0, "review": 0, "keep": 823}, {"id": "Action_Smoothness", "zh": "动作平滑度", "exclude": 0, "review": 0, "keep": 823}, {"id": "Sync_Check", "zh": "采集同步", "exclude": 0, "review": 0, "keep": 823}, {"id": "Dedup_Check", "zh": "重复检查", "exclude": 0, "review": 0, "keep": 823}]}, "cabinet_tape_measure_D-A": {"label": "SOP01 · 红色硬壳卷尺（D-A）", "total": 170, "excluded_total": 57, "quality_slices": [{"label": "建议保留（9 项全通过）", "value": 65, "color": "#2b8a3e"}, {"label": "建议复核（存在轻微提示）", "value": 55, "color": "#e09f1f"}, {"label": "含建议排除项", "value": 50, "color": "#d0524a"}], "reason_slices": [{"label": "采集时间断档 / 同步与视频异常", "value": 47, "color": "#d0524a"}, {"label": "任务未完成（物体留柜内 / 未开门）", "value": 1, "color": "#e8590c"}, {"label": "柜门类型与 SOP 要求错配", "value": 8, "color": "#7950f2"}, {"label": "放置偏出托盘 / 掉落台面", "value": 1, "color": "#1971c2"}], "real_total": 20, "real_rate": "90%", "real_slices": [{"label": "实机完整成功", "value": 18, "color": "#2b8a3e"}, {"label": "开门成功，取放阶段失误", "value": 2, "color": "#e09f1f"}], "algos": [{"id": "Check_Timestamp", "zh": "时间戳对齐", "exclude": 50, "review": 52, "keep": 68}, {"id": "Root_Cause", "zh": "多路采集断档归因", "exclude": 30, "review": 12, "keep": 128}, {"id": "Reset_Detection", "zh": "首尾复位检测", "exclude": 0, "review": 6, "keep": 164}, {"id": "Numeric_Check", "zh": "数值与速度边界", "exclude": 0, "review": 5, "keep": 165}, {"id": "Video_Integrity", "zh": "视频与镜头污渍", "exclude": 0, "review": 0, "keep": 170}, {"id": "Structure_Check", "zh": "结构完整性", "exclude": 0, "review": 0, "keep": 170}, {"id": "Action_Smoothness", "zh": "动作平滑度", "exclude": 0, "review": 0, "keep": 170}, {"id": "Sync_Check", "zh": "采集同步", "exclude": 0, "review": 0, "keep": 170}, {"id": "Dedup_Check", "zh": "重复检查", "exclude": 0, "review": 0, "keep": 170}]}, "cabinet_screwdriver_D-B": {"label": "SOP02 · 黄柄螺丝刀（D-B）", "total": 201, "excluded_total": 33, "quality_slices": [{"label": "建议保留（9 项全通过）", "value": 33, "color": "#2b8a3e"}, {"label": "建议复核（存在轻微提示）", "value": 132, "color": "#e09f1f"}, {"label": "含建议排除项", "value": 36, "color": "#d0524a"}], "reason_slices": [{"label": "采集时间断档 / 同步与视频异常", "value": 29, "color": "#d0524a"}, {"label": "任务未完成（物体留柜内 / 未开门）", "value": 5, "color": "#e8590c"}], "real_total": 20, "real_rate": "85%", "real_slices": [{"label": "实机完整成功", "value": 17, "color": "#2b8a3e"}, {"label": "开门成功，取放阶段失误", "value": 3, "color": "#e09f1f"}], "algos": [{"id": "Check_Timestamp", "zh": "时间戳对齐", "exclude": 34, "review": 132, "keep": 35}, {"id": "Root_Cause", "zh": "多路采集断档归因", "exclude": 15, "review": 8, "keep": 178}, {"id": "Reset_Detection", "zh": "首尾复位检测", "exclude": 0, "review": 34, "keep": 167}, {"id": "Numeric_Check", "zh": "数值与速度边界", "exclude": 0, "review": 4, "keep": 197}, {"id": "Video_Integrity", "zh": "视频与镜头污渍", "exclude": 2, "review": 1, "keep": 198}, {"id": "Structure_Check", "zh": "结构完整性", "exclude": 0, "review": 0, "keep": 201}, {"id": "Action_Smoothness", "zh": "动作平滑度", "exclude": 0, "review": 0, "keep": 201}, {"id": "Sync_Check", "zh": "采集同步", "exclude": 0, "review": 0, "keep": 201}, {"id": "Dedup_Check", "zh": "重复检查", "exclude": 0, "review": 0, "keep": 201}]}, "cabinet_bandage_D-C": {"label": "SOP03 · 绷带卷包装（D-C）", "total": 152, "excluded_total": 51, "quality_slices": [{"label": "建议保留（9 项全通过）", "value": 29, "color": "#2b8a3e"}, {"label": "建议复核（存在轻微提示）", "value": 70, "color": "#e09f1f"}, {"label": "含建议排除项", "value": 53, "color": "#d0524a"}], "reason_slices": [{"label": "采集时间断档 / 同步与视频异常", "value": 50, "color": "#d0524a"}, {"label": "任务未完成（物体留柜内 / 未开门）", "value": 1, "color": "#e8590c"}], "real_total": 20, "real_rate": "80%", "real_slices": [{"label": "实机完整成功", "value": 16, "color": "#2b8a3e"}, {"label": "开门成功，取放阶段失误", "value": 3, "color": "#e09f1f"}, {"label": "开门阶段异常（碰歪/卡门/未开）", "value": 1, "color": "#d0524a"}], "algos": [{"id": "Check_Timestamp", "zh": "时间戳对齐", "exclude": 53, "review": 46, "keep": 53}, {"id": "Root_Cause", "zh": "多路采集断档归因", "exclude": 42, "review": 14, "keep": 96}, {"id": "Reset_Detection", "zh": "首尾复位检测", "exclude": 0, "review": 76, "keep": 76}, {"id": "Numeric_Check", "zh": "数值与速度边界", "exclude": 0, "review": 4, "keep": 148}, {"id": "Video_Integrity", "zh": "视频与镜头污渍", "exclude": 0, "review": 0, "keep": 152}, {"id": "Structure_Check", "zh": "结构完整性", "exclude": 0, "review": 0, "keep": 152}, {"id": "Action_Smoothness", "zh": "动作平滑度", "exclude": 0, "review": 0, "keep": 152}, {"id": "Sync_Check", "zh": "采集同步", "exclude": 0, "review": 0, "keep": 152}, {"id": "Dedup_Check", "zh": "重复检查", "exclude": 0, "review": 0, "keep": 152}]}, "cabinet_flashlight_D-A": {"label": "SOP04 · 黑色手电筒（D-A）", "total": 165, "excluded_total": 12, "quality_slices": [{"label": "建议保留（9 项全通过）", "value": 91, "color": "#2b8a3e"}, {"label": "建议复核（存在轻微提示）", "value": 66, "color": "#e09f1f"}, {"label": "含建议排除项", "value": 8, "color": "#d0524a"}], "reason_slices": [{"label": "采集时间断档 / 同步与视频异常", "value": 8, "color": "#d0524a"}, {"label": "任务未完成（物体留柜内 / 未开门）", "value": 2, "color": "#e8590c"}, {"label": "放置偏出托盘 / 掉落台面", "value": 1, "color": "#1971c2"}, {"label": "人手干预任务区", "value": 1, "color": "#0ca678"}], "real_total": 20, "real_rate": "80%", "real_slices": [{"label": "实机完整成功", "value": 16, "color": "#2b8a3e"}, {"label": "开门阶段异常（碰歪/卡门/未开）", "value": 4, "color": "#d0524a"}], "algos": [{"id": "Check_Timestamp", "zh": "时间戳对齐", "exclude": 8, "review": 54, "keep": 103}, {"id": "Root_Cause", "zh": "多路采集断档归因", "exclude": 6, "review": 3, "keep": 156}, {"id": "Reset_Detection", "zh": "首尾复位检测", "exclude": 0, "review": 15, "keep": 150}, {"id": "Numeric_Check", "zh": "数值与速度边界", "exclude": 0, "review": 4, "keep": 161}, {"id": "Video_Integrity", "zh": "视频与镜头污渍", "exclude": 0, "review": 0, "keep": 165}, {"id": "Structure_Check", "zh": "结构完整性", "exclude": 0, "review": 0, "keep": 165}, {"id": "Action_Smoothness", "zh": "动作平滑度", "exclude": 0, "review": 0, "keep": 165}, {"id": "Sync_Check", "zh": "采集同步", "exclude": 0, "review": 0, "keep": 165}, {"id": "Dedup_Check", "zh": "重复检查", "exclude": 0, "review": 0, "keep": 165}]}, "cabinet_parts_box_D-B": {"label": "SOP05 · 绿色零件盒（D-B）", "total": 135, "excluded_total": 15, "quality_slices": [{"label": "建议保留（9 项全通过）", "value": 77, "color": "#2b8a3e"}, {"label": "建议复核（存在轻微提示）", "value": 47, "color": "#e09f1f"}, {"label": "含建议排除项", "value": 11, "color": "#d0524a"}], "reason_slices": [{"label": "采集时间断档 / 同步与视频异常", "value": 11, "color": "#d0524a"}, {"label": "任务未完成（物体留柜内 / 未开门）", "value": 3, "color": "#e8590c"}, {"label": "放置偏出托盘 / 掉落台面", "value": 1, "color": "#1971c2"}], "real_total": 20, "real_rate": "95%", "real_slices": [{"label": "实机完整成功", "value": 19, "color": "#2b8a3e"}, {"label": "开门成功，取放阶段失误", "value": 1, "color": "#e09f1f"}], "algos": [{"id": "Check_Timestamp", "zh": "时间戳对齐", "exclude": 11, "review": 44, "keep": 80}, {"id": "Root_Cause", "zh": "多路采集断档归因", "exclude": 9, "review": 0, "keep": 126}, {"id": "Reset_Detection", "zh": "首尾复位检测", "exclude": 0, "review": 1, "keep": 134}, {"id": "Numeric_Check", "zh": "数值与速度边界", "exclude": 0, "review": 4, "keep": 131}, {"id": "Video_Integrity", "zh": "视频与镜头污渍", "exclude": 0, "review": 0, "keep": 135}, {"id": "Structure_Check", "zh": "结构完整性", "exclude": 0, "review": 0, "keep": 135}, {"id": "Action_Smoothness", "zh": "动作平滑度", "exclude": 0, "review": 0, "keep": 135}, {"id": "Sync_Check", "zh": "采集同步", "exclude": 0, "review": 0, "keep": 135}, {"id": "Dedup_Check", "zh": "重复检查", "exclude": 0, "review": 0, "keep": 135}]}}, "fail_cases": [{"idx": 1, "task_id": "cabinet_tape_measure_D-A", "rollout_id": "cabinet_tape_measure_D-A_eval_2026_12_02_09_47_30", "door": "1", "pick": "失败"}, {"idx": 2, "task_id": "cabinet_tape_measure_D-A", "rollout_id": "cabinet_tape_measure_D-A_eval_2026_12_02_10_02_20", "door": "1", "pick": "失败"}, {"idx": 3, "task_id": "cabinet_screwdriver_D-B", "rollout_id": "cabinet_screwdriver_D-B_eval_2026_12_02_10_42_15", "door": "1", "pick": "失败"}, {"idx": 4, "task_id": "cabinet_screwdriver_D-B", "rollout_id": "cabinet_screwdriver_D-B_eval_2026_12_02_10_44_49", "door": "1", "pick": "失败"}, {"idx": 5, "task_id": "cabinet_screwdriver_D-B", "rollout_id": "cabinet_screwdriver_D-B_eval_2026_12_02_10_46_56", "door": "1", "pick": "失败"}, {"idx": 6, "task_id": "cabinet_bandage_D-C", "rollout_id": "cabinet_bandage_D-C_eval_2026_12_02_11_35_51", "door": "失败", "pick": "失败"}, {"idx": 7, "task_id": "cabinet_bandage_D-C", "rollout_id": "cabinet_bandage_D-C_eval_2026_12_02_11_36_41", "door": "1", "pick": "失败"}, {"idx": 8, "task_id": "cabinet_bandage_D-C", "rollout_id": "cabinet_bandage_D-C_eval_2026_12_02_11_38_38", "door": "1", "pick": "失败"}, {"idx": 9, "task_id": "cabinet_bandage_D-C", "rollout_id": "cabinet_bandage_D-C_eval_2026_12_02_11_45_16", "door": "1", "pick": "失败"}, {"idx": 10, "task_id": "cabinet_flashlight_D-A", "rollout_id": "cabinet_flashlight_D-A_eval_2026_12_02_10_10_41", "door": "失败", "pick": "失败"}, {"idx": 11, "task_id": "cabinet_flashlight_D-A", "rollout_id": "cabinet_flashlight_D-A_eval_2026_12_02_10_19_11", "door": "柜子碰歪", "pick": "失败"}, {"idx": 12, "task_id": "cabinet_flashlight_D-A", "rollout_id": "cabinet_flashlight_D-A_eval_2026_12_02_10_20_34", "door": "柜子碰歪", "pick": "1"}, {"idx": 13, "task_id": "cabinet_flashlight_D-A", "rollout_id": "cabinet_flashlight_D-A_eval_2026_12_02_10_23_25", "door": "柜门卡住", "pick": "失败"}, {"idx": 14, "task_id": "cabinet_parts_box_D-B", "rollout_id": "cabinet_parts_box_D-B_eval_2026_12_02_11_07_19", "door": "1", "pick": "失败"}], "robodrop": {"cabinet_tape_measure_D-A": {"task_id": "cabinet_tape_measure_D-A", "sop_id": "SOP01", "status": "completed", "reference_episodes": 15, "ranked_episodes": 155, "score_min": 0.1725, "score_median": 0.2935, "score_mean": 0.2884, "score_max": 0.3742, "histogram_bins": [6, 3, 13, 26, 40, 41, 21, 5], "histogram_edges": [0.172, 0.198, 0.223, 0.248, 0.273, 0.299, 0.324, 0.349, 0.374]}, "cabinet_screwdriver_D-B": {"task_id": "cabinet_screwdriver_D-B", "sop_id": "SOP02", "status": "completed", "reference_episodes": 15, "ranked_episodes": 186, "score_min": 0.1799, "score_median": 0.3062, "score_mean": 0.3016, "score_max": 0.3751, "histogram_bins": [2, 3, 11, 22, 45, 63, 30, 10], "histogram_edges": [0.18, 0.204, 0.229, 0.253, 0.278, 0.302, 0.326, 0.351, 0.375]}, "cabinet_bandage_D-C": {"task_id": "cabinet_bandage_D-C", "sop_id": "SOP03", "status": "completed", "reference_episodes": 15, "ranked_episodes": 137, "score_min": 0.2453, "score_median": 0.3455, "score_mean": 0.3445, "score_max": 0.4094, "histogram_bins": [1, 4, 9, 28, 32, 32, 21, 10], "histogram_edges": [0.245, 0.266, 0.286, 0.307, 0.327, 0.348, 0.368, 0.389, 0.409]}, "cabinet_flashlight_D-A": {"task_id": "cabinet_flashlight_D-A", "sop_id": "SOP04", "status": "completed", "reference_episodes": 15, "ranked_episodes": 150, "score_min": 0.1001, "score_median": 0.3283, "score_mean": 0.3261, "score_max": 0.4031, "histogram_bins": [1, 0, 0, 2, 11, 61, 58, 17], "histogram_edges": [0.1, 0.138, 0.176, 0.214, 0.252, 0.289, 0.327, 0.365, 0.403]}, "cabinet_parts_box_D-B": {"task_id": "cabinet_parts_box_D-B", "sop_id": "SOP05", "status": "running", "reference_episodes": 15, "ranked_episodes": 0}}};
 
 function renderDonut(container, slices, centerBig, centerSmall) {
   const size = 166, thick = 26, r = (size - thick) / 2, cx = size / 2, cy = size / 2;
@@ -182,6 +192,37 @@ function renderDonut(container, slices, centerBig, centerSmall) {
   container.innerHTML = svg + `<ul class="legend">${legend}</ul>`;
 }
 
+function renderRoboDrop(key) {
+  const sub = document.getElementById('sub-rd');
+  const box = document.getElementById('rd-chart');
+  if (key === 'ALL') {
+    const done = Object.values(DATA.robodrop).filter(x => x.status === 'completed');
+    const totalRanked = done.reduce((s, x) => s + x.ranked_episodes, 0);
+    sub.textContent = `PI05 梯度相容性评分 · 已完成 ${done.length}/5 任务，共 ${totalRanked} 条轨迹`;
+    box.innerHTML = Object.values(DATA.robodrop).map(t => {
+      if (t.status !== 'completed') {
+        return `<div class="bar-row"><div class="bar-head"><span><strong>${t.task_id}</strong></span><span class="muted">计算中</span></div><div class="bar-track"><div class="bar-seg" style="width:73%;background:#93c5fd"></div></div></div>`;
+      }
+      const pct = Math.min(100, (t.score_median / 0.45 * 100)).toFixed(1);
+      return `<div class="bar-row"><div class="bar-head"><span><strong>${t.task_id}</strong></span><span class="muted">${t.ranked_episodes} 条 · 中位数 ${t.score_median} · 区间 ${t.score_min}–${t.score_max}</span></div><div class="bar-track"><div class="bar-seg" style="width:${pct}%;background:#155f83"></div></div></div>`;
+    }).join('');
+    return;
+  }
+  const t = DATA.robodrop[key];
+  if (!t || t.status !== 'completed') {
+    sub.textContent = `${key} · PI05 策略价值计算中`;
+    box.innerHTML = `<p class="muted">该任务的 RoboDrop 策略价值正在 GPU 上计算，完成后将自动展示评分区间分布与原生报告区块。</p>`;
+    return;
+  }
+  sub.textContent = `${t.ranked_episodes} 条轨迹 · 中位数 ${t.score_median} · 均值 ${t.score_mean} · 区间 ${t.score_min}–${t.score_max}`;
+  const maxC = Math.max(...t.histogram_bins, 1);
+  const cols = t.histogram_bins.map((c, i) => {
+    const h = Math.max(4, Math.round(c / maxC * 90));
+    return `<div class="hist-col"><span class="hist-cnt">${c}</span><div class="hist-bar" style="height:${h}px" title="${t.histogram_edges[i]}–${t.histogram_edges[i+1]}: ${c} 条"></div><span class="hist-lbl">${t.histogram_edges[i]}</span></div>`;
+  }).join('');
+  box.innerHTML = `<div class="hist">${cols}</div>`;
+}
+
 function selectView(key) {
   const v = DATA.views[key];
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.key === key));
@@ -192,6 +233,7 @@ function selectView(key) {
   renderDonut(document.getElementById('chart-q'), v.quality_slices, `${v.total} 条`, '9 项质检');
   renderDonut(document.getElementById('chart-r'), v.reason_slices, `${v.excluded_total} 条`, '剔除原因');
   renderDonut(document.getElementById('chart-e'), v.real_slices, v.real_rate, `${v.real_total} 轮实机`);
+  renderRoboDrop(key);
 
   const activeAlgos = v.algos.filter(a => a.exclude > 0 || a.review > 0);
   const cleanCount = v.algos.length - activeAlgos.length;

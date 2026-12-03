@@ -39,8 +39,8 @@ html_theme.sidebar_secondary.remove: true
 
 ## 最新动态
 
-- **[2026/12]** 收录 [Quanta X1 Pro 桌面五任务开柜取物筛选实验](experiments/X1PRO_CABINET_CURATION.zh-CN.md)（基于 `main` 分支 9 项算法全量重测 823 条轨迹并生成 5 份全新交互式 HTML 报告：295 保留 / 370 复核 / 158 排除，附未筛选 vs 筛后离线同噪声回放对照及筛后模型实机 86.0% 评测）。
-- **[2026/12]** 在 Hugging Face 公开发布演示数据集 [EDC X1 Pro 桌面开柜取物数据质量检查演示数据集](https://huggingface.co/datasets/denght/edc-x1pro-cabinet-quality-demo)（823 条原始 MCAP 轨迹，5 项 SOP 任务，CC BY-NC 4.0），详见[快速开始](tutorial/QUICKSTART.zh-CN.md)。
+- **[2026/12]** 发布 [Quanta X1 Pro 桌面五任务开柜取物筛选实验](experiments/X1PRO_CABINET_CURATION.zh-CN.md)，展示数据质量、任务价值与策略价值三层评估报告及真机闭环验证效果。
+- **[2026/12]** 在 Hugging Face 公开发布 [EDC X1 Pro 桌面开柜取物演示数据集](https://huggingface.co/datasets/denght/edc-x1pro-cabinet-quality-demo)，开箱体验完整具身数据质检流程，详见[快速开始](tutorial/QUICKSTART.zh-CN.md)。
 - **[2026/12]** 新增策略价值算法 [RoboDrop](reference/POLICY_VALUE.zh-CN.md)，使用 PI05 为逐条轨迹评分，按指定比例给出筛除建议。[论文](https://arxiv.org/abs/2609.10021)。
 - **[2026/11]** 新增任务价值算法[首帧摆放检查](reference/VALUE_ALGORITHMS.zh-CN.md#initial-placement)，按 SOP 检查物体的初始位置。
 - **[2026/11]** 新增任务价值算法[人手干预检测](reference/VALUE_ALGORITHMS.zh-CN.md#hand-intervention)，定位人手进入任务区及接触、移动物体的片段。

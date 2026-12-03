@@ -1,7 +1,7 @@
 {
   "schema_version": "edc_experiment_catalog_v1",
   "experiment_id": "x1pro-cabinet-curation-202612",
-  "generated_at": "2026-12-03T06:17:33.865466+00:00",
+  "generated_at": "2026-12-03T06:59:33.863655+00:00",
   "dataset_ref": {
     "huggingface_repo": "denght/edc-x1pro-cabinet-quality-demo",
     "revision": "cb0a906f90e0f69221bb06f083972059b308e54a",
@@ -27,6 +27,11 @@
       "role": "task_value_summary",
       "path": "docs/experiments/x1pro-cabinet-curation/data/task_value_summary.json",
       "sha256": "de4c63211109ae11c47a01fdb84ce2fc6524b541f71c71326a2219411133e8fa"
+    },
+    {
+      "role": "robodrop_policy_value",
+      "path": "docs/experiments/x1pro-cabinet-curation/data/robodrop_policy_value.json",
+      "sha256": "e4f990cb2b5fedf704673670c8b01f9874b24c7dc6f809af678d41d1ef9492b3"
     },
     {
       "role": "screening_summary",
@@ -56,32 +61,32 @@
     {
       "role": "overview_html",
       "path": "docs/_static/experiments/x1pro-cabinet-curation/index.html",
-      "sha256": "3c985d655b08d1ef4927aaf5ebd3c750071781ba3d85bc79a6a538bb6337967c"
+      "sha256": "530eed339faab3fe342f99d658239c7f3fb79f60653346b8a9cbc2a517f8753a"
     },
     {
       "role": "task_report_html:cabinet_tape_measure_D-A",
       "path": "docs/_static/experiments/x1pro-cabinet-curation/cabinet_tape_measure_D-A.report.html",
-      "sha256": "5682e484d61968874e65419e04eefe4ba165b3f47ab9e41b41706540fec1dd7a"
+      "sha256": "06ed8e4c17a9a5a5839cccd015336fb8e1cbc57f57f977e2dab40b0dec37541f"
     },
     {
       "role": "task_report_html:cabinet_screwdriver_D-B",
       "path": "docs/_static/experiments/x1pro-cabinet-curation/cabinet_screwdriver_D-B.report.html",
-      "sha256": "66b434b34e84d44e6c703f4f8bfa4ce25bcb9e4d37e8be19c7545b89431d2fbb"
+      "sha256": "5295345891bbd32dc1e022ac181d81fc45b578024946dd10d0c13a4e4fade5f5"
     },
     {
       "role": "task_report_html:cabinet_bandage_D-C",
       "path": "docs/_static/experiments/x1pro-cabinet-curation/cabinet_bandage_D-C.report.html",
-      "sha256": "dd0540a8d0f99c18fed3d6e7c78b7e1cb0d24a48bf030411e7d60b9947eb25bf"
+      "sha256": "ffd09696c7d4dc9fb82174a7dc70fe3803acede43de466b23aee742689834647"
     },
     {
       "role": "task_report_html:cabinet_flashlight_D-A",
       "path": "docs/_static/experiments/x1pro-cabinet-curation/cabinet_flashlight_D-A.report.html",
-      "sha256": "d10e929dab26ed9faa50ccb67ff62d2487e8928507b3954d13dc3c90af50867e"
+      "sha256": "b649a474ba7b62b05d87e43faa7265f9676890436e3006094b42c21d22de6b8d"
     },
     {
       "role": "task_report_html:cabinet_parts_box_D-B",
       "path": "docs/_static/experiments/x1pro-cabinet-curation/cabinet_parts_box_D-B.report.html",
-      "sha256": "2bf1ecc5ae124f382c411cb9c0ed7c4d6ea650cedf790b08bb4dba0f73792fae"
+      "sha256": "5435626e2f0478ebc82555755204ad555441437448a24caf6baf56f09863b1b6"
     }
   ],
   "task_html_reports": [
@@ -100,8 +105,8 @@
       },
       "static_path": "docs/_static/experiments/x1pro-cabinet-curation/cabinet_tape_measure_D-A.report.html",
       "relative_href": "cabinet_tape_measure_D-A.report.html",
-      "size_bytes": 1504455,
-      "sha256": "5682e484d61968874e65419e04eefe4ba165b3f47ab9e41b41706540fec1dd7a"
+      "size_bytes": 1536383,
+      "sha256": "06ed8e4c17a9a5a5839cccd015336fb8e1cbc57f57f977e2dab40b0dec37541f"
     },
     {
       "task_id": "cabinet_screwdriver_D-B",
@@ -118,8 +123,8 @@
       },
       "static_path": "docs/_static/experiments/x1pro-cabinet-curation/cabinet_screwdriver_D-B.report.html",
       "relative_href": "cabinet_screwdriver_D-B.report.html",
-      "size_bytes": 2073228,
-      "sha256": "66b434b34e84d44e6c703f4f8bfa4ce25bcb9e4d37e8be19c7545b89431d2fbb"
+      "size_bytes": 2113154,
+      "sha256": "5295345891bbd32dc1e022ac181d81fc45b578024946dd10d0c13a4e4fade5f5"
     },
     {
       "task_id": "cabinet_bandage_D-C",
@@ -136,8 +141,8 @@
       },
       "static_path": "docs/_static/experiments/x1pro-cabinet-curation/cabinet_bandage_D-C.report.html",
       "relative_href": "cabinet_bandage_D-C.report.html",
-      "size_bytes": 1418238,
-      "sha256": "dd0540a8d0f99c18fed3d6e7c78b7e1cb0d24a48bf030411e7d60b9947eb25bf"
+      "size_bytes": 1447055,
+      "sha256": "ffd09696c7d4dc9fb82174a7dc70fe3803acede43de466b23aee742689834647"
     },
     {
       "task_id": "cabinet_flashlight_D-A",
@@ -154,8 +159,8 @@
       },
       "static_path": "docs/_static/experiments/x1pro-cabinet-curation/cabinet_flashlight_D-A.report.html",
       "relative_href": "cabinet_flashlight_D-A.report.html",
-      "size_bytes": 1324029,
-      "sha256": "d10e929dab26ed9faa50ccb67ff62d2487e8928507b3954d13dc3c90af50867e"
+      "size_bytes": 1354688,
+      "sha256": "b649a474ba7b62b05d87e43faa7265f9676890436e3006094b42c21d22de6b8d"
     },
     {
       "task_id": "cabinet_parts_box_D-B",
@@ -173,7 +178,7 @@
       "static_path": "docs/_static/experiments/x1pro-cabinet-curation/cabinet_parts_box_D-B.report.html",
       "relative_href": "cabinet_parts_box_D-B.report.html",
       "size_bytes": 1119840,
-      "sha256": "2bf1ecc5ae124f382c411cb9c0ed7c4d6ea650cedf790b08bb4dba0f73792fae"
+      "sha256": "5435626e2f0478ebc82555755204ad555441437448a24caf6baf56f09863b1b6"
     }
   ],
   "edc_task_value_commit": "4b19120ecb57d0afe0fd98c7b59477751d839b3b"

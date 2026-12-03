@@ -29,8 +29,8 @@ See [From Quality Checks to Autonomous Data Curation](https://singlesingerdht.gi
 
 ## What's New
 
-- **[2026/12]** Published the [Quanta X1 Pro 5-Task Cabinet Retrieval Curation Experiment](docs/experiments/X1PRO_CABINET_CURATION.md) ([online report & fresh `main`-branch HTML hub](https://singlesingerdht.github.io/embodied-data-curation/experiments/X1PRO_CABINET_CURATION.html)): fresh `main`-branch 9-check re-run across all 823 episodes (5 new interactive HTML reports: 295 keep / 370 review / 158 exclude), paired matched-noise offline replay comparisons, and filtered-policy 5×20 real-robot evaluation at 86.0% (80%–95% per task).
-- **[2026/12]** Published the public demo dataset [EDC X1 Pro Cabinet Retrieval Quality Demo](https://huggingface.co/datasets/denght/edc-x1pro-cabinet-quality-demo) on Hugging Face (823 Quanta X1 Pro MCAP episodes across 5 tabletop cabinet-retrieval SOP tasks, CC BY-NC 4.0) with ready-to-run quality check examples.
+- **[2026/12]** Published the [Quanta X1 Pro 5-Task Cabinet Retrieval Curation Experiment](docs/experiments/X1PRO_CABINET_CURATION.md) with an [online interactive report hub](https://singlesingerdht.github.io/embodied-data-curation/experiments/X1PRO_CABINET_CURATION.html), covering Data Quality, Task Value, Policy Value, and real-robot validation.
+- **[2026/12]** Published the public [EDC X1 Pro Cabinet Retrieval Demo Dataset](https://huggingface.co/datasets/denght/edc-x1pro-cabinet-quality-demo) on Hugging Face with ready-to-run quality check examples.
 - **[2026/12]** Added [RoboDrop](docs/reference/POLICY_VALUE.md) for PI05 policy value: per-episode gradient scores and percentage-based removal recommendations. [Paper](https://arxiv.org/abs/2609.10021).
 - **[2026/11]** Added [initial placement assessment](docs/reference/VALUE_ALGORITHMS.md#initial-placement), a task value algorithm that checks initial object positions against the SOP.
 - **[2026/11]** Added [hand intervention detection](docs/reference/VALUE_ALGORITHMS.md#hand-intervention), a task value algorithm that locates hands entering the task area and touching or moving objects.

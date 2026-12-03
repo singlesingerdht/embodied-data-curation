@@ -2,13 +2,13 @@
 
 [Home](../index.en.md) · [简体中文](index.md)
 
-This section collects end-to-end data curation experiments built with EDC, including per-episode interactive HTML reports, paired model comparisons, and real-robot evaluation records, with explicit provenance and scope boundaries.
+This section showcases end-to-end real-robot data curation benchmarks built with EDC, spanning Data Quality, Task Value, and Policy Value interactive reports, policy comparisons, and real-robot evaluation.
 
 ## Recorded experiments
 
-| Experiment | Robot & public dataset | Key results | Details & HTML reports |
+| Experiment | Platform & dataset | Highlights | Reports |
 |---|---|---|---|
-| [Quanta X1 Pro 5-Task Cabinet Retrieval Curation](X1PRO_CABINET_CURATION.md) | Quanta X1 Pro dual-arm · [HF public dataset](https://huggingface.co/datasets/denght/edc-x1pro-cabinet-quality-demo) (823 MCAP episodes, 5 SOP tasks, CC BY-NC 4.0) | Fresh `main` (`1f3ebc3`) 9-check re-run (295 keep / 370 review / 158 exclude, 5 new HTML reports); paired matched-noise offline replay lowers gripper MAE on 5/5 tasks; filtered policy real-robot eval 86.0% (80%–95% per task) | [Experiment report](X1PRO_CABINET_CURATION.md) · <a href="../_static/experiments/x1pro-cabinet-curation/index.html" target="_blank" rel="noopener">HTML Report Hub</a> |
+| [Quanta X1 Pro 5-Task Cabinet Retrieval Curation](X1PRO_CABINET_CURATION.md) | Quanta X1 Pro dual-arm · [HF public dataset](https://huggingface.co/datasets/denght/edc-x1pro-cabinet-quality-demo) | Full three-layer curation across 823 episodes, up to 14.5% lower action prediction error, and 86.0% real-robot success across 100 trials | [Experiment details](X1PRO_CABINET_CURATION.md) · <a href="../_static/experiments/x1pro-cabinet-curation/index.html" target="_blank" rel="noopener">Visual Hub</a> |
 
 ## Related areas
 

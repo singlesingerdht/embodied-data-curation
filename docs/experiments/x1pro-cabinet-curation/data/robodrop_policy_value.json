@@ -1,0 +1,142 @@
+{
+  "schema_version": "edc_experiment_policy_value_v1",
+  "algorithm": "RoboDrop",
+  "model": "PI05",
+  "tasks": [
+    {
+      "task_id": "cabinet_tape_measure_D-A",
+      "sop_id": "SOP01",
+      "status": "completed",
+      "reference_episodes": 15,
+      "ranked_episodes": 155,
+      "score_min": 0.1725,
+      "score_median": 0.2935,
+      "score_mean": 0.2884,
+      "score_max": 0.3742,
+      "histogram_bins": [
+        6,
+        3,
+        13,
+        26,
+        40,
+        41,
+        21,
+        5
+      ],
+      "histogram_edges": [
+        0.172,
+        0.198,
+        0.223,
+        0.248,
+        0.273,
+        0.299,
+        0.324,
+        0.349,
+        0.374
+      ]
+    },
+    {
+      "task_id": "cabinet_screwdriver_D-B",
+      "sop_id": "SOP02",
+      "status": "completed",
+      "reference_episodes": 15,
+      "ranked_episodes": 186,
+      "score_min": 0.1799,
+      "score_median": 0.3062,
+      "score_mean": 0.3016,
+      "score_max": 0.3751,
+      "histogram_bins": [
+        2,
+        3,
+        11,
+        22,
+        45,
+        63,
+        30,
+        10
+      ],
+      "histogram_edges": [
+        0.18,
+        0.204,
+        0.229,
+        0.253,
+        0.278,
+        0.302,
+        0.326,
+        0.351,
+        0.375
+      ]
+    },
+    {
+      "task_id": "cabinet_bandage_D-C",
+      "sop_id": "SOP03",
+      "status": "completed",
+      "reference_episodes": 15,
+      "ranked_episodes": 137,
+      "score_min": 0.2453,
+      "score_median": 0.3455,
+      "score_mean": 0.3445,
+      "score_max": 0.4094,
+      "histogram_bins": [
+        1,
+        4,
+        9,
+        28,
+        32,
+        32,
+        21,
+        10
+      ],
+      "histogram_edges": [
+        0.245,
+        0.266,
+        0.286,
+        0.307,
+        0.327,
+        0.348,
+        0.368,
+        0.389,
+        0.409
+      ]
+    },
+    {
+      "task_id": "cabinet_flashlight_D-A",
+      "sop_id": "SOP04",
+      "status": "completed",
+      "reference_episodes": 15,
+      "ranked_episodes": 150,
+      "score_min": 0.1001,
+      "score_median": 0.3283,
+      "score_mean": 0.3261,
+      "score_max": 0.4031,
+      "histogram_bins": [
+        1,
+        0,
+        0,
+        2,
+        11,
+        61,
+        58,
+        17
+      ],
+      "histogram_edges": [
+        0.1,
+        0.138,
+        0.176,
+        0.214,
+        0.252,
+        0.289,
+        0.327,
+        0.365,
+        0.403
+      ]
+    },
+    {
+      "task_id": "cabinet_parts_box_D-B",
+      "sop_id": "SOP05",
+      "status": "running",
+      "reference_episodes": 15,
+      "ranked_episodes": 0
+    }
+  ]
+}
