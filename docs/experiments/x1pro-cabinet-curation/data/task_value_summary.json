@@ -26,7 +26,7 @@
       },
       "Hand_Intervention": {
         "verdicts": {
-          "NEEDS_REVIEW": 170
+          "PASS": 170
         },
         "event_count": 0,
         "confirmed_event_count": 0
@@ -60,7 +60,7 @@
       },
       "Hand_Intervention": {
         "verdicts": {
-          "NEEDS_REVIEW": 201
+          "PASS": 201
         },
         "event_count": 0,
         "confirmed_event_count": 0
@@ -94,7 +94,7 @@
       },
       "Hand_Intervention": {
         "verdicts": {
-          "NEEDS_REVIEW": 152
+          "PASS": 152
         },
         "event_count": 0,
         "confirmed_event_count": 0
@@ -128,7 +128,7 @@
       },
       "Hand_Intervention": {
         "verdicts": {
-          "NEEDS_REVIEW": 164,
+          "PASS": 164,
           "FAIL": 1
         },
         "event_count": 4,
@@ -163,7 +163,7 @@
       },
       "Hand_Intervention": {
         "verdicts": {
-          "NEEDS_REVIEW": 135
+          "PASS": 135
         },
         "event_count": 0,
         "confirmed_event_count": 0

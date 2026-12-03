@@ -5,7 +5,7 @@
 This experiment showcases **EDC** across five real-robot dual-arm tabletop cabinet-retrieval tasks covering **823 public raw MCAP demonstrations**, full three-layer evaluation reports, policy action fidelity comparisons, and **100 closed-loop real-robot trials**:
 
 - **Joint Data Quality & Task Value curation**: All 9 built-in quality checks on `main` assess all 823 episodes—identifying **295 keep**, **370 review**, and **158 exclude**—paired with all 4 task-value algorithms in parallel decision reports.
-- **Policy Value scoring with `RoboDrop`**: PI05 gradient-compatibility scoring ranks **628 episodes across 200,232 valid windows** on the first 4 tasks directly inside each task's native HTML report, with the 5th task updating as it completes.
+- **Policy Value scoring with `RoboDrop`**: PI05 gradient-compatibility scoring ranks **748 episodes across 236,176 valid windows** across all 5 tasks directly inside each task's native HTML report.
 - **Stronger policy fidelity & real-robot execution**: Across 210,946 matched-noise replay frames, EDC-curated policies reduce gripper MAE on **all 5 tasks** and right-arm translation MAE by **up to 14.5%**, achieving **86.0% overall real-robot success** across 5×20 trials and up to **95%** per task.
 
 ---
@@ -53,13 +53,13 @@ Each native EDC HTML report below is generated on `main` and includes the top pa
 | Algorithm | 823-episode summary |
 |---|---|
 | `Progress_Stagnation_Attribution` | Identifies **275 episodes with regression** and **35 with stagnation** to guide local interval masking |
-| `Hand_Intervention` | Detects **1 confirmed hand-intervention exclusion** on `cabinet_flashlight_D-A` |
+| `Hand_Intervention` | **822 passed**, detecting **1 confirmed hand-intervention exclusion** on `cabinet_flashlight_D-A` |
 | `Initial_State_Distribution` | Quantifies initial-frame visibility and spatial entropy with 41/201 visible starts on `cabinet_screwdriver_D-B` |
 | `Initial_Placement_Assessment` | Reports missing SOP nine-grid metadata cleanly without fabricating verdicts |
 
 ### Layer 3 · Policy Value with `RoboDrop`
 
-PI05 gradient-compatibility scoring ranks each demonstration against 15 expert reference episodes and is rendered directly inside the Policy Value section of each native HTML report:
+PI05 gradient-compatibility scoring ranks **748 episodes across 236,176 valid windows** across all 5 tasks against 15 expert reference episodes and is rendered directly inside the top summary table and Policy Value section of each native HTML report:
 
 | Task ID | Status | Ranked episodes | Score range | Median | Mean |
 |---|---|---:|---|---:|---:|
@@ -67,7 +67,7 @@ PI05 gradient-compatibility scoring ranks each demonstration against 15 expert r
 | `cabinet_screwdriver_D-B` | Completed | 186 | `0.1799 – 0.3751` | 0.3062 | 0.3016 |
 | `cabinet_bandage_D-C` | Completed | 137 | `0.2453 – 0.4094` | 0.3455 | 0.3435 |
 | `cabinet_flashlight_D-A` | Completed | 150 | `0.1001 – 0.4031` | 0.3283 | 0.3249 |
-| `cabinet_parts_box_D-B` | Running | 120 | In progress | — | — |
+| `cabinet_parts_box_D-B` | Completed | 120 | `0.2476 – 0.4258` | 0.3628 | 0.3630 |
 
 ---
 

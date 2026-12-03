@@ -134,9 +134,34 @@
     {
       "task_id": "cabinet_parts_box_D-B",
       "sop_id": "SOP05",
-      "status": "running",
+      "status": "completed",
       "reference_episodes": 15,
-      "ranked_episodes": 0
+      "ranked_episodes": 120,
+      "score_min": 0.2476,
+      "score_median": 0.3628,
+      "score_mean": 0.363,
+      "score_max": 0.4258,
+      "histogram_bins": [
+        1,
+        2,
+        5,
+        14,
+        31,
+        28,
+        27,
+        12
+      ],
+      "histogram_edges": [
+        0.248,
+        0.27,
+        0.292,
+        0.314,
+        0.337,
+        0.359,
+        0.381,
+        0.404,
+        0.426
+      ]
     }
   ]
 }
