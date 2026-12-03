@@ -371,9 +371,10 @@ main{{max-width:1400px;margin:24px auto;padding:0 16px}}h1{{margin:0 0 4px}}h2{{
 .chart-legend li{{display:flex;align-items:center;gap:7px;margin:5px 0}}
 .chart-legend .dot{{width:10px;height:10px;border-radius:3px;flex-shrink:0}}
 .chart-legend .lbl{{flex:1}}.chart-legend .val{{white-space:nowrap;color:#586c7c}}
-.scroll{{overflow-x:auto;background:#fff;border-radius:10px}}table{{border-collapse:collapse;width:100%}}
+.scroll{{overflow:auto;max-height:460px;background:#fff;border-radius:10px;border:1px solid #e2ebf0}}table{{border-collapse:collapse;width:100%}}
 td,th{{padding:6px 8px;border-bottom:1px solid #e3eaef;text-align:left;vertical-align:top}}
-.scroll td,.scroll th{{white-space:nowrap}}thead th{{background:#eef3f6;position:sticky;top:0}}tbody th{{font-weight:500}}
+.scroll td,.scroll th{{white-space:nowrap}}thead th{{background:#eef3f6;position:sticky;top:0;z-index:2}}tbody th{{font-weight:500}}
+.details-scroll{{max-height:460px;overflow-y:auto;padding-right:4px}}
 td small{{display:block;color:#586c7c;font-size:12px}}tr:hover td,tr:hover th{{background:#f7fafc}}
 .chip{{display:inline-block;padding:1px 8px;border-radius:5px;font-size:12px;font-weight:600;cursor:help}}
 .ok{{background:#e3f4ea;color:#1d6b3a;border-color:#3b9b5e}}.warn{{background:#fff2d6;color:#7a5200;border-color:#d89b1a}}
@@ -397,5 +398,5 @@ pre{{white-space:pre-wrap;background:#f4f6f8;padding:10px;font-size:12px}}
 <div class="scroll"><table><thead><tr><th>数据</th>{head}</tr></thead><tbody>{''.join(rows)}</tbody></table></div>
 {value_section}
 <h2>按算法看问题 <span class="muted">只列排除和复核</span></h2>{''.join(sections)}
-<h2>逐条详情</h2>{''.join(details)}
+<h2>逐条详情 <span class="muted">共 {len(details)} 条 · 框内滚动</span></h2><div class="details-scroll">{''.join(details)}</div>
 </main></body></html>'''

@@ -16,6 +16,9 @@ STYLE = """
 .layer-nav a:hover{background:#dcecf5}
 .layer-nav .layer-badge{font-size:11px;font-weight:600;padding:1px 7px;border-radius:999px;background:#fff;color:#3d5668}
 .value-summary td{white-space:normal;overflow-wrap:anywhere}.value-summary small{display:block;color:#586c7c}
+.value-report .scroll,.policy-report .scroll{overflow:auto;max-height:460px;background:#fff;border-radius:10px;border:1px solid #e2ebf0}
+.value-report .scroll thead th,.policy-report .scroll thead th{background:#eef3f6;position:sticky;top:0;z-index:2}
+.details-scroll{max-height:460px;overflow-y:auto;padding-right:4px}
 .value-report details{background:white;border-radius:10px;padding:10px 16px;margin:8px 0}
 .value-report summary{cursor:pointer;font-weight:600}.value-report .chip,.parallel-decision .chip{display:inline-block;padding:1px 8px;border-radius:5px;font-size:12px;font-weight:600}
 .value-report .ok,.parallel-decision .ok{background:#e3f4ea;color:#1d6b3a}.value-report .warn,.parallel-decision .warn{background:#fff2d6;color:#7a5200}
@@ -188,7 +191,7 @@ def sections(output, run_dir, report_dir, loaded):
             '<h3>逐条一览</h3><div class="scroll"><table class="value-summary"><thead><tr><th>数据</th>' +
             ''.join(f'<th>{esc(name)}</th>' for name in columns.values()) +
             '</tr></thead><tbody>' + ''.join(rows) + '</tbody></table></div>'
-            '<h3>逐条详情</h3>' + ''.join(details) + '</section>')
+            f'<h3>逐条详情 <span class="muted">共 {len(details)} 条 · 框内滚动</span></h3><div class="details-scroll">' + ''.join(details) + '</div></section>')
 
 
 def page(content, metadata, *, title="任务价值评估报告"):
