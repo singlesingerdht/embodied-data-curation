@@ -255,3 +255,51 @@ def test_three_layer_report_surfaces_policy_value_in_top_nav_and_summary(tmp_pat
     assert '<th>策略价值层</th>' in html
     assert 'RoboDrop：0.3125 · 覆盖 100.0%' in html
     assert 'id="layer-policy-value"' in html
+
+
+def test_quality_excluded_episode_is_gated_in_value_and_policy_report(tmp_path):
+    output, root, _, _ = setup_run(tmp_path, [{'assessment_complete': True, 'verdict': 'PASS'}], mixed=True)
+    run_file = root / 'run.json'
+    metadata = json.loads(run_file.read_text())
+    metadata['algorithms'].append({
+        'id': 'RoboDrop',
+        'name': 'RoboDrop · PI05 policy value',
+        'category': 'policy_value',
+        'scope': 'dataset',
+        'version': '1.0.0',
+    })
+    run_file.write_text(json.dumps(metadata))
+    policy_dir = root / 'RoboDrop'
+    policy_dir.mkdir(parents=True, exist_ok=True)
+    policy_rec = {
+        'schema_version': 'edc_record_v1',
+        'run_id': 'test',
+        'algorithm': {'id': 'RoboDrop', 'version': '1.0.0', 'category': 'policy_value'},
+        'object': {'type': 'dataset', 'id': 'test-dataset', 'source': '/tmp/dataset'},
+        'status': 'completed',
+        'scope_complete': True,
+        'result': {'reports': [{
+            'assessment_complete': True,
+            'model': 'PI05',
+            'drop_percent': 0,
+            'episodes': [{
+                'episode_id': 'ep',
+                'task': 'pick cup',
+                'score': 0.3125,
+                'sample_coverage': 1.0,
+                'recommendation': 'retain_candidate',
+            }],
+        }]},
+        'artifacts': [],
+    }
+    (policy_dir / 'records.jsonl').write_text(json.dumps(policy_rec) + '\n', encoding='utf-8')
+
+    quality = [{'episode': 'ep', 'decision': 'exclude',
+                'results': [{'algorithm': 'test__quality', 'level': 'EXCLUDE', 'items': []}]}]
+    write_run_report(output, root, quality, seconds=1, episode_seconds={'ep': 1})
+    html = (output / 'report.html').read_text(encoding='utf-8')
+    assert '数据质量层已排除，不进入任务价值评估' in html
+    assert '数据质量层已排除，不进入策略价值评分' in html
+    assert '数据质量层已排除，跳过本层评估' in html
+    assert '已排除（质检拦截）' in html
+    assert 'RoboDrop：0.3125' not in html

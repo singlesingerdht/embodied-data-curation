@@ -16,7 +16,7 @@ Data requirements follow the task. Grasping training may need hand-camera images
 |---|---|---|
 | [Data Quality](../reference/ALGORITHMS.md) | Are records complete and valid, with correctly paired observations and actions? | 9 checks covering structure, values, motion, timing and images/video |
 | [Task Value](../reference/VALUE_ALGORITHMS.md) | What task performance and experience does a recording contain? | Initial placement, initial-state distribution, progress attribution and hand intervention |
-| [Policy Value](../reference/POLICY_VALUE.md) | How does the data contribute to training a particular policy? | OpenPI Episode Shapley is coming soon |
+| [Policy Value](../reference/POLICY_VALUE.md) | How does the data contribute to training a particular policy? | RoboDrop (PI05 gradient-compatibility scoring) available; OpenPI Episode Shapley is coming soon |
 
 Robot configurations map device parts, fields, units and timing to shared interfaces so algorithms can be reused. See [data and robot reference](../reference/DATA_AND_ROBOTS.md) for format and configuration requirements.
 

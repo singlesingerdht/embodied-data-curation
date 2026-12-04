@@ -22,12 +22,20 @@ def _extract_policy_summary(policy_loaded):
     from edc.reporting.text import reports
 
     episodes = {}
+    reference_episodes = set()
     algo_names = []
     for spec, record, _ in policy_loaded:
         algo_names.append(spec.get('id', ''))
         if record is None:
             continue
+        eff = record.get('effective_params') or {}
+        for ref_id in eff.get('validation_episode_ids') or []:
+            if ref_id:
+                reference_episodes.add(ref_id)
         for result in reports(record):
+            for ref_id in result.get('reference_episode_ids') or []:
+                if ref_id:
+                    reference_episodes.add(ref_id)
             complete = record_complete(record) and result.get('assessment_complete') is True
             for row in result.get('episodes', []):
                 ep_id = row.get('episode_id')
@@ -46,11 +54,16 @@ def _extract_policy_summary(policy_loaded):
                     'tone': tone,
                     'algorithm': spec.get('id', ''),
                 }
-    return {'episodes': episodes, 'algorithms': [a for a in algo_names if a]}
+    return {
+        'episodes': episodes,
+        'reference_episodes': reference_episodes,
+        'algorithms': [a for a in algo_names if a],
+    }
 
 
-def _layer_nav_html(algorithm_ids, value_specs, policy_specs, policy_summary):
+def _layer_nav_html(algorithm_ids, value_specs, policy_specs, policy_summary, *, excluded_episodes=None):
     """Render top quick-jump navigation bar across active evaluation layers."""
+    excluded = excluded_episodes or set()
     links = []
     if algorithm_ids:
         links.append(
@@ -63,7 +76,7 @@ def _layer_nav_html(algorithm_ids, value_specs, policy_specs, policy_summary):
             f'<span class="layer-badge">{len(value_specs)} 项算法</span></a>'
         )
     if policy_specs:
-        scored = len((policy_summary or {}).get('episodes') or {})
+        scored = sum(1 for ep_id in ((policy_summary or {}).get('episodes') or {}) if ep_id not in excluded)
         badge = f'{scored} 条已评分' if scored else f'{len(policy_specs)} 项算法'
         links.append(
             f'<a href="#layer-policy-value">策略价值层 · Policy Value'
@@ -83,32 +96,42 @@ def _parallel_summary_html(decisions, policy_summary=None):
         for d in DECISION if counts[d]
     )
     policy_episodes = (policy_summary or {}).get('episodes') or {}
+    reference_episodes = (policy_summary or {}).get('reference_episodes') or set()
     show_policy = bool(policy_episodes)
     rows = []
     for row in decisions:
-        v_algos = row['task_value']['algorithms']
-        v_notes = [f"{aid}：{'通过' if info['decision'] == 'keep' else info['reason'] or info['verdict']}"
-                   for aid, info in v_algos.items()]
+        q_excluded = row['data_quality']['decision'] == 'exclude'
+        if q_excluded:
+            task_cell = '<td><span class="chip bad">已排除</span><small>数据质量层已排除，不进入任务价值评估</small></td>'
+        else:
+            v_algos = row['task_value']['algorithms']
+            v_notes = [f"{aid}：{'通过' if info['decision'] == 'keep' else info['reason'] or info['verdict']}"
+                       for aid, info in v_algos.items()]
+            task_cell = f"<td>{_decision_chip(row['task_value']['decision'])}<small>{esc('；'.join(v_notes))}</small></td>"
         policy_cell = ''
         if show_policy:
-            p_info = policy_episodes.get(row['episode'])
-            if p_info is not None:
-                score_txt = f"{p_info['score']:.4f}" if isinstance(p_info.get('score'), (int, float)) else '—'
-                cov = p_info.get('sample_coverage')
-                cov_txt = f' · 覆盖 {cov:.1%}' if isinstance(cov, (int, float)) else ''
-                policy_cell = (
-                    f'<td><a href="#layer-policy-value" style="text-decoration:none">'
-                    f'<span class="chip {p_info["tone"]}">{esc(p_info["label"])}</span></a>'
-                    f'<small>{esc(p_info["algorithm"])}：{esc(score_txt)}{esc(cov_txt)}</small></td>'
-                )
+            if q_excluded:
+                policy_cell = '<td><span class="chip bad">已排除</span><small>数据质量层已排除，不进入策略价值评分</small></td>'
+            elif row['episode'] in reference_episodes:
+                policy_cell = '<td><span class="chip info">参考轨迹</span><small>参考轨迹，不参与排名</small></td>'
             else:
-                policy_cell = '<td><span class="chip na">未评分</span><small>未进入策略价值评分</small></td>'
+                p_info = policy_episodes.get(row['episode'])
+                if p_info is not None:
+                    score_txt = f"{p_info['score']:.4f}" if isinstance(p_info.get('score'), (int, float)) else '—'
+                    cov = p_info.get('sample_coverage')
+                    cov_txt = f' · 覆盖 {cov:.1%}' if isinstance(cov, (int, float)) else ''
+                    policy_cell = (
+                        f'<td><a href="#layer-policy-value" style="text-decoration:none">'
+                        f'<span class="chip {p_info["tone"]}">{esc(p_info["label"])}</span></a>'
+                        f'<small>{esc(p_info["algorithm"])}：{esc(score_txt)}{esc(cov_txt)}</small></td>'
+                    )
+                else:
+                    policy_cell = '<td><span class="chip na">未评分</span><small>未进入策略价值评分</small></td>'
         rows.append(
             f"<tr><th>{esc(row['episode'])}</th>"
             f"<td>{_decision_chip(row['overall_decision'])}</td>"
             f"<td>{_decision_chip(row['data_quality']['decision'])}</td>"
-            f"<td>{_decision_chip(row['task_value']['decision'])}"
-            f"<small>{esc('；'.join(v_notes))}</small></td>"
+            f"{task_cell}"
             f"{policy_cell}</tr>"
         )
     policy_header = '<th>策略价值层</th>' if show_policy else ''
@@ -119,7 +142,7 @@ def _parallel_summary_html(decisions, policy_summary=None):
     return (
         '<section class="parallel-decision">'
         '<h2>综合结论（数据质量 × 任务价值并列判定）</h2>'
-        f'<p class="muted">数据质量与任务价值各自独立评估、并列汇总：两层全部通过才建议保留，任一层含排除项则整条建议排除，其余按可救／未评估完／复核从严合并。{policy_note}</p>'
+        f'<p class="muted">数据质量层已判“含建议排除项”的轨迹直接拦截为已排除，不再进入任务价值层与策略价值层；其余轨迹两层全部通过才建议保留，按可救／未评估完／复核从严合并。{policy_note}</p>'
         f'<div class="cards">{cards}</div>'
         '<div class="scroll" style="margin-top:10px"><table>'
         f'<thead><tr><th>数据</th><th>综合结论</th><th>数据质量层</th><th>任务价值层</th>{policy_header}</tr></thead>'
@@ -138,6 +161,7 @@ def write_run_report(output, run_dir, quality, *, seconds, episode_seconds, deci
     if not algorithm_ids and not value_specs and not policy_specs:
         return None
     sources = {e['id']: e['source'] for e in metadata['dataset']['episodes']}
+    excluded_episodes = {row['episode'] for row in quality if row.get('decision') == 'exclude'}
     bags = [{'name': row['episode'], 'source': sources[row['episode']],
              'decision': row['decision'],
              'algos': {r['algorithm']: r for r in row['results'] if r['algorithm'] in algorithm_ids},
@@ -156,7 +180,7 @@ def write_run_report(output, run_dir, quality, *, seconds, episode_seconds, deci
         policy_loaded = value.load_records(output, run_dir, policy_specs)
         if policy_loaded:
             policy_summary = _extract_policy_summary(policy_loaded)
-    layer_nav = _layer_nav_html(algorithm_ids, value_specs, policy_specs, policy_summary)
+    layer_nav = _layer_nav_html(algorithm_ids, value_specs, policy_specs, policy_summary, excluded_episodes=excluded_episodes)
     if html and value_specs:
         if decisions is None:
             decisions = evaluate_decisions(run_dir, [row['episode'] for row in quality], quality)
@@ -174,10 +198,10 @@ def write_run_report(output, run_dir, quality, *, seconds, episode_seconds, deci
     if value_specs or policy_specs:
         from edc.reporting import value
         for destination in (report, output / 'report.html'):
-            content = value.sections(output, run_dir, destination.parent, loaded) if loaded else ''
+            content = value.sections(output, run_dir, destination.parent, loaded, excluded_episodes=excluded_episodes) if loaded else ''
             if policy_loaded:
                 from edc.reporting.policy import sections
-                content += sections(output, run_dir, destination.parent, policy_loaded)
+                content += sections(output, run_dir, destination.parent, policy_loaded, excluded_episodes=excluded_episodes)
             rendered = (html.replace('</style>', value.STYLE + '</style>', 1)
                         .replace('</main>', content + '</main>', 1) if html else value.page(layer_nav + content, metadata, title=("策略价值评估报告" if policy_specs and not value_specs else "价值评估报告" if policy_specs else "任务价值评估报告")))
             destination.write_text(rendered, encoding='utf-8')

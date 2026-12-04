@@ -132,7 +132,8 @@ def load_records(output, run_dir, specs):
     return loaded
 
 
-def sections(output, run_dir, report_dir, loaded):
+def sections(output, run_dir, report_dir, loaded, *, excluded_episodes=None):
+    excluded = excluded_episodes or set()
     objects, details, columns = {}, [], {}
     for index, (spec, record, record_path) in enumerate(loaded):
         columns[spec['id']] = spec.get('name') or spec['id']
@@ -142,6 +143,16 @@ def sections(output, run_dir, report_dir, loaded):
                 '<span class="chip warn">未完成</span><small>缺少结果记录</small>')
             continue
         obj = record.get('object') or {}
+        if obj.get('type') == 'episode' and obj.get('id') in excluded:
+            object_label = f"轨迹：{obj.get('id', '未知')}"
+            chip = '<span class="chip bad">已排除</span>'
+            cell = f'<a href="#{anchor}">{chip}</a><small>数据质量层已排除，跳过本层评估</small>'
+            objects.setdefault(object_label, {}).setdefault(spec['id'], []).append(cell)
+            details.append(
+                f'<details id="{anchor}"><summary>{esc(object_label)} · {esc(columns[spec["id"]])} {chip}</summary>'
+                '<p>执行状态：数据质量层已排除，跳过本层评估</p></details>'
+            )
+            continue
         native = reports(record)
         complete = record_complete(record)
         explicit = bool(native) and all(r.get('assessment_complete') is True for r in native)

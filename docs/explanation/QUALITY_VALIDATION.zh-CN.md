@@ -16,7 +16,7 @@ EDC 面向需要整理机器人示教数据的使用者。提供任务、数据�
 |---|---|---|
 | [Data Quality（数据质量）](../reference/ALGORITHMS.zh-CN.md) | 记录是否完整、有效，观察与动作能否正确对应？ | 9 项质量算法，覆盖结构、数值、动作、时间和图像／视频 |
 | [Task Value（任务价值）](../reference/VALUE_ALGORITHMS.zh-CN.md) | 记录体现了什么任务表现和操作经验？ | 首帧摆放、初始状态分布、任务进度归因、人手干预 |
-| [Policy Value（策略价值）](../reference/POLICY_VALUE.zh-CN.md) | 数据对指定策略的训练有多少贡献？ | OpenPI Episode Shapley 即将推出 |
+| [Policy Value（策略价值）](../reference/POLICY_VALUE.zh-CN.md) | 数据对指定策略的训练有多少贡献？ | 已支持 RoboDrop（PI05 梯度相容性评分）；OpenPI Episode Shapley 即将推出 |
 
 机器人配置将不同设备的部件、字段、单位和时间映射到统一接口，使同一算法可以复用。具体格式和配置要求见[数据与机器人参考](../reference/DATA_AND_ROBOTS.zh-CN.md)。
 

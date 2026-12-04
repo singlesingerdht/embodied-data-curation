@@ -5,7 +5,7 @@
 This experiment showcases **EDC** across five real-robot dual-arm tabletop cabinet-retrieval tasks covering **823 public raw MCAP demonstrations**, full three-layer evaluation reports, policy action fidelity comparisons, and **100 closed-loop real-robot trials**:
 
 - **Joint Data Quality & Task Value curation**: All 9 built-in quality checks on `main` assess all 823 episodes—identifying **295 keep**, **370 review**, and **158 exclude**—paired with all 4 task-value algorithms in parallel decision reports.
-- **Policy Value scoring with `RoboDrop`**: PI05 gradient-compatibility scoring ranks **748 episodes across 236,176 valid windows** across all 5 tasks directly inside each task's native HTML report.
+- **Policy Value scoring with `RoboDrop`**: PI05 gradient-compatibility scoring uses **75 reference episodes** (15 per task, excluded from ranking) and completes scoring and per-task ranking for all **748 remaining episodes (236,176 valid windows)** across all 5 tasks, flagging **76 bottom-10% drop candidates** directly inside each task's native HTML report.
 - **Stronger policy fidelity & real-robot execution**: Across 210,946 matched-noise replay frames, EDC-curated policies reduce gripper MAE on **all 5 tasks** and right-arm translation MAE by **up to 14.5%**, achieving **86.0% overall real-robot success** across 5×20 trials and up to **95%** per task.
 
 ---
@@ -59,15 +59,15 @@ Each native EDC HTML report below is generated on `main` and includes the top pa
 
 ### Layer 3 · Policy Value with `RoboDrop`
 
-PI05 gradient-compatibility scoring ranks **748 episodes across 236,176 valid windows** across all 5 tasks against 15 expert reference episodes and is rendered directly inside the top summary table and Policy Value section of each native HTML report:
+PI05 gradient-compatibility scoring holds out 15 expert reference episodes per task (**75 reference episodes total, excluded from ranking**) and completes scoring and within-task ranking for all **748 remaining episodes (236,176 valid windows)** across all 5 tasks, marking the lowest **10%** (**76 candidates total**) as drop recommendations without modifying source data:
 
-| Task ID | Status | Ranked episodes | Score range | Median | Mean |
-|---|---|---:|---|---:|---:|
-| `cabinet_tape_measure_D-A` | Completed | 155 | `0.1725 – 0.3742` | 0.2935 | 0.2899 |
-| `cabinet_screwdriver_D-B` | Completed | 186 | `0.1799 – 0.3751` | 0.3062 | 0.3016 |
-| `cabinet_bandage_D-C` | Completed | 137 | `0.2453 – 0.4094` | 0.3455 | 0.3435 |
-| `cabinet_flashlight_D-A` | Completed | 150 | `0.1001 – 0.4031` | 0.3283 | 0.3249 |
-| `cabinet_parts_box_D-B` | Completed | 120 | `0.2476 – 0.4258` | 0.3628 | 0.3630 |
+| Task ID | Status | Reference | Ranked | 10% drop candidates | Score range | Median | Mean |
+|---|---|---:|---:|---:|---|---:|---:|
+| `cabinet_tape_measure_D-A` | Completed | 15 | 155 | 16 | `0.1725 – 0.3742` | 0.2935 | 0.2899 |
+| `cabinet_screwdriver_D-B` | Completed | 15 | 186 | 19 | `0.1799 – 0.3751` | 0.3062 | 0.3016 |
+| `cabinet_bandage_D-C` | Completed | 15 | 137 | 14 | `0.2453 – 0.4094` | 0.3455 | 0.3435 |
+| `cabinet_flashlight_D-A` | Completed | 15 | 150 | 15 | `0.1001 – 0.4031` | 0.3283 | 0.3249 |
+| `cabinet_parts_box_D-B` | Completed | 15 | 120 | 12 | `0.2476 – 0.4258` | 0.3628 | 0.3630 |
 
 ---
 
