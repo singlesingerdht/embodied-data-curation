@@ -25,13 +25,15 @@ Commands and common options are listed below. The installed `edc <command> --hel
 
 ```bash
 edc batch <inputs...> (--robot <yaml> | --profile <yaml>) \
-  [--jobs <N>] [--output <report.html>] [--keep <directory>] [--tmp <directory>]
+  [--jobs <N> | --gpus <ids,...> [--per-gpu <N>]] [--output <report.html>] [--keep <directory>] [--tmp <directory>]
 ```
 
 | Option | Description |
 |---|---|
 | `--robot` / `--profile` | Robot configuration; exactly one is required |
 | `--jobs` | Number of concurrent episodes; default 16, recommended 1 for a first run |
+| `--gpus` | For model-based checks (such as hand intervention or initial placement), e.g. `0,1,2,3`: one resident worker per GPU loads models once and processes episodes in turn; a crashed worker fails only its current episode and is replaced; cannot be combined with `--jobs` |
+| `--per-gpu` | With `--gpus`, resident workers per GPU; default 1, use 2 when memory allows so file reading and inference overlap |
 | `--output` | Report file; generated from robot name and time when omitted |
 | `--keep` | Save complete outputs and evidence for each episode; the directory must be new |
 | `--tmp` | Temporary directory; defaults to the system temporary directory |

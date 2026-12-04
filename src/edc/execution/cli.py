@@ -63,6 +63,9 @@ def main(argv=None):
     group.add_argument('--robot', help='机器人 yaml 的路径，如 configs/robots/x1pro.yaml')
     group.add_argument('--profile', help='Robot yaml path')
     p.add_argument('--jobs', type=int, help='Episodes run at the same time (default: 16)')
+    p.add_argument('--gpus', type=lambda s: [g.strip() for g in s.split(',') if g.strip()],
+                   help='带模型的检查用：如 0,1,2,3，每张卡起常驻进程，模型只加载一次')
+    p.add_argument('--per-gpu', type=int, default=1, help='With --gpus: resident workers per GPU (default: 1)')
     p.add_argument('--output', help='Report file (default: <robot>_report_<time>.html)')
     p.add_argument('--keep', help='Keep the full run output of every episode under this new folder')
     p.add_argument('--tmp', help='Where temporary run folders go (default: system temp)')
@@ -129,7 +132,8 @@ def main(argv=None):
         elif args.command == 'batch':
             from edc.execution.batch import run_batch
             result = run_batch(args.inputs, profile=args.profile, robot=args.robot,
-                               jobs=args.jobs, output=args.output, keep=args.keep, tmp=args.tmp)
+                               jobs=args.jobs, output=args.output, keep=args.keep, tmp=args.tmp,
+                               gpus=args.gpus, per_gpu=args.per_gpu)
             return 1 if result['failed'] else 0
         elif args.command == 'algorithms':
             from edc.algorithms.registry import algorithms
