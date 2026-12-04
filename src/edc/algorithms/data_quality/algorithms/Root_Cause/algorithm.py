@@ -5,7 +5,7 @@ from edc.algorithms.data_quality.shared.clock import clock_diagnosis, clock_shif
 
 class Algorithm(BuiltinAlgorithm):
     name = '时间异常归因'
-    version = 'ir-adapter-20'
+    version = 'ir-adapter-19'
     inputs = ('multi_timestamps',)
     timed = True
     descriptions = ('至少两条可比较的独立记录时间轴及共同 clock；公共行时间不能用于跨通道归因。',)

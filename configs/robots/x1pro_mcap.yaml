@@ -4,7 +4,7 @@
 robot:
   name: x1pro_mcap
   confirmed_by: zhangjiayan
-  signature: 8cf6c254f449b09f
+  signature: 8cb723aded79fe95
 
 # ROS 消息自带 header 时间，data 不用写
 
@@ -25,7 +25,7 @@ arms:
       base_link: left_arm_base_link
       tip_link: left_arm_link6
     # 适用机台的末端初始位置（米）；容差覆盖已标定的轴向容差。换机台后需重新核对。
-    home: {eef_position: [-0.00701, 0.00282, 0.00276], tolerance: 0.031}
+    home: {eef_position: [-0.00701, 0.00282, 0.00276], tolerance: 0.023}
   right:
     joints: {source: /right_arm/joint_states, field: position, index: 0-5, unit: rad}
     joint_velocity: {source: /right_arm/joint_states, field: velocity, index: 0-5, unit: rad/s}
@@ -39,7 +39,7 @@ arms:
       joints: [right_arm_joint1, right_arm_joint2, right_arm_joint3, right_arm_joint4, right_arm_joint5, right_arm_joint6]
       base_link: right_arm_base_link
       tip_link: right_arm_link6
-    home: {eef_position: [-0.00766, 0.01541, -0.01058], tolerance: 0.031}
+    home: {eef_position: [-0.00766, 0.01541, -0.01058], tolerance: 0.023}
 
 cameras:
   head: {source: /camera_head_front/color/image_raw/compressed, mount: head, label: 头部相机}

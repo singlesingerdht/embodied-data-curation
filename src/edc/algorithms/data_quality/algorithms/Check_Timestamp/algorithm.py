@@ -48,14 +48,13 @@ TIMESTAMP_SCORING = {'absolute_error_floor_ms': 'DEFAULT_ABSOLUTE_ERROR_FLOOR_MS
 
 
 def timestamp_standard(episode):
-    """所有机型统一的时间戳评分标准：对齐误差的尺子取彩色／深度相机帧间隔最慢一路的 0.495 倍
-    （深度与彩色同帧的机型按较慢的那路取尺子，不再只按最快彩色相机一帧的 1/3）；
-    消息间隔的变异系数 1.5 起扣分、3.0 扣满（普通电脑录包、导出的调度抖动远高于旧的 0.3/0.6 口径）。"""
+    """所有机型统一的时间戳评分标准：对齐误差的尺子最小取最快相机一帧的 1/3（训练按相机帧取数据）；
+    消息间隔的变异系数 0.3 起扣分、0.6 扣满（普通电脑录包、导出的调度抖动常见 0.17–0.30）。"""
     import numpy as np
     periods = [p for p in (float(np.median(np.diff(c.timestamps))) for c in episode.channels.values()
-               if c.modality in ('rgb', 'depth') and c.timestamps is not None and len(c.timestamps) > 1) if p > 0]
-    floor = {'absolute_error_floor_ms': round(max(periods) * 500 * 0.99, 3)} if periods else {}
-    return {'dt_cv_no_penalty': 1.5, 'dt_cv_zero': 3.0, **floor}
+               if c.modality == 'rgb' and c.timestamps is not None and len(c.timestamps) > 1) if p > 0]
+    floor = {'absolute_error_floor_ms': round(min(periods) * 1000 / 3, 1)} if periods else {}
+    return {'dt_cv_no_penalty': 0.3, 'dt_cv_zero': 0.6, **floor}
 
 
 class timestamp_scoring:
@@ -87,31 +86,26 @@ def alignment(ep, module, shift=None, drop=(), **params):
         from edc.data.readers.base import make_ir_report
         return make_ir_report('时间戳对齐质量', 'check_timestamp', unavailable)
     cameras = {n for n in ts_map if getattr(ep.raw(n), 'modality', None) in {'image', 'rgb'}}
-    result = module.assess(ts_map, cameras, ep.format, available_summary(ep),
-                           frames_at=getattr(ep, "frames_at", None), **params)
+    result = module.assess(ts_map, cameras, ep.format, available_summary(ep), **params)
     result['excluded_topics'] = excluded
     if excluded:
         result.setdefault('reasons', []).append(
             f"{len(excluded)} 个非采样 metadata/文本通道未参与评分，详见 excluded_topics。")
     result['timestamp_scope'] = {'included_topics': sorted(ts_map), 'metadata_in_score': False,
         'time_sources': {n: getattr(ep.raw(n), 'time_source', 'unknown') for n in ts_map}}
-    result['method_version'] = 'timestamp_sampled_stream_pause_v3'
+    result['method_version'] = 'timestamp_sampled_stream_scope_v2'
     return result
 
 
 class Algorithm(BuiltinAlgorithm):
     name = '时间戳对齐'
-    version = 'ir-adapter-25'
+    version = 'ir-adapter-20'
     inputs = ('timestamps',)
     timed = True
     descriptions = ('已有、单位明确的记录时间可逐路观察间隔；公共行时间只表示公共行节奏。',
                     '跨通道对齐评分另需独立时间轴、共同 clock、有效时间以及相机参考。')
     parameters = {'shared_row_max_gap_s': {'type': 'number', 'exclusiveMinimum': 0,
-        'description': '所有通道共用一条行时间（导出时已逐帧对齐）时，相邻两行最多相隔多少秒；超过算空档、进复核。不填按中位行间隔的 3 倍'},
-        'pause_jump_threshold_m': {'type': 'number', 'exclusiveMinimum': 0, 'default': 0.03,
-            'description': '已弃用的末端位移阈值；兼容读取，图像检查使用 pause_jump_image_frac'},
-        'pause_jump_image_frac': {'type': 'number', 'exclusiveMinimum': 0, 'maximum': 1, 'default': 0.26,
-            'description': '相机空档前后两帧在 160×120 灰度图中差值超过 25 的像素占比；超过此阈值判画面跳变'}}
+        'description': '所有通道共用一条行时间（导出时已逐帧对齐）时，相邻两行最多相隔多少秒；超过算空档、进复核。不填按中位行间隔的 3 倍'}}
 
     def available(self, episode, params):
         if 'multi_timestamps' not in capabilities(episode) or not any(

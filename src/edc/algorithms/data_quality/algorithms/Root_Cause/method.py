@@ -34,22 +34,10 @@ def assess(ts_map: dict, weights: dict = None, families: dict = None) -> dict:
 
     stall_count = len(correlated)
     if stall_count > 0:
-        # 检查是否为良性系统暂停（子任务切换等）
-        is_benign_pause = result.get("has_benign_pauses", False)
-
         if result.get("correlated_is_real_hole"):
-            largest = max(event['max_gap_ms'] for event in correlated)
+            stall_score = 0.0
             spans = stall_spans(correlated, start)
-
-            if is_benign_pause:
-                # 识别为系统级暂停（如子任务切换），不应严重扣分
-                stall_score = 85.0
-                stall_raw = f"跨通道长间隔: {stall_count}次关联事件, 最大{largest:.0f}ms（{'、'.join(spans)}）；识别为系统级暂停（如子任务切换），已降权处理"
-            else:
-                # 无法确认是否为良性暂停，降级评分而非直接 0 分
-                # 原因：算法自己都说"待确认"，不应直接排除
-                stall_score = 60.0
-                stall_raw = f"跨通道长间隔: {stall_count}次关联事件, 最大{largest:.0f}ms（{'、'.join(spans)}）；具体原因待确认（可能为丢帧或系统暂停）"
+            stall_raw = f"多路数据同时中断 {len(spans)} 处：{'、'.join(spans)}"
         else:
             stall_score = 70.0
             stall_raw = f"关联时间间隔异常: {stall_count}次；不能据此排除丢帧"
@@ -63,28 +51,9 @@ def assess(ts_map: dict, weights: dict = None, families: dict = None) -> dict:
         f"{name} 第 {e['before_time_s'] - start:.1f}–{e['after_time_s'] - start:.1f} 秒（断 {e['gap_s']:.1f} 秒）"
         for name, events in single.items() for e in events) if single else "没有单独一路中断 0.5 秒以上")
 
-    periodic = {
-        name: pattern for name, pattern in gap_patterns.items() if pattern.get("periodic")
-    }
-    unexplained = {
-        name: pattern for name, pattern in periodic.items()
-        if pattern.get("unexplained_gap_count", pattern.get("gap_count", 1)) > 0
-    }
-    if unexplained:
-        periodic_score = 0.0
-        periodic_raw = (
-            f"periodic={len(periodic)}个通道，"
-            f"其中{len(unexplained)}个存在无法被良性暂停解释的周期性间隔"
-        )
-    elif periodic:
-        periodic_score = 100.0
-        periodic_raw = (
-            f"periodic={len(periodic)}个通道；"
-            "周期性间隔均落在良性暂停窗口内，不按周期性丢帧熔断"
-        )
-    else:
-        periodic_score = 100.0
-        periodic_raw = "未发现周期性间隔异常"
+    periodic_count = sum(1 for p in gap_patterns.values() if p.get("periodic"))
+    periodic_score = 0.0 if periodic_count > 0 else 100.0
+    periodic_raw = f"periodic={periodic_count}个通道" if periodic_count > 0 else "未发现周期性间隔异常"
 
     def sub(name, score, raw):
         return {"name": name, "weight": rc_weights[name], "passed": score == 100, "score": score,
@@ -108,7 +77,7 @@ def assess(ts_map: dict, weights: dict = None, families: dict = None) -> dict:
         report["verdict"] = "NEEDS_REVIEW"  # 单路断档是那一路设备的问题：判复核，人看视频（2026-11-04 用户决定）
     report["root_cause"] = result
     report["assessment_complete"] = True
-    report["method_version"] = "root_cause_per_channel_pause_v4"
+    report["method_version"] = "root_cause_per_channel_evidence_v3"
     report["limitations"] = ["Timestamp gap correlations are hypotheses, not proof of physical root cause"]
     report['warnings'].extend(
         f"{name}: 检测到长间隔，最大{row['max_gap_s']*1000:.3f}ms；时间证据不能确定物理根因"

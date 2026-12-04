@@ -19,421 +19,14 @@ DEFAULT_LONG_GAP_MULTIPLE = 2.0
 DEFAULT_LONG_GAP_RATIO_WARNING = 0.0025
 DEFAULT_LONG_GAP_RATIO_ZERO = 0.02
 DEFAULT_DROP_GAP_MIN_MS = 20.0
-DEFAULT_DT_CV_NO_PENALTY = 1.50
-DEFAULT_DT_CV_ZERO = 3.00
+DEFAULT_DT_CV_NO_PENALTY = 0.10
+DEFAULT_DT_CV_ZERO = 0.30
 DEFAULT_P95_MULTIPLIER = 1.5
 DEFAULT_DRIFT_RATE_NO_PENALTY_MS_PER_MIN = 1.0
 DEFAULT_DRIFT_RATE_ZERO_MS_PER_MIN = 5.0
 DEFAULT_DRIFT_R2_THRESHOLD = 0.50
 DEFAULT_DRIFT_MIN_POINTS = 20
 DEFAULT_DRIFT_MIN_DURATION_S = 2.0
-
-DEFAULT_PASS_THRESHOLD = 85.0
-DEFAULT_REVIEW_THRESHOLD = 75.0
-DEFAULT_PAUSE_JUMP_THRESHOLD_M = 0.03
-DEFAULT_PAUSE_JUMP_IMAGE_FRAC = 0.26
-
-
-def _detect_pause_windows(ts_map: dict[str, list[float]],
-                          min_channels: int = 4,
-                          min_gap_ms: float = 300.0,
-                          max_gap_ms: float = 2500.0,
-                          correlation_window_ms: float = 100.0,
-                          min_channel_ratio: float = 0.5) -> list[dict[str, Any]]:
-    """检测多通道同步停顿窗口（系统级暂停，如子任务切换）
-
-    Args:
-        ts_map: 各通道的时间戳序列
-        min_channels: 同时停顿的绝对下限
-        min_gap_ms: 停顿最小时长（毫秒）
-        max_gap_ms: 停顿最大时长（毫秒），超过可能是其他问题
-        correlation_window_ms: 关联窗口，时间上相近的间隔视为同一停顿
-        min_channel_ratio: 同时停顿通道占可用通道的比例下限
-
-    Returns:
-        停顿窗口列表，每个窗口包含：
-        - start_time: 停顿开始时间（秒）
-        - end_time: 停顿结束时间（秒）
-        - affected_channels: 涉及的通道数
-        - max_gap_ms: 该窗口内的最大间隔
-    """
-    # 收集所有通道的长间隔事件
-    all_gaps = []
-    for topic, timestamps in ts_map.items():
-        if len(timestamps) < 2:
-            continue
-        dts = [(b - a) * 1000.0 for a, b in zip(timestamps, timestamps[1:])]
-        positive = [dt for dt in dts if dt > 0]
-        if not positive:
-            continue
-        med = median(positive)
-        gap_threshold = max(2.0 * med, 20.0)  # 至少是中位数的2倍或20ms
-
-        for i, dt in enumerate(dts):
-            if min_gap_ms <= dt <= max_gap_ms and dt > gap_threshold:
-                all_gaps.append({
-                    "topic": topic,
-                    "start_time": timestamps[i],
-                    "end_time": timestamps[i + 1],
-                    "gap_ms": dt,
-                    "index": i,  # 保留索引，用于后续数值数据检查
-                })
-
-    if not all_gaps:
-        return []
-
-    # 按开始时间排序
-    all_gaps.sort(key=lambda g: g["start_time"])
-
-    # 聚类：时间上相近的间隔视为同一停顿事件
-    pause_windows = []
-    i = 0
-    while i < len(all_gaps):
-        cluster = [all_gaps[i]]
-        j = i + 1
-        cluster_start = all_gaps[i]["start_time"]
-        cluster_end = all_gaps[i]["end_time"]
-
-        # 收集时间窗口内的所有间隔
-        while j < len(all_gaps):
-            gap = all_gaps[j]
-            # 如果该间隔的开始时间在当前聚类的时间范围 + 容差内，加入聚类
-            if gap["start_time"] <= cluster_end + correlation_window_ms / 1000.0:
-                cluster.append(gap)
-                cluster_end = max(cluster_end, gap["end_time"])
-                j += 1
-            else:
-                break
-
-        # 本算法独立判定系统级停顿：既要超过绝对下限，也要代表大多数可用通道。
-        affected_topics = set(g["topic"] for g in cluster)
-        active_channels = sum(len(timestamps) >= 2 for timestamps in ts_map.values())
-        required_channels = max(min_channels, math.ceil(active_channels * min_channel_ratio))
-        if len(affected_topics) >= required_channels:
-            max_gap = max(g["gap_ms"] for g in cluster)
-            pause_windows.append({
-                "start_time": cluster_start,
-                "end_time": cluster_end,
-                "affected_channels": len(affected_topics),
-                "max_gap_ms": max_gap,
-            })
-
-        i = j
-
-    return pause_windows
-
-
-
-def _interval_in_pause_window(start_ts: float, end_ts: float,
-                              pause_windows: list[dict[str, Any]] | None,
-                              boundary_tolerance_s: float = 0.05) -> bool:
-    """A gap is excluded only when it lies wholly inside a detected pause window."""
-    if not pause_windows:
-        return False
-    return any(
-        window["start_time"] - boundary_tolerance_s <= start_ts
-        and end_ts <= window["end_time"] + boundary_tolerance_s
-        for window in pause_windows
-    )
-
-
-
-def _timestamp_in_pause_interior(timestamp: float,
-                                 pause_windows: list[dict[str, Any]] | None,
-                                 boundary_tolerance_s: float = 0.01) -> bool:
-    """Filter interior samples for pair coverage; keep pause boundary samples aligned."""
-    if not pause_windows:
-        return False
-    return any(
-        window["start_time"] + boundary_tolerance_s <= timestamp
-        <= window["end_time"] - boundary_tolerance_s
-        for window in pause_windows
-    )
-
-
-
-def _pause_boundary_pose_jumps(info, reader,
-                               ts_map: dict[str, list[float]],
-                               pause_windows: list[dict[str, Any]],
-                               threshold_m: float | None = None) -> dict[str, Any]:
-    """停顿边界末端位置跳变检查（子任务切换跳帧）。
-
-    画面跳帧的判据是【相机自己停录了，且机械臂在相机停录期间移动了】，而不是
-    "机械臂在停顿窗口两端动了"——后者会把相机一直在录、画面连续的运动误判成跳帧。
-
-    对每个良性停顿窗口，先找各相机通道在窗口内自己的空档（画面真的停录的区间）；
-    再对每个末端 pose 通道（feedback 优先，command 不参与），量机械臂在【相机空档期间】
-    的 XYZ 位移，超过 threshold_m 才判跳帧。仅当机械臂停录区间与相机空档大致重合
-    （边界样本落在相机空档两端 align_tol_s 内）才采信位移：若相机空档比臂空档窄得多，
-    臂的大部分运动其实被相机录下来了，画面连续，不算跳帧。
-
-    不做关节兜底：没有可用的末端位置通道时返回 unchecked，注明原因。
-    时间戳只用评分时间轴（ts_map）或 reader 提供的平移后全通道时间轴；
-    不回退到 info.topics 的原始时间戳——固定时钟偏差场景下它与平移后的停顿窗口错位。
-    单位未声明的通道不假设米，进 unchecked_channels。
-    """
-    import numpy as np
-    from edc.data.ir.metadata import MODALITY_POSE
-
-    if threshold_m is None:
-        threshold_m = DEFAULT_PAUSE_JUMP_THRESHOLD_M
-    result: dict[str, Any] = {"status": "checked", "threshold_m": threshold_m,
-                              "channels": [], "jumps": [], "unchecked_channels": []}
-    if not pause_windows:
-        return result
-
-    unit_scale = {"m": 1.0, "meter": 1.0, "meters": 1.0, "mm": 0.001, "cm": 0.01}
-    episode = getattr(reader, "episode", None)  # EpisodeAccess（含 ShiftedReader 透传）带完整通道声明
-    candidates = []
-    for name, ti in info.topics.items():
-        if ti.modality != MODALITY_POSE or not ti.value_available:
-            continue
-        if ti.fields is not None and "position" not in ti.fields:
-            continue
-        meta = (getattr(ti, "field_metadata", None) or {}).get("position", {}) or {}
-        kind = meta.get("source_kind") or getattr(ti, "source_kind", None) or "unknown"
-        if episode is not None and name in getattr(episode, "channels", {}):
-            try:
-                kind = episode.channels[name].field_spec("position").get("source_kind") or kind
-            except Exception:
-                pass
-        if kind == "command":
-            # 指令在停顿期间可能仍在发目标值，不代表实际运动，不参与本检查。
-            continue
-        candidates.append((name, ti, kind, meta))
-    feedback = [c for c in candidates if c[2] == "feedback"]
-    chosen = feedback or candidates  # 无显式 feedback 时接受 unknown；command 已被排除
-    if not chosen:
-        return {"status": "unchecked", "threshold_m": threshold_m, "channels": [], "jumps": [],
-                "unchecked_channels": [],
-                "reason": "无末端位置（pose feedback）通道，未检查停顿边界跳帧"}
-
-    shifted_all = None  # 平移后的全通道时间轴（含派生副本），按需取一次
-
-    def resolve_ts(name, ti):
-        ts = ts_map.get(name)
-        if ts is not None:
-            return ts
-        if getattr(ti, "timestamps_synthetic", False):
-            return None
-        nonlocal shifted_all
-        if shifted_all is None:
-            provider = getattr(reader, "shifted_timestamps", None)
-            try:
-                shifted_all = provider(info) if provider else {}
-            except Exception:
-                shifted_all = {}
-        return shifted_all.get(name)
-
-    # 相机通道：画面跳不跳取决于相机自己有没有停录，而不是机械臂动没动。
-    from edc.data.ir.metadata import MODALITY_IMAGE
-    cameras = []
-    for name, ti in info.topics.items():
-        if ti.modality not in {MODALITY_IMAGE, "rgb"}:
-            continue
-        ts = resolve_ts(name, ti)
-        if ts is None or len(ts) < 2:
-            continue
-        arr = np.asarray(ts, dtype=float)
-        dts = np.diff(arr)
-        positive = dts[dts > 0]
-        if not len(positive):
-            continue
-        cameras.append((name, arr, float(np.median(positive))))
-
-    pose_data = []
-    for name, ti, kind, meta in chosen:
-        ts = resolve_ts(name, ti)
-        if ts is None or len(ts) < 2:
-            reason = ("合成时间戳，不参与停顿边界检查" if getattr(ti, "timestamps_synthetic", False)
-                      else "无与停顿窗口同轴的评分时间戳（派生副本且 reader 未提供平移时间轴）")
-            result["unchecked_channels"].append({"channel": name, "reason": reason})
-            continue
-        try:
-            positions = reader.read_field(info, name, "position")
-        except Exception as exc:
-            result["unchecked_channels"].append({"channel": name, "reason": f"末端位置不可读：{exc}"})
-            continue
-        if positions is None:
-            result["unchecked_channels"].append({"channel": name, "reason": "末端位置不可读"})
-            continue
-        positions = np.asarray(positions, dtype=float)
-        if positions.ndim != 2 or positions.shape[1] != 3 or len(positions) != len(ts):
-            result["unchecked_channels"].append(
-                {"channel": name, "reason": f"末端位置形状异常：{positions.shape}，样本数 {len(ts)}"})
-            continue
-        unit = meta.get("unit") or getattr(ti, "unit", None)
-        scale = unit_scale.get(str(unit).lower()) if unit else None
-        if scale is None:
-            # 未知单位保持未知：按毫米录的数据若被当成米会放大 1000 倍直接熔断。
-            result["unchecked_channels"].append(
-                {"channel": name,
-                 "reason": "末端位置未声明单位，无法确认量纲" if not unit else f"末端位置单位无法换算：{unit}"})
-            continue
-        result["channels"].append(name)
-        pose_data.append((name, getattr(ti, "side", "unknown"), np.asarray(ts, dtype=float), positions, scale))
-
-    # 画面跳帧判据：相机自己有空档（画面真的停录了），且机械臂在【相机空档期间】位移超阈值。
-    # 仅当机械臂的停录区间与相机空档大致重合时才采信位移——若相机空档比臂空档窄得多，
-    # 臂的大部分运动其实被相机录下来了，画面连续，不算跳帧（避免高估）。
-    align_tol_s = 0.15
-    for window in pause_windows:
-        a, b = window["start_time"], window["end_time"]
-        cam_gaps = []
-        for cname, carr, med in cameras:
-            dts = np.diff(carr)
-            thr = max(2.0 * med, 0.1)
-            idx = np.where((carr[:-1] >= a - 0.15) & (carr[:-1] <= b + 0.05) & (dts > thr))[0]
-            for i in idx:
-                cam_gaps.append((cname, float(carr[i]), float(carr[i + 1])))
-        if not cam_gaps:
-            continue  # 相机一直在录，画面连续，无论臂怎么动都不跳帧
-        for name, side, ts_arr, positions, scale in pose_data:
-            best = None
-            for cname, ca, cb in cam_gaps:
-                i = int(np.searchsorted(ts_arr, ca, side="right")) - 1
-                j = int(np.searchsorted(ts_arr, cb, side="left"))
-                if i < 0 or j >= len(ts_arr) or j <= i:
-                    continue
-                if abs(ts_arr[i] - ca) > align_tol_s or abs(ts_arr[j] - cb) > align_tol_s:
-                    continue  # 臂停录区间与相机空档不重合，位移大部分被相机录下，不可信
-                p, q = positions[i], positions[j]
-                if not (np.isfinite(p).all() and np.isfinite(q).all()):
-                    continue
-                delta_m = float(np.linalg.norm(p - q)) * scale
-                if delta_m > threshold_m and (best is None or delta_m > best[0]):
-                    best = (delta_m, cname, ca, cb)
-            if best is not None:
-                delta_m, cname, ca, cb = best
-                result["jumps"].append({
-                    "channel": name, "side": side, "camera": cname,
-                    "start_time": ca, "end_time": cb,
-                    "gap_ms": (cb - ca) * 1000.0,
-                    "window_start": a, "window_end": b,
-                    "delta_m": round(delta_m, 4), "delta_cm": round(delta_m * 100, 2),
-                })
-    if not result["channels"] and result["unchecked_channels"]:
-        result["status"] = "unchecked"
-        result["reason"] = "末端位置通道均不可用，未检查停顿边界跳帧"
-    return result
-
-
-
-def _pause_jump_reasons(boundary: dict[str, Any]) -> list[str]:
-    """子任务切换跳帧的不合格原因（末端位置在停顿两端移动超过阈值）。"""
-    jumps = boundary.get("jumps") or []
-    if not jumps:
-        return []
-    threshold_cm = boundary.get("threshold_m", DEFAULT_PAUSE_JUMP_THRESHOLD_M) * 100
-    side_label = {"left": "左臂", "right": "右臂"}
-    parts = []
-    for j in jumps:
-        label = side_label.get(j.get("side"), "")
-        parts.append(f"{j['start_time']:.3f}s 处停顿 {j['gap_ms']:.0f} 毫秒期间"
-                     f"{label}末端位置移动 {j['delta_cm']:.1f} 厘米（{j['channel']}）")
-    return [f"子任务切换跳帧：{'；'.join(parts)}。超过 {threshold_cm:g} 厘米判定阈值，"
-            "停顿期间机械臂运动未被记录，停顿前后画面跳变，判不合格"]
-
-
-
-def _frame_diff_metrics(a, b) -> tuple[float, float]:
-    """两帧灰度降采样(160×120)后的平均绝对差 MAD 与 |差|>25 的像素占比 frac。
-
-    支持 3 通道 RGB 与二维单通道灰度（如 ROS mono8）；非 8bit（如 16UC1 深度）
-    抛 ValueError，由调用方记 unchecked——灰度差>25 的阈值只对 8bit 可见光有意义。"""
-    import cv2
-    import numpy as np
-
-    def gray(x):
-        x = np.asarray(x)
-        if x.dtype != np.uint8:
-            raise ValueError(f"非 8bit 图像（{x.dtype}），不参与画面跳帧比较")
-        if x.ndim == 2:
-            return cv2.resize(x, (160, 120)).astype(np.float32)
-        if x.ndim == 3 and x.shape[2] == 3:
-            return cv2.cvtColor(cv2.resize(x, (160, 120)), cv2.COLOR_RGB2GRAY).astype(np.float32)
-        raise ValueError(f"不支持的图像形状：{x.shape}")
-
-    d = np.abs(gray(a) - gray(b))
-    return float(d.mean()), float((d > 25).mean())
-
-
-
-def _pause_boundary_image_jumps(cameras, frames_at,
-                                ts_map: dict[str, list[float]],
-                                threshold_frac: float | None = None) -> dict[str, Any]:
-    """画面跳帧检测（纯图像）：相机自己有空档（画面停录），且空档前后两帧画面显著变化。
-
-    直接检测各相机通道的空档（>max(2×中位帧隔, 0.2s)），不依赖多通道停顿窗口——
-    腕部旋转跳帧臂尖位移极小，数值法盲区，只有画面差能抓住。由框架通过 frames_at
-    按索引读取 只解码空档边界两帧，避免整路顺序解码。frac 超阈值判跳帧。
-    """
-    import numpy as np
-    from edc.data.ir.metadata import MODALITY_IMAGE
-
-    if threshold_frac is None:
-        threshold_frac = DEFAULT_PAUSE_JUMP_IMAGE_FRAC
-    result: dict[str, Any] = {"status": "checked", "threshold_frac": threshold_frac,
-                              "cameras": [], "jumps": [], "unchecked_channels": []}
-    cams = [(name, np.asarray(ts_map[name], dtype=float)) for name in sorted(cameras)
-            if name in ts_map and len(ts_map[name]) >= 2 and "depth" not in name.lower()]
-    if not cams:
-        return {**result, "status": "unchecked", "reason": "无相机通道，未检查画面跳帧"}
-    for name, ts in cams:
-        dts = np.diff(ts)
-        positive = dts[dts > 0]
-        if not len(positive):
-            continue
-        med = float(np.median(positive))
-        gidx = [int(i) for i in np.where(dts > max(2.0 * med, 0.2))[0]]
-        if not gidx:
-            continue
-        try:
-            frames = frames_at(name, gidx + [i + 1 for i in gidx])
-        except Exception as exc:
-            result["unchecked_channels"].append({"channel": name, "reason": f"帧解码不可用：{exc}"})
-            continue
-        result["cameras"].append(name)
-        compared = 0
-        for i in gidx:
-            if i not in frames or i + 1 not in frames:
-                # 边界帧缺失不能静默跳过：该空档没比较过，如实记 unchecked。
-                result["unchecked_channels"].append(
-                    {"channel": name,
-                     "reason": f"{float(ts[i]):.3f}s 处空档边界帧缺失（索引 {i}/{i + 1}），该空档未比较"})
-                continue
-            try:
-                mad, frac = _frame_diff_metrics(frames[i], frames[i + 1])
-            except Exception as exc:
-                result["unchecked_channels"].append(
-                    {"channel": name, "reason": f"{float(ts[i]):.3f}s 处空档边界帧不可比较：{exc}"})
-                continue
-            compared += 1
-            if frac > threshold_frac:
-                result["jumps"].append({
-                    "camera": name, "start_time": float(ts[i]), "end_time": float(ts[i + 1]),
-                    "gap_ms": float(dts[i] * 1000.0), "frac": round(frac, 3), "mad": round(mad, 1),
-                })
-        if not compared:
-            # 一路相机有空档但一个都没比成，不能算已检查。
-            result["cameras"].pop()
-    if not result["cameras"] and result["unchecked_channels"]:
-        result["status"] = "unchecked"
-        result["reason"] = "相机空档边界帧均不可用，未检查画面跳帧"
-    return result
-
-
-
-def _pause_image_jump_reasons(boundary: dict[str, Any]) -> list[str]:
-    jumps = boundary.get("jumps") or []
-    if not jumps:
-        return []
-    thr = boundary.get("threshold_frac", DEFAULT_PAUSE_JUMP_IMAGE_FRAC)
-    parts = [f"{j['start_time']:.3f}s 处相机空档 {j['gap_ms']:.0f} 毫秒前后画面显著变化"
-             f"（{j['camera']}，变化像素占比 {j['frac']:.2f}）" for j in jumps]
-    return [f"子任务切换跳帧：{'；'.join(parts)}。超过 {thr:.2f} 判定阈值，"
-            "空档期间画面未被记录、前后画面跳变，判不合格"]
-
 
 
 @dataclass
@@ -532,11 +125,12 @@ def grade_from_score(score: float) -> tuple[str, bool, str]:
         return "S", True, "ACCEPTABLE"
     if score > 90.0:
         return "A", True, "ACCEPTABLE"
-    if score >= DEFAULT_PASS_THRESHOLD:
+    if score > 80.0:
         return "B", True, "NEEDS_REVIEW"
-    if score >= DEFAULT_REVIEW_THRESHOLD:
-        return "C", True, "NEEDS_REVIEW"
+    if score > 60.0:
+        return "C", False, "NEEDS_REVIEW"
     return "D", False, "DO_NOT_USE"
+
 
 def linear_component(value: float, no_penalty: float, zero: float) -> float:
     if zero <= no_penalty:
@@ -544,8 +138,7 @@ def linear_component(value: float, no_penalty: float, zero: float) -> float:
     return 1.0 - clamp((value - no_penalty) / (zero - no_penalty))
 
 
-def stream_dt_metrics(timestamps: list[float], args: argparse.Namespace,
-                      pause_windows: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+def stream_dt_metrics(timestamps: list[float], args: argparse.Namespace) -> dict[str, Any]:
     if len(timestamps) < 2:
         return {"dt_count": 0, "dt_mean_ms": None, "dt_median_ms": None, "dt_cv": None,
                 "actual_rate_hz": None, "long_gap_count": 0, "long_gap_ratio": 1.0,
@@ -554,14 +147,7 @@ def stream_dt_metrics(timestamps: list[float], args: argparse.Namespace,
                 "long_gap_component": 0.0, "cadence_component": 0.0,
                 "long_gap_events": []}
     dts = [(b - a) * 1000.0 for a, b in zip(timestamps, timestamps[1:])]
-    pause_excluded_count = sum(
-        dt > 0 and _interval_in_pause_window(timestamps[index], timestamps[index + 1], pause_windows)
-        for index, dt in enumerate(dts)
-    )
-    positive = [
-        dt for index, dt in enumerate(dts)
-        if dt > 0 and not _interval_in_pause_window(timestamps[index], timestamps[index + 1], pause_windows)
-    ]
+    positive = [dt for dt in dts if dt > 0]
     if not positive:
         return {"dt_count": len(dts), "dt_mean_ms": None, "dt_median_ms": None, "dt_cv": None,
                 "actual_rate_hz": None, "long_gap_count": len(dts), "long_gap_ratio": 1.0,
@@ -576,14 +162,9 @@ def stream_dt_metrics(timestamps: list[float], args: argparse.Namespace,
     long_gaps = [dt for dt in positive if dt > gap_threshold]
     long_gap_events = []
     topic_headtime = timestamps[0]
-
     for index, dt in enumerate(dts):
         if dt <= 0 or dt <= gap_threshold:
             continue
-
-        if _interval_in_pause_window(timestamps[index], timestamps[index + 1], pause_windows):
-            continue
-
         gap_multiple = dt / med
         estimated = max(0, math.floor(gap_multiple) - 1)
         if estimated == 1:
@@ -599,7 +180,7 @@ def stream_dt_metrics(timestamps: list[float], args: argparse.Namespace,
             "estimated_missing_frames": estimated,
         })
     long_ratio = len(long_gap_events) / len(dts) if dts else 0.0
-    max_gap = max(long_gaps) if long_gaps else max(positive)
+    max_gap = max(positive)
     max_multiple = max_gap / med if med else None
     cv_component = linear_component(cv, args.dt_cv_no_penalty, args.dt_cv_zero)
     gap_component = linear_component(long_ratio, args.long_gap_ratio_warning, args.long_gap_ratio_zero)
@@ -617,14 +198,13 @@ def stream_dt_metrics(timestamps: list[float], args: argparse.Namespace,
     return {"dt_count": len(dts), "dt_mean_ms": mean, "dt_median_ms": med,
             "dt_std_ms": pstdev(positive), "dt_cv": cv, "dt_cv_pct": cv * 100.0,
             "actual_rate_hz": 1000.0 / mean if mean else None, "long_gap_count": len(long_gaps),
-            "long_gap_total_count": len(long_gaps) + pause_excluded_count,
-            "pause_excluded_long_gap_count": pause_excluded_count,
             "long_gap_ratio": long_ratio, "max_gap_ms": max_gap, "max_gap_multiple": max_multiple,
             "backward_count": backward, "duplicate_count": duplicate,
             "dt_cv_component": cv_component, "long_gap_component": gap_component,
             "cadence_component": cadence, "long_gap_events": long_gap_events,
              "p95_dt_ms": round(p95_dt, 2) if p95_dt is not None else None,
              "p95_warning": p95_warning}
+
 
 def threshold_profile(kind: str, ref_period_ms: float, target_period_ms: float,
                       args: argparse.Namespace) -> dict[str, float]:
@@ -644,7 +224,7 @@ def threshold_profile(kind: str, ref_period_ms: float, target_period_ms: float,
     return {
         "scale_ms": scale,
         "coverage_no_penalty": 0.98,
-        "coverage_zero": 0.85,
+        "coverage_zero": 0.90,
         "p50_no_penalty_ms": 0.75 * scale,
         "p50_zero_ms": 2.0 * scale,
         "p99_no_penalty_ms": 0.75 * scale,
@@ -657,6 +237,7 @@ def threshold_profile(kind: str, ref_period_ms: float, target_period_ms: float,
         "drift_rate_zero_ms_per_min": args.drift_rate_zero_ms_per_min,
         "drift_r2_threshold": args.drift_r2_threshold,
     }
+
 
 def fit_drift(times: list[float], signed: list[float], ref_period_ms: float,
               args: argparse.Namespace) -> dict[str, Any]:
@@ -740,8 +321,7 @@ def attribution_for_topic(kind: str, metrics: dict[str, Any], args: argparse.Nam
         labels.append("\u6b63\u5e38")
     return labels
 
-def score_topic(reference: RawStream, target: RawStream, args: argparse.Namespace,
-                pause_windows: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+def score_topic(reference: RawStream, target: RawStream, args: argparse.Namespace) -> dict[str, Any]:
     if not target.timestamps:
         return {"topic": target.topic, "kind": target.kind, "score": 0.0,
                 "status": "invalid_timestamps", "attribution": ['时间戳无效']}
@@ -756,22 +336,8 @@ def score_topic(reference: RawStream, target: RawStream, args: argparse.Namespac
                 "attribution": ['采集时间范围或采样周期不可评价']}
     window_ms = build_match_window_ms(ref_period, target_period, args)
     pairs, missing = nearest_pairs_ms(reference.timestamps, target.timestamps, window_ms)
-
-    original_pair_count = len(pairs)
-    if pause_windows:
-        pairs = [
-            pair for pair in pairs
-            if not _timestamp_in_pause_interior(pair["source_timestamp"], pause_windows)
-        ]
-        filtered_count = original_pair_count - len(pairs)
-    else:
-        filtered_count = 0
-
     matched = [pair for pair in pairs if pair["within_window"]]
-    source_count = sum(
-        not _timestamp_in_pause_interior(timestamp, pause_windows)
-        for timestamp in reference.timestamps
-    )
+    source_count = len(reference.timestamps)
     coverage = len(matched) / source_count if source_count else 0.0
     errors = sorted(pair["error_ms"] for pair in matched)
     signed = [pair["signed_error_ms"] for pair in matched]
@@ -805,7 +371,7 @@ def score_topic(reference: RawStream, target: RawStream, args: argparse.Namespac
         drift_component = 1.0
     alignment = 100.0 * (0.20 * coverage_component + 0.20 * p50_component + 0.25 * p99_component +
                          0.10 * offset_component + 0.15 * jitter_component + 0.10 * drift_component)
-    dt = stream_dt_metrics(target.timestamps, args, pause_windows)
+    dt = stream_dt_metrics(target.timestamps, args)
     cadence = 100.0 * dt["cadence_component"]
     alignment_weight, cadence_weight = (0.90, 0.10) if target.kind == "camera" else (0.70, 0.30)
     topic_score = alignment_weight * alignment + cadence_weight * cadence
@@ -837,10 +403,7 @@ def score_topic(reference: RawStream, target: RawStream, args: argparse.Namespac
                "dt_cv": dt.get("dt_cv", 1.0), "long_gap_ratio": dt.get("long_gap_ratio", 1.0),
                "long_gap_count": dt.get("long_gap_count", 0), "max_gap_ms": dt.get("max_gap_ms"),
                "max_gap_multiple": dt.get("max_gap_multiple"), "dt_metrics": dt,
-               "thresholds": thresholds,
-               "pause_windows_filtered": filtered_count if pause_windows else 0,
-               "pause_windows_count": len(pause_windows) if pause_windows else 0,
-               "pause_windows": pause_windows or []}
+               "thresholds": thresholds}
     attribution = attribution_for_topic(target.kind, {**metrics, **dt}, args)
     losses = {
         "alignment": 100.0 - alignment,
@@ -907,6 +470,7 @@ def score_topic(reference: RawStream, target: RawStream, args: argparse.Namespac
             "cadence_score": round(cadence, 3), "losses": losses, "metrics": metrics,
             "attribution": attribution, "reasons": reasons or ["\u5404\u9879\u6307\u6807\u5728\u5f53\u524d\u9608\u503c\u5185"]}
 
+
 def _add_topic_grade(report: dict[str, Any]) -> None:
     value = report.get("score")
     if isinstance(value, (int, float)):
@@ -920,10 +484,10 @@ def _add_topic_grade(report: dict[str, Any]) -> None:
         report["verdict"] = "DO_NOT_USE"
 
 
-def score_reference(reference: RawStream, args: argparse.Namespace, pause_windows=None) -> tuple[dict | None, str | None]:
+def score_reference(reference: RawStream, args: argparse.Namespace) -> tuple[dict | None, str | None]:
     """参考相机（头部）不和自己比对齐，只按和其他路一样的节奏规则打一行分，计入平均（2026-11-04 用户决定）。
     它时间倒退、重复或算不出采样周期时不能当基准，返回 (None, 原因)，整项排除。"""
-    dt = stream_dt_metrics(reference.timestamps, args, pause_windows)
+    dt = stream_dt_metrics(reference.timestamps, args)
     broken = "、".join(f"{text} {count} 次" for count, text in ((dt["backward_count"], "时间倒退"),
                                                                 (dt["duplicate_count"], "时间重复")) if count)
     if broken or dt["dt_cv"] is None:
@@ -1004,13 +568,11 @@ def _topic_to_sub_indicator(report: dict, weight: float) -> dict:
 
 def _emit_module(score: float, passed: bool, sub_indicators: list,
                  reasons: list, threshold_profile: dict,
-                 threshold: float = DEFAULT_PASS_THRESHOLD) -> dict:
+                 threshold: float = 90.0) -> dict:
     """构造标准模块 dict → format_report → 用 yjy 自定义 reasons 覆盖。
 
-    grade/passed 使用本地 grade_from_score 语义：>=85 通过（>90 为 A、>95 为 S），
-    75~85 通过但标记复核，<75 不通过。
-    verdict 由 format_report 基于 passed + threshold 生成：>=85 为 ACCEPTABLE，75~85 为 NEEDS_REVIEW，
-    <75 因 passed=False 直接 DO_NOT_USE。
+    grade/passed 沿用 yjy 的 grade_from_score 语义 (不用 shared.to_grade, 分界不同)；
+    verdict 由 format_report 基于 passed + threshold 生成 (threshold=90 与 yjy 原口径一致)。
     """
     grade, _, _ = grade_from_score(score)
     module = {
@@ -1023,14 +585,10 @@ def _emit_module(score: float, passed: bool, sub_indicators: list,
     report["reasons"] = reasons
     return report
 
-def assess(ts_map: dict, cameras, fmt: str = '', available: str = '', weights: dict = None,
-           frames_at=None, pause_jump_image_frac: float = None,
-           pause_jump_threshold_m: float = None) -> dict:
+
+def assess(ts_map: dict, cameras, fmt: str = '', available: str = '', weights: dict = None) -> dict:
     """各路时间轴 {topic: [秒]}（已去掉生成的时间和 metadata 通道）→ 时间戳对齐报告。
     cameras：哪些 topic 是相机（参考从相机里选）；fmt、available：不能评估时写进说明的数据格式和可用内容。"""
-    if pause_jump_image_frac is not None:
-        if not math.isfinite(pause_jump_image_frac) or not 0 < pause_jump_image_frac <= 1:
-            raise ValueError('pause_jump_image_frac must be in (0, 1]')
     args = argparse.Namespace(
         iou_threshold=DEFAULT_IOU_THRESHOLD,
         match_window_factor=DEFAULT_MATCH_WINDOW_FACTOR,
@@ -1067,26 +625,14 @@ def assess(ts_map: dict, cameras, fmt: str = '', available: str = '', weights: d
         exc = IRNotProvided("可用参考 topic (camera)", fmt, available)
         return make_ir_report("时间戳对齐质量", "check_timestamp", exc)
 
-    pause_windows = _detect_pause_windows(ts_map)
-    try:
-        boundary_jumps = _pause_boundary_image_jumps(
-            cameras, frames_at, ts_map, threshold_frac=pause_jump_image_frac)
-    except Exception as exc:
-        boundary_jumps = {
-            "status": "unchecked",
-            "threshold_frac": pause_jump_image_frac if pause_jump_image_frac is not None
-            else DEFAULT_PAUSE_JUMP_IMAGE_FRAC,
-            "cameras": [], "jumps": [], "unchecked_channels": [],
-            "reason": f"画面跳帧检查不可用，已跳过：{exc}"}
-
-    reference_row, broken = score_reference(reference, args, pause_windows)
+    reference_row, broken = score_reference(reference, args)
     if broken:
         return _reference_failed(reference, broken)
     topic_reports = [reference_row]
     for stream in streams:
         if stream.topic == reference.topic:
             continue
-        report = score_topic(reference, stream, args, pause_windows)
+        report = score_topic(reference, stream, args)
         _add_topic_grade(report)
         topic_reports.append(report)
 
@@ -1109,24 +655,13 @@ def assess(ts_map: dict, cameras, fmt: str = '', available: str = '', weights: d
         f"共评价 {len(counted)} 个 topic，算术平均分为 {bag_score:.3f}。",
     ]
     for r in sorted(topic_reports, key=lambda x: float(x.get("score", 0.0) or 0.0)):
-        if float(r.get("score", 0.0) or 0.0) <= DEFAULT_PASS_THRESHOLD:
+        if float(r.get("score", 0.0) or 0.0) <= 80.0:
             attr = "；".join(r.get("attribution", [])) or "未归因"
             reasons.append(f"topic {r['topic']}：score={float(r.get('score', 0.0) or 0.0):.3f}，{attr}")
-    jump_reasons = _pause_image_jump_reasons(boundary_jumps)
-    if jump_reasons:
-        bag_score, passed = 0.0, False
-    report = _emit_module(
-        score=bag_score, passed=passed, sub_indicators=topic_subs,
-        reasons=jump_reasons + reasons,
-        threshold_profile={
-            "reference_topic": reference.topic,
-            "aggregate": "mean(topic_scores), reference only when below the others' mean",
-            "pass_threshold": DEFAULT_PASS_THRESHOLD,
-            "review_threshold": DEFAULT_REVIEW_THRESHOLD,
-            "benign_pause_windows": pause_windows,
-            "pause_boundary_jumps": boundary_jumps,
-        },
-        threshold=DEFAULT_PASS_THRESHOLD,
+    return _emit_module(
+        score=bag_score, passed=passed, sub_indicators=topic_subs, reasons=reasons,
+        threshold_profile={"reference_topic": reference.topic, "aggregate": "mean(topic_scores), reference only when below the others' mean"},
+        threshold=90.0,
     )
-    report["pause_boundary_jumps"] = boundary_jumps
-    return report
+
+
