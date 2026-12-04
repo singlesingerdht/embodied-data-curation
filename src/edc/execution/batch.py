@@ -1,9 +1,12 @@
 """`edc batch`：输入多个数据文件，输出一份 HTML 报告。
 
 每个文件单独起一个 `edc run` 进程（跑所有选中的算法），默认同时跑 16 个。
+加 --gpus 时改成每张卡起常驻进程（edc.execution.worker），模型在进程里只加载一次，逐条接着跑。
 每次运行把 JSON 记录和证据写进临时文件夹（不出单条 HTML）；跑完立刻汇总结论并删掉文件夹，除非加了 --keep。
 """
 import json
+import os
+import queue
 import re
 import shutil
 import subprocess
@@ -18,6 +21,71 @@ from pathlib import Path
 from edc.reporting.batch import DECISION, page, summarize
 
 DEFAULT_JOBS = 16  # Without --jobs (shared servers).
+RECYCLE = 200  # 常驻进程跑满这么多条换新的，免得显存碎片和内存越积越多
+
+
+class Workers:
+    """--gpus：每张卡起 per_gpu 个常驻进程，用 CUDA_VISIBLE_DEVICES 绑卡。
+    进程崩了（显存不够、段错误）只记这一条失败，下一条换新进程；stderr 写到 log_dir 下 edc_worker_*.log。"""
+
+    def __init__(self, gpus, per_gpu, log_dir, *, command=None, recycle=RECYCLE):
+        self.command = command or [sys.executable, '-m', 'edc.execution.worker']
+        self.recycle, self.log_dir, self.idle, self.all = recycle, Path(log_dir), queue.Queue(), []
+        for gpu in gpus:
+            for k in range(per_gpu):
+                w = {'gpu': str(gpu), 'log': self.log_dir / f'edc_worker_gpu{gpu}_{k}.log', 'proc': None, 'done': 0}
+                self.all.append(w)
+                self.idle.put(w)
+
+    def __len__(self):
+        return len(self.all)
+
+    def _start(self, w):
+        with open(w['log'], 'a', encoding='utf-8') as log:
+            w['proc'] = subprocess.Popen(self.command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log,
+                                         text=True, encoding='utf-8', errors='replace',
+                                         env={**os.environ, 'CUDA_VISIBLE_DEVICES': w['gpu']})
+        w['done'] = 0
+
+    @staticmethod
+    def _stop(w):
+        proc, w['proc'] = w['proc'], None
+        if proc is None:
+            return
+        try:
+            proc.stdin.close()
+            proc.wait(timeout=60)
+        except (OSError, subprocess.TimeoutExpired):
+            proc.kill()
+            proc.wait()
+
+    def run(self, args):
+        """和 subprocess.run(['edc', *args]) 一样返回 CompletedProcess（stdout 含 stderr）。"""
+        w = self.idle.get()
+        try:
+            if w['proc'] is None or w['proc'].poll() is not None or w['done'] >= self.recycle:
+                self._stop(w)
+                self._start(w)
+            w['done'] += 1
+            try:
+                w['proc'].stdin.write(json.dumps(args) + '\n')
+                w['proc'].stdin.flush()
+                line = w['proc'].stdout.readline()
+            except OSError:
+                line = ''
+            if not line:
+                code = w['proc'].wait()
+                w['proc'] = None
+                return subprocess.CompletedProcess(args, code or -1,
+                                                   f'常驻进程意外退出（退出码 {code}），日志见 {w["log"]}')
+            reply = json.loads(line)
+            return subprocess.CompletedProcess(args, reply['returncode'], reply['output'])
+        finally:
+            self.idle.put(w)
+
+    def close(self):
+        for w in self.all:
+            self._stop(w)
 
 
 def resolve_robot(name):
@@ -135,7 +203,7 @@ def _algorithm_errors(summary):
                for v in (summary.get('task_value') or {}).values())
 
 
-def check_one(item, profile, keep, tmp, algorithm_ids=None):
+def check_one(item, profile, keep, tmp, algorithm_ids=None, execute=None):
     path, episode = item
     label = f'{path.name}:{episode}' if episode is not None else path.name
     t0 = time.time()
@@ -143,13 +211,16 @@ def check_one(item, profile, keep, tmp, algorithm_ids=None):
     work = Path(tempfile.mkdtemp(prefix='edc_batch_', dir=tmp))
     target = kept or work / 'out'
     try:
-        cmd = [sys.executable, '-m', 'edc', 'run', str(path), '--profile', str(profile), '--output', str(target),
-               '--no-html']
+        args = ['run', str(path), '--profile', str(profile), '--output', str(target), '--no-html']
         for algo in algorithm_ids or ():
-            cmd += ['--algorithm', algo]
+            args += ['--algorithm', algo]
         if episode is not None:
-            cmd += ['--episode', str(episode)]
-        done = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
+            args += ['--episode', str(episode)]
+        if execute:
+            done = execute(args)
+        else:
+            done = subprocess.run([sys.executable, '-m', 'edc', *args], stdout=subprocess.PIPE,
+                                  stderr=subprocess.STDOUT, text=True, errors='replace')
         error = ''
         try:
             summary = summarize(target)
@@ -175,7 +246,7 @@ def check_one(item, profile, keep, tmp, algorithm_ids=None):
 
 
 def run_batch(inputs, *, profile=None, robot=None, jobs=None, output=None, keep=None, tmp=None, algorithm_ids=None,
-              log=print):
+              log=print, gpus=None, per_gpu=1):
     profile = resolve_robot(robot) if robot else Path(profile)
     if not profile.is_file():
         raise ValueError(f'找不到文件：{profile}')
@@ -187,23 +258,35 @@ def run_batch(inputs, *, profile=None, robot=None, jobs=None, output=None, keep=
         raise ValueError('没有找到数据')
     if keep:
         Path(keep).mkdir(parents=True, exist_ok=False)  # Never mix with an earlier run.
-    jobs = jobs or (1 if _uses_gpu(selected) else DEFAULT_JOBS)
+    if gpus and jobs:
+        raise ValueError('--gpus 时同时跑的条数 = 卡数 × --per-gpu，不再用 --jobs')
+    if gpus and per_gpu < 1:
+        raise ValueError('--per-gpu 至少是 1')
+    workers = Workers(gpus, per_gpu, keep or tmp or tempfile.gettempdir()) if gpus else None
+    jobs = len(workers) if workers else jobs or (1 if _uses_gpu(selected) else DEFAULT_JOBS)
     label = profile.stem
     output = Path(output or f'{label}_report_{datetime.now():%Y%m%d_%H%M}.html')
     sizes = {source: size_of(source) for source in {s for s, _ in items}}
     items.sort(key=lambda item: sizes[item[0]], reverse=True)  # Long ones first.
     log(f'找到 {len(items)} 条数据（{len(sizes)} 个文件/目录，共 {sum(sizes.values()) / 2**30:.1f} GB），同时跑 {jobs} 个')
     log(f'配置 {profile}')
+    if workers:
+        log(f'常驻进程：卡 {",".join(map(str, gpus))}，每卡 {per_gpu} 个，日志在 {workers.log_dir}')
     start, results = time.time(), []
-    with ThreadPoolExecutor(jobs) as pool:
-        futures = [pool.submit(check_one, item, profile, keep, tmp, selected) for item in items]
-        for future in as_completed(futures):
-            r = future.result()
-            results.append(r)
-            log(f'[{len(results)}/{len(items)}] {time.time() - start:5.0f}s  {r["name"]}  '
-                f'{DECISION.get(r["decision"], (r["decision"],))[0]}')
+    try:
+        with ThreadPoolExecutor(jobs) as pool:
+            execute = workers.run if workers else None
+            futures = [pool.submit(check_one, item, profile, keep, tmp, selected, execute) for item in items]
+            for future in as_completed(futures):
+                r = future.result()
+                results.append(r)
+                log(f'[{len(results)}/{len(items)}] {time.time() - start:5.0f}s  {r["name"]}  '
+                    f'{DECISION.get(r["decision"], (r["decision"],))[0]}')
+    finally:
+        if workers:
+            workers.close()
     info = {'robot': label, 'inputs': ' '.join(map(str, inputs)), 'jobs': jobs, 'seconds': time.time() - start,
-            'finished': f'{datetime.now():%Y-%m-%d %H:%M}', 'profile': str(profile)}
+            'finished': f'{datetime.now():%Y-%m-%d %H:%M}', 'profile': str(profile), 'gpus': gpus or None}
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(page(results, info), encoding='utf-8')
     # The same verdicts as data, for tallies across many reports.
