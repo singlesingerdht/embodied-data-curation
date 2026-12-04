@@ -174,7 +174,8 @@ class McapReader(DataReader):
     def image_storage(self, name):
         return 'frames' if self._topics_cache[name].image_available else 'unknown'
 
-    def iter_frames(self, name):
+    def iter_frames(self, name, decode=True):
+        """decode=False 只给帧号和时间、不解码像素（image 为 None），给只要时间轴的调用方省掉一遍视频解码。"""
         if name in self._protobuf_classes:
             from .protobuf import image
             cls = self._protobuf_classes[name]
@@ -184,12 +185,23 @@ class McapReader(DataReader):
                     seconds = msg.log_time * 1e-9
                     yield {"index": index, "source_time": seconds,
                            "playback_time": seconds - start,
-                           "image": image(cls.FromString(msg.data))}
+                           "image": image(cls.FromString(msg.data)) if decode else None}
             return
         if not self._topics_cache[name].image_available:
             raise ValueError(f"Image decoder unavailable: {name}")
         from .rosbag import decode_ros_image
         topic = self._topics_cache[name]
+        if not decode:  # 打开文件时已按同样顺序记下每帧的容器时间，不用再读一遍文件
+            start = None
+            for index, nanoseconds in enumerate(topic.container_timestamps_ns):
+                container_time = nanoseconds * 1e-9
+                if start is None:
+                    start = container_time
+                yield {'index': index, 'source_time': topic.timestamps[index] if topic.timestamps is not None else None,
+                       'container_time': container_time, 'playback_time': container_time-start,
+                       'time_source': topic.time_source, 'clock': getattr(topic, 'clock', None),
+                       'playback_time_source': 'container', 'image': None}
+            return
         start, decoders = None, {}
         for index, (container_time, message, typename) in enumerate(self._iter_ros_messages(name)):
             if start is None:

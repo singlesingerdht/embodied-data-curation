@@ -31,6 +31,14 @@ def _plain(value):
     return value
 
 
+def iter_frame_info(episode, name):
+    """只要帧号和时间时不解码像素（四路视频全解一遍要十几秒）；episode 不支持 decode 参数时照常读。"""
+    try:
+        return episode.iter_frames(name, decode=False)
+    except TypeError:
+        return episode.iter_frames(name)
+
+
 def inspect_frames(episode, bindings, *, reference='cam_high', upstream=None):
     """Inspect original frames without materializing video or asserting synchronization.
 
@@ -48,7 +56,7 @@ def inspect_frames(episode, bindings, *, reference='cam_high', upstream=None):
             raise ValueError(f'{name}: RGB images unavailable')
         storage = episode.image_storage(name)
         frames = []
-        for f in episode.iter_frames(name):
+        for f in iter_frame_info(episode, name):
             if f['index'] != len(frames):
                 raise ValueError(f'{name}: non-contiguous decoded frame identity')
             frames.append({'index': int(f['index']), 'source_index': int(f.get('source_index', f['index'])),

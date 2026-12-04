@@ -5,6 +5,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 import fnmatch
+import inspect
 import copy
 import numpy as np
 import yaml
@@ -365,13 +366,15 @@ class Episode:
         self.open()
         return self._reader.frames_at(channel, indices)
 
-    def iter_frames(self, channel):
+    def iter_frames(self, channel, decode=True):
+        """decode=False：reader 支持时只读帧号和时间、不解码像素（image 为 None）；不支持的 reader 照常解码。"""
         self.open()
         c = self.channels[channel]
         if not c.image_available:
             raise ValueError(f"Image decoding not available: {channel}")
         count = 0
-        for frame in self._reader.iter_frames(channel):
+        skip = not decode and 'decode' in inspect.signature(self._reader.iter_frames).parameters
+        for frame in (self._reader.iter_frames(channel, decode=False) if skip else self._reader.iter_frames(channel)):
             if self.format in {'mcap', 'ros1_bag', 'ros2_bag'}:
                 frame = dict(frame)
                 index = frame['index']

@@ -9,7 +9,7 @@ Checks whether a human hand/arm newly enters the task workspace, or touches or m
 3. **Review**: each merged interval ±1 s is re-checked at `review_fps` as confirmed, needs_review or rejected. Confirmation needs a visible contact or object movement in the evidence chain.
 4. **Verdict**: any confirmed event gives FAIL; needs-review events or failed windows give NEEDS_REVIEW; PASS requires complete coverage of all requested views and times with no event.
 
-Missing views are reported in `missing_views` and leave the assessment incomplete. EDC supplies timestamps and source-frame mappings. Different sampling rates are supported; joint views need a common clock or an explicit mapping. Scans cover the full comparable time range, preserving gaps instead of truncating to the shortest view.
+Missing views are reported in `missing_views` and leave the assessment incomplete. EDC supplies timestamps and source-frame mappings. Different sampling rates are supported; joint views need a common clock or an explicit mapping. Scans cover the full comparable time range, preserving gaps instead of truncating to the shortest view. Start/end gaps of at most 0.5 s count as covered, because cameras start and stop recording a few tenths of a second apart; the per-view tolerance is min(0.5 s, max(1/scan_fps, 1.25 × frame interval)) and is recorded as `boundary_tolerance_sec`; longer gaps are listed in `uncovered_intervals_sec`.
 
 Follow the [model installation and download guide](../../../../../../docs/how-to/SCENE_MODELS.md) to prepare the `scene` environment, weights and robot configuration. Use its executable:
 
