@@ -2,7 +2,7 @@
 
 [返回主页](../../README.zh-CN.md) · [English](ALGORITHMS.md) · [算法运行](../how-to/RUN_AND_SELECT.zh-CN.md)
 
-本页逐项说明九项内置质量算法的**输入条件、参数、输出与判断、适用边界**，用于查询，不包含运行步骤。
+本页逐项说明内置数据质量算法（默认 9 项 CPU 检查及可选 GPU 项 `Projection_Alignment`）的**输入条件、参数、输出与判断、适用边界**，用于查询，不包含运行步骤。
 如何确认输入、选择算法、执行并阅读报告，见[算法运行](../how-to/RUN_AND_SELECT.zh-CN.md)；输出对象的字段见[接口与输出参考](OUTPUTS.zh-CN.md)。
 
 所有参数以安装版算法元数据及源码为准，示例参数不作为跨设备通用标定。共同结果表示为通过、复核、可救、排除；没有检查条件和执行失败与质量判断分开。
@@ -93,6 +93,15 @@
 - [实现](../../src/edc/algorithms/data_quality/algorithms/Video_Integrity/)
 
 镜头污渍通过 `Video_Integrity` 调用。已有 `View_Coverage` 配置须显式将 `frames`、`min_dark` 移入 `Video_Integrity.lens_smudge`，并用 `channels` 选择相机。旧 ID 不再注册，不提供静默别名；历史结果保持原样。
+
+<a id="projection-alignment"></a>
+## Projection_Alignment · 位姿投影对齐（可选 GPU 项）
+
+- **输入：** 已标定 RGB 相机（`transforms.cameras.<name>`）、显式 `L`/`R` 末端笛卡尔反馈位置通道（`field: position`、可转 SI 米制、具备已确认 `coordinate_frame` 及到相机坐标系的静态变换路径）、`calibration.Projection_Alignment.status: confirmed`，以及具备共同 clock 或 `transforms.clocks` 显式映射的有效原始时间轴。
+- **参数：** `camera`、可选 `camera_channel`、`poses`（`L`/`R` → `{channel, field}`）、`max_time_delta_s`、`sam2_dir`、`sam3_dir`、`model`（`large`/`base_plus`/`small`，默认 `large`）、可选 `channels`（须恰好包含标定相机与全部绑定 pose）、可选 `python`（独立 GPU worker 解释器）、`gpu`、`render_vis`（默认 `false`）。
+- **输出／判断：** 将末端位置投影到图像平面，并通过 SAM 3（`"robot arm"` 检测播种与丢跟帧补齐）+ 分窗 SAM 2.1 追踪手臂／夹爪 mask。逐手得分为 mask 可见帧中投影点落在 mask 内或距边缘 ≤ 20 px 的帧占比（末端投出画面计为未命中）。SAM 3 置信度 `< 0.30` 或未追踪到判 `EXCLUDE`（排除）；得分 `< 60.0` 判 `REVIEW`（复核）；`≥ 60.0` 判 `PASS`（通过，mask 可见率 `< 60%` 时保留低覆盖告警）。
+- **边界：** 不加入默认 CPU `quality_cpu` 预设，需通过 `--algorithm Projection_Alignment` 或 `--preset quality` 显式调用。依赖 CUDA、本地离线 SAM 2.1/SAM 3 权重与已确认标定；禁止 `coverage_only` 降级、禁止用指令或关节值替代反馈位姿、禁止隐式缩放图像；时间匹配不证明硬件采集同步。
+- [方法与调用说明](../../src/edc/algorithms/data_quality/algorithms/Projection_Alignment/README.zh-CN.md)
 
 
 ## 相关页面

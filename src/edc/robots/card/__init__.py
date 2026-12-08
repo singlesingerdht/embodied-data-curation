@@ -21,7 +21,7 @@ from .sensors import add_cameras, add_imu, add_other
 from .urdf import urdf_chain, urdf_route
 
 __all__ = ['CardError', 'card_digest', 'compile_card', 'edc_command', 'indices', 'is_card', 'number', 'urdf_chain', 'urdf_route']
-TOP_KEYS = {'robot', 'data', 'arms', 'cameras', 'imu', 'other', 'checks'}
+TOP_KEYS = {'robot', 'data', 'arms', 'cameras', 'imu', 'other', 'transforms', 'calibration', 'checks'}
 ROBOT_KEYS = {'name', 'confirmed_by', 'signature', 'version'}
 DATA_KEYS = {'time', 'time_note', 'min_duration_s', 'video_frame_time', 'episode_group'}
 
@@ -93,8 +93,30 @@ def compile_card(card, base=None):
         build.finite_only += [f'{source}.{f}' for f in spec['fields']]
         build.names.setdefault(source, source)
     profile['declared_only'] = True  # 没写进 yaml 的数据（含它们的时间）不读、不检查
+    extra_transforms = copy.deepcopy(card.get('transforms') or {})
+    if extra_transforms and not isinstance(extra_transforms, dict):
+        raise CardError('transforms 写成映射（frames / clocks / chains / cameras）')
     if build.chains:
-        profile['transforms'] = {'chains': build.chains}
+        chains = dict(extra_transforms.get('chains') or {})
+        chains.update(build.chains)
+        extra_transforms['chains'] = chains
+    if extra_transforms:
+        profile['transforms'] = extra_transforms
+        from edc.data.transforms.core import RobotTransforms
+        try:
+            RobotTransforms(profile)
+        except ValueError as exc:
+            raise CardError(f'transforms 配置无效：{exc}') from exc
+    extra_calibration = copy.deepcopy(card.get('calibration') or {})
+    if extra_calibration:
+        if not isinstance(extra_calibration, dict) or any(not isinstance(v, dict) for v in extra_calibration.values()):
+            raise CardError('calibration 写成 {算法名: {参数: 值}}')
+        merged_cal = dict(profile.get('calibration') or {})
+        for key, value in extra_calibration.items():
+            if key in merged_cal:
+                raise CardError(f'calibration.{key} 与已有标定冲突')
+            merged_cal[key] = value
+        profile['calibration'] = merged_cal
     add_numeric(build, params.setdefault('Numeric_Check', {}))
     for algo in skip:
         params.setdefault(algo, {})['skip'] = True

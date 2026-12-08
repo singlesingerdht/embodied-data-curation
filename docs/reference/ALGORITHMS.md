@@ -2,7 +2,7 @@
 
 [Home](../../README.md) · [简体中文](ALGORITHMS.zh-CN.md) · [Recommend, select, and run](../how-to/RUN_AND_SELECT.md)
 
-This page describes the **inputs, parameters, outputs, and limits** of the nine built-in quality algorithms. It is for lookup and does not cover running them.
+This page describes the **inputs, parameters, outputs, and limits** of the built-in data quality algorithms (nine default CPU checks plus optional GPU `Projection_Alignment`). It is for lookup and does not cover running them.
 To inspect inputs, choose algorithms, execute them, and read the report, see [Run Algorithms](../how-to/RUN_AND_SELECT.md); output fields are in the [output objects and interface reference](OUTPUTS.md).
 
 Installed metadata and source define all parameters; example thresholds are not universal device calibration. Items are PASS, REVIEW, SALVAGE, or EXCLUDE; inapplicability and execution failure are distinct from quality judgments.
@@ -93,6 +93,15 @@ The three timing methods share optional `record_header_deviation_threshold_ms` e
 - [Implementation](../../src/edc/algorithms/data_quality/algorithms/Video_Integrity/)
 
 Use `Video_Integrity` to invoke the smudge check. Existing `View_Coverage` configurations must explicitly move `frames` and `min_dark` into `Video_Integrity.lens_smudge` and select cameras with `channels`. The former ID is not registered or silently aliased; historical results remain unchanged.
+
+<a id="projection-alignment"></a>
+## Projection_Alignment (optional GPU check)
+
+- **Input:** A calibrated RGB camera (`transforms.cameras.<name>`), explicit `L`/`R` Cartesian feedback pose channels (`field: position`, SI metres, confirmed `coordinate_frame` with a static path to the camera frame), confirmed `calibration.Projection_Alignment.status: confirmed`, and recorded timelines with a common clock or explicit `transforms.clocks` mapping within `max_time_delta_s`.
+- **Parameters:** `camera`, optional `camera_channel`, `poses` (`L`/`R` -> `{channel, field}`), `max_time_delta_s`, `sam2_dir`, `sam3_dir`, `model` (`large`/`base_plus`/`small`, default `large`), optional `channels` (must exactly match the calibrated camera and bound poses), optional `python` (isolated CUDA worker interpreter), `gpu`, and `render_vis` (default `false`).
+- **Output/rules:** Projects EEF positions onto the image plane and tracks arm/gripper silhouettes via SAM 3 (`"robot arm"` seeding & lost-frame recovery) + windowed SAM 2.1 propagation. Per-side score is the percentage of mask-visible frames where the projected EEF falls inside the mask or within 20 px of the mask boundary (out-of-frame projections remain misses). SAM 3 confidence `< 0.30` or lost tracking yields `EXCLUDE`; score `< 60.0` yields `REVIEW`; score `>= 60.0` yields `PASS` (with a low-coverage warning when mask visibility `< 60%`).
+- **Limits:** Excluded from the default CPU `quality_cpu` preset; invoke explicitly with `--algorithm Projection_Alignment` or `--preset quality`. Requires CUDA, local offline SAM 2.1/SAM 3 weights, and confirmed calibration. `coverage_only` fallback, command/joint pose substitution, and implicit image scaling are forbidden; timestamp pairing does not prove acquisition synchronization.
+- [Method and invocation](../../src/edc/algorithms/data_quality/algorithms/Projection_Alignment/README.md)
 
 
 ## Related pages

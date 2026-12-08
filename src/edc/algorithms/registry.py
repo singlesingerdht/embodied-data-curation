@@ -114,6 +114,9 @@ def algorithms():
     registry = Registry("edc.algorithms")
     for plugin in builtins():
         registry.register(plugin)
+    from edc.algorithms.data_quality.discovery import builtins as optional_quality_builtins
+    for plugin in optional_quality_builtins():
+        registry.register(plugin)
     from edc.algorithms.task_value.discovery import builtins as value_builtins
     for plugin in value_builtins():
         registry.register(plugin)

@@ -50,7 +50,7 @@
 
 ### 第一层 · 数据质量（`data_quality`）
 
-默认质检包含以下 9 项。每项分别给出检查结果和证据。
+默认 CPU 质检包含以下 9 项；`Projection_Alignment` 为可选 GPU 质检项，通过 `--algorithm Projection_Alignment`（或 `--preset quality`）显式调用。每项分别给出检查结果和证据。
 
 | 算法名称 | 检查内容 | 最低输入 | 详细文档 |
 |---|---|---|---|
@@ -63,6 +63,7 @@
 | `Dedup_Check` | 时间戳或序号重复 | 原始时间值或序列信息 | [重复检查](https://singlesingerdht.github.io/embodied-data-curation/reference/ALGORITHMS.zh-CN.html#algorithms-zh-cn-dedup-check) |
 | `Reset_Detection` | 开头、结尾与 Home 的距离 | 反馈位置、Home 及容差 | [复位检测](https://singlesingerdht.github.io/embodied-data-curation/reference/ALGORITHMS.zh-CN.html#algorithms-zh-cn-reset-detection) |
 | `Video_Integrity` | 图像内容、镜头污渍与视频完整性 | 可解码图像帧或视频 | [图像／视频检查](https://singlesingerdht.github.io/embodied-data-curation/reference/ALGORITHMS.zh-CN.html#algorithms-zh-cn-video-integrity) |
+| `Projection_Alignment`（可选 GPU） | 末端位姿投影与 SAM 3/SAM 2.1 手臂 mask 对齐 | 已标定 RGB 相机、米制末端反馈、已确认坐标变换、本地 SAM2/SAM3 与 CUDA | [位姿投影对齐](src/edc/algorithms/data_quality/algorithms/Projection_Alignment/README.zh-CN.md) |
 
 ### 第二层 · 任务价值（`task_value`）
 

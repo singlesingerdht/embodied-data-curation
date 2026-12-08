@@ -50,7 +50,7 @@ Algorithm reference: [Data Quality](docs/reference/ALGORITHMS.md) · [Task Value
 
 ### Layer 1 · Data quality (`data_quality`)
 
-The default quality collection has nine checks. Each reports its own findings and evidence.
+The default CPU quality collection has nine checks; `Projection_Alignment` is an optional GPU check invoked explicitly via `--algorithm Projection_Alignment` (or `--preset quality`). Each reports its own findings and evidence.
 
 | Algorithm | Checks | Minimum input | Details |
 |---|---|---|---|
@@ -63,6 +63,7 @@ The default quality collection has nine checks. Each reports its own findings an
 | `Dedup_Check` | Repeated timestamps or sequence numbers | Original times or sequence information | [Duplicates](https://singlesingerdht.github.io/embodied-data-curation/reference/ALGORITHMS.html#algorithms-dedup-check) |
 | `Reset_Detection` | Distance from Home at the start and end | Position feedback, Home, and tolerances | [Reset](https://singlesingerdht.github.io/embodied-data-curation/reference/ALGORITHMS.html#algorithms-reset-detection) |
 | `Video_Integrity` | Image content, lens smudges and video integrity | Decodable frames or video | [Images and video](https://singlesingerdht.github.io/embodied-data-curation/reference/ALGORITHMS.html#algorithms-video-integrity) |
+| `Projection_Alignment` *(optional GPU)* | Calibrated EEF projection vs SAM 3/SAM 2.1 tracked arm masks | Calibrated RGB camera, feedback EEF pose (m), confirmed transforms, local SAM2/SAM3 & CUDA | [Projection alignment](src/edc/algorithms/data_quality/algorithms/Projection_Alignment/README.md) |
 
 ### Layer 2 · Task value (`task_value`)
 

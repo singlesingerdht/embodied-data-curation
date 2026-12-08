@@ -122,19 +122,27 @@ def add_arm(build, arm, spec, where, side, tag, label):
 
 
 def pose_channel(build, entry, where, channel, kind, common, confirmed, label):
-    source, field, picks = build.source_of(entry, where)
+    source, field, picks = build.source_of(entry, where, ('frame',))
     if picks is None or len(picks) != 3:
         raise CardError(f'{where}: index 写 x、y、z 三个下标，如 0-2')
     if entry.get('unit') not in ('m', 'mm', 'cm'):
         raise CardError(f'{where}.unit 必填：m、cm 或 mm')
-    build.add(channel, {'modality': 'pose', 'fields': ['position'], **common, 'source_kind': kind, 'dimensions': [3],
-                        'unit': entry['unit'],
-                        # Per-field indices: a 3-element position is not checked against the arm's joint count.
-                        'select': {'channel': source, 'fields': {'position': {'channel': source, 'field': field,
-                                                                               'indices': picks}}},
-                        'field_metadata': {'position': {'unit': entry['unit'], 'quantity': 'position', **confirmed,
-                                                        **scaled(entry, where)}},
-                        'logical_name': channel}, label)
+    frame = entry.get('frame')
+    if frame is not None and (not isinstance(frame, str) or not frame.strip()):
+        raise CardError(f'{where}.frame 写成非空坐标系名')
+    pos_meta = {'unit': entry['unit'], 'quantity': 'position', **confirmed, **scaled(entry, where)}
+    if frame is not None:
+        pos_meta['coordinate_frame'] = frame.strip()
+    channel_spec = {'modality': 'pose', 'fields': ['position'], **common, 'source_kind': kind, 'dimensions': [3],
+                    'unit': entry['unit'],
+                    # Per-field indices: a 3-element position is not checked against the arm's joint count.
+                    'select': {'channel': source, 'fields': {'position': {'channel': source, 'field': field,
+                                                                           'indices': picks}}},
+                    'field_metadata': {'position': pos_meta},
+                    'logical_name': channel}
+    if frame is not None:
+        channel_spec['coordinate_frame'] = frame.strip()
+    build.add(channel, channel_spec, label)
 
 
 def add_homes(build):

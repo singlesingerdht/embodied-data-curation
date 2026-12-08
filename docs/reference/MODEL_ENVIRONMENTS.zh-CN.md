@@ -10,7 +10,7 @@ EDC 使用统一命令管理可选模型环境。基础安装只负责数据、�
 
 | 配置 | 可选择组件 | 核心版本 | 范围 |
 |---|---|---|---|
-| `vision` | `progress`、`initial-state`、`scene`，可组合 | Python 3.12、Torch 2.8.0、TorchVision 0.23.0、Transformers 4.57.1、NumPy 1.26.4 | GRM 另固定 vLLM 0.11.0；`scene`（首帧摆放、人手干预）使用 SAM2 源码 wheel |
+| `vision` | `progress`、`initial-state`、`scene`、`projection`，可组合 | Python 3.12、Torch 2.8.0、TorchVision 0.23.0、Transformers 4.57.1、NumPy 1.26.4 | GRM 另固定 vLLM 0.11.0；`scene`（首帧摆放、人手干预）和 `projection`（`Projection_Alignment`）使用 SAM2 源码 wheel |
 | `openpi` | `shapley` | Python 3.12、Torch 2.7.1、Transformers 4.53.2、JAX 0.5.3、Flax 0.10.2 | 本地 OpenPI、openpi-client、LeRobot wheel，并应用该 OpenPI 随附的 Transformers 替换文件 |
 
 `scene` 组件同时服务首帧摆放检查和人手干预检测，两者共用一份本地 Qwen3-VL。模型路径写在机器人 yaml 的 `checks` 里，见[价值算法指南](VALUE_ALGORITHMS.zh-CN.md#initial-placement)。
