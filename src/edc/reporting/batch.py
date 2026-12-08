@@ -207,12 +207,18 @@ def _dq_cause(algo, result, names):
             first = _first_clause(found[0][2])
             if '周期性丢帧' in first or '周期性间隔' in first:
                 return rank, _clip(first, 56), '周期性丢帧'
-            if '只有一路中断' in first:
+            if '只有一路中断' in first or '单路中断' in first:
                 return rank, _clip(first, 52), '单路数据中断'
-            if '跨通道' in first:
-                m_gap = re.search(r'跨通道长间隔[:：]\s*(\d+)\s*次[^,，]*[,，]\s*最大\s*(\d+)\s*ms', first)
+            if '跨通道' in first or '多路' in first:
+                m_gap = re.search(
+                    r'(?:跨通道长间隔|多路[^（(：:]*长间隔)[^0-9]*?(\d+)\s*次[^最大]*?最大\s*([\d.]+\s*(?:ms|秒))',
+                    first,
+                )
                 if m_gap:
-                    return rank, f'跨通道长间隔（{m_gap.group(1)} 次，最大 {m_gap.group(2)} ms）', '跨通道长间隔'
+                    dur_txt = m_gap.group(2).strip()
+                    if dur_txt.endswith('ms') and not dur_txt.endswith(' ms'):
+                        dur_txt = dur_txt[:-2].strip() + ' ms'
+                    return rank, f'跨通道长间隔（{m_gap.group(1)} 次，最大 {dur_txt}）', '跨通道长间隔'
                 return rank, _clip(first, 52), '跨通道长间隔'
             return rank, _clip(first, 52), f'{algo_name}{LEVEL[level][0]}'
 
@@ -529,8 +535,12 @@ def page(bags, info, *, algorithm_ids=None, title='批量质检报告', extra_na
         body = ''.join(f'<li><a href="#bag{i}">{esc(b["name"])}</a> {chip(c["level"])} <span class="muted">{esc(short_note(c))}</span><ul>'
                        + ''.join(f'<li><b>{esc(w)}</b> {esc(r)}</li>' for w, v, r in problems(c) if v in PROBLEM) + '</ul></li>'
                        for i, b, c in found)
-        text = guide(algo) if any(item['verdict'] in ('REVIEW', 'SALVAGE', 'EXCLUDE')
-                                  for _, _, result in found for item in result['items']) else ''
+        has_review = any(
+            result.get('level') == 'REVIEW'
+            or any(item.get('verdict') == 'REVIEW' for item in result['items'])
+            for _, _, result in found
+        )
+        text = guide(algo) if has_review else ''
         how = f'<p class="guide">怎么复核：{esc(text)}</p>' if text else ''
         sections.append(f'<details><summary>{esc(names.get(algo, algo))} <span class="muted">{summary}</span></summary>'
                         f'{how}<ul>{body}</ul></details>')
@@ -574,12 +584,12 @@ def page(bags, info, *, algorithm_ids=None, title='批量质检报告', extra_na
     if sections:
         algo_hint = f'{problem_algo_count} 项发现问题' if problem_algo_count else '全部无异常'
         by_algo_panel = (
-            f'<details class="tech-panel"><summary>按算法汇总问题 <span class="muted">（{algo_hint}，含复核指南）</span></summary>'
+            f'<details class="tech-panel"><summary>按算法汇总问题 <span class="muted">（{algo_hint}）</span></summary>'
             f'{"".join(sections)}</details>'
         )
 
-    meta_panel = (
-        '<details class="tech-panel"><summary>结论说明与运行信息 <span class="muted">（图例、输入路径与机器人配置）</span></summary>'
+    footer_meta = (
+        '<section class="footer-meta">'
         f'<div class="box"><b>结论怎么读</b><ul>{legend}</ul>'
         '<span class="muted">每个算法对每一项（一条手臂、一路相机、一个字段）给出 通过／复核／可救／排除 之一，没法检查的写明原因。'
         '表格格子显示该算法最差的一项。整条的结论：有“排除”就是“含建议排除项”；否则有“可救”就是“可救”；'
@@ -587,7 +597,7 @@ def page(bags, info, *, algorithm_ids=None, title='批量质检报告', extra_na
         f'<p class="muted" style="margin:10px 0 0">输入：{esc(info["inputs"])} · 用时 {info["seconds"]:.0f} 秒（同时 {info["jobs"]} 条）<br>'
         f'机器人配置：{esc(info["profile"])}<br>'
         '每条由框架 <code>edc run</code> 运行所选算法；本页只汇总算法写下的结论和原因，不计算新分数、不做总分。</p>'
-        '</details>'
+        '</section>'
     )
 
     return f'''<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
@@ -625,6 +635,7 @@ details{{background:#fff;border-radius:10px;margin:8px 0;padding:10px 16px}}summ
 details.tech-panel{{background:#fff;border:1px solid #e1e8ee}}details.tech-panel>details{{border:1px solid #eef2f5}}
 details ul{{margin:6px 0;padding-left:18px}}details li{{margin:3px 0}}.detail td:first-child{{width:150px;white-space:nowrap}}
 pre{{white-space:pre-wrap;background:#f4f6f8;padding:10px;font-size:12px}}
+.footer-meta{{margin-top:24px;padding-top:8px;border-top:1px solid #dce5ec}}
 </style></head><body><main>
 <h1>{esc(title)} · {esc(info['robot'])}</h1>
 <p class="muted">共 {len(bags)} 条 · {esc(info['finished'])} 完成</p>
@@ -633,7 +644,7 @@ pre{{white-space:pre-wrap;background:#f4f6f8;padding:10px;font-size:12px}}
 <h2>技术明细 <span class="muted">默认折叠，排查具体算法指标时展开</span></h2>
 {matrix_inner}
 {by_algo_panel}
-{meta_panel}
 <h2>逐条详情 <span class="muted">点击展开每条数据的完整记录</span></h2>
 {''.join(details)}
+{footer_meta}
 </main></body></html>'''

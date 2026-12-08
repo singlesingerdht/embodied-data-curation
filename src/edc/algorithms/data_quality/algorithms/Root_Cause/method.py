@@ -6,16 +6,33 @@ from edc.algorithms.data_quality.algorithms.Root_Cause.root_cause import analyze
 RC_DEFAULTS = {"跨通道Stall": 0.40, "单路断档": 0.30, "周期性丢帧": 0.30}
 
 
-def stall_spans(correlated, start):
-    """关联事件按时间合并成几段（同一次卡顿常被拆成好几个 100 ms 内的事件），写成“第几秒到第几秒”，从录制开始算。"""
+def _fmt_gap_ms(ms):
+    return f'{ms / 1000:.1f} 秒' if ms >= 1000 else f'{ms:.0f} ms'
+
+
+def _merged_stall_spans(correlated):
+    """Merge overlapping correlated events into [(start_s, end_s, max_gap_ms)]."""
     merged = []
-    for a, b, longest in sorted((min(g['time'] for g in e['gaps']), max(g['time'] + g['gap_s'] for g in e['gaps']),
-                                 e['max_gap_ms']) for e in correlated):
+    for a, b, longest in sorted(
+        (min(g['time'] for g in e['gaps']), max(g['time'] + g['gap_s'] for g in e['gaps']), e['max_gap_ms'])
+        for e in correlated
+    ):
         if merged and a <= merged[-1][1]:
             merged[-1] = [merged[-1][0], max(merged[-1][1], b), max(merged[-1][2], longest)]
         else:
             merged.append([a, b, longest])
-    return [f'第 {a - start:.1f}–{b - start:.1f} 秒（最长断 {longest / 1000:.1f} 秒）' for a, b, longest in merged]
+    return merged
+
+
+def stall_spans(correlated, start, limit=3):
+    """关联事件按时间合并，按断档时长挑出最严重的前 limit 段，写成“第几秒到第几秒”，从录制开始算。"""
+    merged = _merged_stall_spans(correlated)
+    if limit is not None and len(merged) > limit:
+        top = sorted(merged, key=lambda x: (-x[2], x[0]))[:limit]
+        top.sort(key=lambda x: x[0])
+    else:
+        top = merged
+    return [f'第 {a - start:.1f}–{b - start:.1f} 秒（最长断 {_fmt_gap_ms(longest)}）' for a, b, longest in top]
 
 
 def assess(ts_map: dict, weights: dict = None, families: dict = None) -> dict:
@@ -39,17 +56,20 @@ def assess(ts_map: dict, weights: dict = None, families: dict = None) -> dict:
 
         if result.get("correlated_is_real_hole"):
             largest = max(event['max_gap_ms'] for event in correlated)
-            spans = stall_spans(correlated, start)
+            total_spans = len(_merged_stall_spans(correlated))
+            spans = stall_spans(correlated, start, limit=3)
+            span_label = f'最长 {len(spans)} 处：' if total_spans > len(spans) else '发生于：'
+            span_count_text = f'（共 {stall_count} 次/{total_spans} 段，最大 {_fmt_gap_ms(largest)}）' if total_spans != stall_count else f'（共 {stall_count} 次，最大 {_fmt_gap_ms(largest)}）'
 
             if is_benign_pause:
                 # 识别为系统级暂停（如子任务切换），不应严重扣分
                 stall_score = 85.0
-                stall_raw = f"跨通道长间隔: {stall_count}次关联事件, 最大{largest:.0f}ms（{'、'.join(spans)}）；识别为系统级暂停（如子任务切换），已降权处理"
+                stall_raw = f"跨通道长间隔{span_count_text}，已识别为系统级暂停（如子任务切换）并降权；{span_label}{'、'.join(spans)}"
             else:
                 # 无法确认是否为良性暂停，降级评分而非直接 0 分
                 # 原因：算法自己都说"待确认"，不应直接排除
                 stall_score = 60.0
-                stall_raw = f"跨通道长间隔: {stall_count}次关联事件, 最大{largest:.0f}ms（{'、'.join(spans)}）；具体原因待确认（可能为丢帧或系统暂停）"
+                stall_raw = f"跨通道长间隔{span_count_text}，具体原因待确认（可能为丢帧或系统暂停）；{span_label}{'、'.join(spans)}"
         else:
             stall_score = 70.0
             stall_raw = f"关联时间间隔异常: {stall_count}次；不能据此排除丢帧"
@@ -59,9 +79,19 @@ def assess(ts_map: dict, weights: dict = None, families: dict = None) -> dict:
 
     single = result["single_gaps"]
     single_score = 70.0 if single else 100.0
-    single_raw = ("只有一路中断、其他来源没有一起断：" + '；'.join(
-        f"{name} 第 {e['before_time_s'] - start:.1f}–{e['after_time_s'] - start:.1f} 秒（断 {e['gap_s']:.1f} 秒）"
-        for name, events in single.items() for e in events) if single else "没有单独一路中断 0.5 秒以上")
+    if single:
+        single_flat = sorted(
+            ((name, e) for name, events in single.items() for e in events),
+            key=lambda item: (-item[1]['gap_s'], item[1]['before_time_s']),
+        )
+        shown_single = [
+            f"{name} 第 {e['before_time_s'] - start:.1f}–{e['after_time_s'] - start:.1f} 秒（断 {_fmt_gap_ms(e['gap_s'] * 1000)}）"
+            for name, e in single_flat[:3]
+        ]
+        extra_single = f"等共 {len(single_flat)} 处" if len(single_flat) > 3 else ""
+        single_raw = "只有一路中断、其他来源没有一起断：" + '；'.join(shown_single) + extra_single
+    else:
+        single_raw = "没有单独一路中断 0.5 秒以上"
 
     periodic = {
         name: pattern for name, pattern in gap_patterns.items() if pattern.get("periodic")
@@ -120,7 +150,7 @@ def assess(ts_map: dict, weights: dict = None, families: dict = None) -> dict:
     report = format_report(module, threshold=85.0)
     if single and report["verdict"] == "ACCEPTABLE":
         report["verdict"] = "NEEDS_REVIEW"  # 单路断档是那一路设备的问题：判复核，人看视频（2026-11-04 用户决定）
-    report["root_cause"] = result
+    report["root_cause"] = {**result, "start_time_s": float(start)}
     report["assessment_complete"] = True
     report["method_version"] = "root_cause_per_channel_pause_v4"
     report["limitations"] = ["Timestamp gap correlations are hypotheses, not proof of physical root cause"]

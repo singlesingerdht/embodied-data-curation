@@ -217,5 +217,5 @@ def test_normal_report_is_unchanged(tmp_path):
     info = {'robot': 'test', 'inputs': 'synthetic', 'finished': 'test', 'seconds': 0,
             'jobs': 1, 'profile': 'robot.yaml'}
     html = page([summary], info)
-    assert html.count('<h2>') == 2 and html.count('<details') == 13
+    assert html.count('<h2>') == 2 and html.count('<details') == 12
     assert '<pre>' not in html and '没跑完' not in html and '未评估完' not in html

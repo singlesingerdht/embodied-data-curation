@@ -78,7 +78,7 @@ def test_cli_selected_algorithms_share_batch_findings_and_layout(sample, tmp_pat
     assert all(p.calls == ['first'] for p in registry.plugins.values())
     assert html.index('<th>test__second</th>') < html.index('<th>test__first</th>')
     assert html.count('<h2>') == 2
-    assert html.count('<details') == 6  # Three tech panels, two selected algorithms, and one episode.
+    assert html.count('<details') == 5  # Two tech panels, two selected algorithms, and one episode.
     assert '检查位置：第 4 行' in html
     assert '没跑完' not in html and '未评估完' not in html
     batch_html = page([{**batch_summary, 'name': 'first', 'source': str(source), 'seconds': 0}],
@@ -133,7 +133,7 @@ def test_actual_builtin_selection_omits_unselected_checks(tmp_path):
     assert [r['algorithm'] for r in quality[0]['results']] == ['Structure_Check']
     assert '结构完整性' in html
     assert '数值检查' not in html and '动作平滑度' not in html
-    assert html.count('<details') == 5
+    assert html.count('<details') == 4
 
 
 @pytest.mark.parametrize('algorithm', ['test__first', 'test__second'])

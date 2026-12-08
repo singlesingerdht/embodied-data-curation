@@ -207,11 +207,20 @@ def test_batch_html_report_has_inspector_summary_brief_list_and_collapsed_tech_p
     assert '<h2>逐条结论清单' in html
     assert '各项检查通过，可直接使用' in html
     assert '周期性丢帧：左手腕相机（未解释 12 次，最大 240 ms）' in html
-    # 技术明细默认折叠（<details class="tech-panel"> 且未带 open）
+    # 技术明细默认折叠（<details class="tech-panel"> 且未带 open）；结论说明与运行信息不折叠且在最底部
     assert '<details class="tech-panel"><summary>逐算法检查矩阵' in html
     assert '<details class="tech-panel"><summary>按算法汇总问题' in html
-    assert '<details class="tech-panel"><summary>结论说明与运行信息' in html
+    assert '<details class="tech-panel"><summary>结论说明与运行信息' not in html
+    assert '<section class="footer-meta">' in html
+    assert html.index('<section class="footer-meta">') > html.index('id="bag4"')
     assert '<details class="tech-panel" open' not in html
+    # 只有被判为 REVIEW 的算法（Action_Smoothness）显示“怎么复核”，纯 EXCLUDE 的 Root_Cause 不显示
+    assert html.count('怎么复核：') == 1
+    assert 'Action_Smoothness' not in html  # 已中文化为“动作平滑度”
+    rc_sec = html.split('<summary>时间异常归因', 1)[1].split('</details>', 1)[0]
+    assert '怎么复核：' not in rc_sec
+    as_sec = html.split('<summary>动作平滑度', 1)[1].split('</details>', 1)[0]
+    assert '怎么复核：' in as_sec
 
 
 def test_batch_html_concise_plain_causes_for_timestamp_root_cause_and_numeric():
@@ -257,3 +266,63 @@ def test_batch_html_concise_plain_causes_for_timestamp_root_cause_and_numeric():
     assert '其他每一路都拿来和头部相机对比打分，头部相机自己只看节奏、比其他路差时才计入平均…' not in html
     assert '跨通道长间隔（49 次，最大 2200 ms）' in html
     assert '左臂关节等 2 项疑似数值冻结（最长 15.1 秒）' in html
+
+
+def test_root_cause_cross_channel_is_concise_and_periodic_comes_first():
+    # 构造 12 个跨通道长间隔事件 + 周期性丢帧，验证：
+    # 1) 周期性丢帧排最前，不被跨通道流水账淹没；
+    # 2) 跨通道长间隔最多展示最长的 3 处且不出现“最长断 0.0 秒”。
+    correlated = [
+        {'max_gap_ms': 40.0 + i * 35.0,
+         'gaps': [{'time': 100.0 + i * 2.0, 'gap_s': (40.0 + i * 35.0) / 1000.0}]}
+        for i in range(12)
+    ]
+    fake_report_only_stall = {
+        'verdict': 'NEEDS_REVIEW',
+        'sub_indicators': [
+            {'name': '跨通道Stall', 'score': 60.0, 'raw_value': 'fallback'},
+            {'name': '单路断档', 'score': 100.0, 'raw_value': ''},
+            {'name': '周期性丢帧', 'score': 100.0, 'raw_value': ''},
+        ],
+        'root_cause': {
+            'start_time_s': 100.0,
+            'correlated_gaps': correlated,
+            'correlated_is_real_hole': True,
+            'has_benign_pauses': False,
+            'single_gaps': {},
+            'gap_patterns': {},
+        },
+    }
+    emitted_stall = emit('Root_Cause', fake_report_only_stall, {})
+    reason_stall = emitted_stall['edc_item']['reason']
+    assert '共 12 次' in reason_stall
+    assert '最长 3 处：' in reason_stall
+    assert reason_stall.count('第 ') == 3
+    assert '最长断 0.0 秒' not in reason_stall
+
+    fake_report_both = {
+        'verdict': 'DO_NOT_USE',
+        'sub_indicators': [
+            {'name': '跨通道Stall', 'score': 85.0, 'raw_value': 'fallback'},
+            {'name': '单路断档', 'score': 100.0, 'raw_value': ''},
+            {'name': '周期性丢帧', 'score': 0.0, 'raw_value': 'fallback'},
+        ],
+        'root_cause': {
+            'start_time_s': 100.0,
+            'correlated_gaps': correlated,
+            'correlated_is_real_hole': True,
+            'has_benign_pauses': True,
+            'single_gaps': {},
+            'gap_patterns': {
+                '/right_arm/end_pose': {
+                    'periodic': True, 'gap_count': 98, 'unexplained_gap_count': 30,
+                    'median_interval_ms': 4.0, 'max_gap_ms': 603.7,
+                }
+            },
+        },
+    }
+    emitted_both = emit('Root_Cause', fake_report_both, {})
+    reason_both = emitted_both['edc_item']['reason']
+    assert reason_both.startswith('周期性丢帧（共 1 路')
+    assert '另检测到 12 次多路同步长间隔' in reason_both
+    assert '第 ' not in reason_both  # 已有周期性丢帧熔断时，良性系统暂停不再铺开时间列表
