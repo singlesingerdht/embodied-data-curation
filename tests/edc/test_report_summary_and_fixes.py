@@ -212,3 +212,48 @@ def test_batch_html_report_has_inspector_summary_brief_list_and_collapsed_tech_p
     assert '<details class="tech-panel"><summary>按算法汇总问题' in html
     assert '<details class="tech-panel"><summary>结论说明与运行信息' in html
     assert '<details class="tech-panel" open' not in html
+
+
+def test_batch_html_concise_plain_causes_for_timestamp_root_cause_and_numeric():
+    ep_ts = AlgorithmResult(
+        'Check_Timestamp',
+        [Item('本条', verdict='EXCLUDE',
+              reason='其他每一路都拿来和头部相机对比打分，头部相机自己只看节奏、比其他路差时才计入平均，'
+                     '17 路平均 69.1 分（85 分及以上通过，75–85 复核，75 以下排除）。'
+                     '分数最低的：头部相机（/camera_head/rgb）是对照相机，只看自身节奏，35 分：本该每 32 毫秒发一帧')],
+        '',
+    )
+    ep_gap = AlgorithmResult(
+        'Root_Cause',
+        [Item('本条', verdict='REVIEW',
+              reason='跨通道长间隔: 49次关联事件, 最大2200ms（第 1.0–1.1 秒（最长断 0.2 秒）、第 3.2–3.5 秒）')],
+        '',
+    )
+    ep_num = AlgorithmResult(
+        'Numeric_Check',
+        [
+            Item('左臂关节 position', verdict='REVIEW',
+                 reason='1 处“动过之后数值连续不变”（可能是冻结，也可能只是正常停住）：第 1 关节 09:26:31.07 起 15099 毫秒（3190 个样本）'),
+            Item('右臂关节 position', verdict='REVIEW',
+                 reason='1 处“动过之后数值连续不变”（可能是冻结，也可能只是正常停住）：第 6 关节 09:26:23.65 起 10312 毫秒（1601 个样本）'),
+        ],
+        '18 项：通过16 复核2',
+    )
+
+    bags = [
+        {'name': 'ep_a', 'source': '/data/a', 'seconds': 2.0, 'decision': 'exclude',
+         'algos': {'Check_Timestamp': ep_ts.to_dict()}},
+        {'name': 'ep_b', 'source': '/data/b', 'seconds': 2.0, 'decision': 'review',
+         'algos': {'Root_Cause': ep_gap.to_dict(), 'Numeric_Check': ep_num.to_dict()}},
+    ]
+    html = page(
+        bags,
+        {'robot': 'x1pro', 'inputs': '/data', 'finished': '2026-12-08 13:18',
+         'seconds': 4.0, 'jobs': 2, 'profile': 'x1pro.yaml'},
+        algorithm_ids=['Check_Timestamp', 'Root_Cause', 'Numeric_Check'],
+        title='批量质检报告',
+    )
+    assert '时间戳对齐 69.1 分（17 路平均，头部相机最差 35 分）' in html
+    assert '其他每一路都拿来和头部相机对比打分，头部相机自己只看节奏、比其他路差时才计入平均…' not in html
+    assert '跨通道长间隔（49 次，最大 2200 ms）' in html
+    assert '左臂关节等 2 项疑似数值冻结（最长 15.1 秒）' in html

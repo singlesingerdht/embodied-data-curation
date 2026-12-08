@@ -210,8 +210,51 @@ def _dq_cause(algo, result, names):
             if '只有一路中断' in first:
                 return rank, _clip(first, 52), '单路数据中断'
             if '跨通道' in first:
+                m_gap = re.search(r'跨通道长间隔[:：]\s*(\d+)\s*次[^,，]*[,，]\s*最大\s*(\d+)\s*ms', first)
+                if m_gap:
+                    return rank, f'跨通道长间隔（{m_gap.group(1)} 次，最大 {m_gap.group(2)} ms）', '跨通道长间隔'
                 return rank, _clip(first, 52), '跨通道长间隔'
             return rank, _clip(first, 52), f'{algo_name}{LEVEL[level][0]}'
+
+    if algo == 'Check_Timestamp' and found:
+        reason = clean_reason(found[0][2])
+        if '子任务切换跳帧' in reason:
+            return rank, _clip(_first_clause(reason), 52), '子任务切换跳帧'
+        if '画面和动作配不上' in reason:
+            return rank, _clip(_first_clause(reason), 52), '画面动作时间不重合'
+        m_mean = re.search(r'(\d+)\s*路平均\s*([\d.]+)\s*分', reason)
+        if m_mean:
+            n_ch, avg = m_mean.group(1), m_mean.group(2)
+            m_worst = re.search(
+                r'分数最低的：([^（：:\s]+?)(?:（[^）]*）)?(?:是对照相机|和[^，：:\s]+对比)[^：:。]*?(\d+)\s*分',
+                reason,
+            )
+            if m_worst:
+                w_name, w_score = m_worst.group(1), m_worst.group(2)
+                sep = ' ' if w_name and w_name[-1].isascii() else ''
+                text = f'{algo_name} {avg} 分（{n_ch} 路平均，{w_name}{sep}最差 {w_score} 分）'
+            else:
+                text = f'{algo_name} {avg} 分（{n_ch} 路平均）'
+            return rank, _clip(text, 56), f'{algo_name}{LEVEL[level][0]}'
+        m_shared = re.search(r'只查有没有跳帧：(.+?)(?:。|$)', reason)
+        if m_shared:
+            return rank, f'{algo_name}：{_clip(m_shared.group(1), 44)}', '画面动作跳帧'
+
+    if algo == 'Numeric_Check' and found:
+        target, worst_level, reason = found[0]
+        clean_t = re.sub(r'\s+[a-z_]+$', '', target or '').strip() or target
+        more = f'等 {len(found)} 项' if len(found) > 1 else ''
+        prefix = f'{clean_t}{more}' if clean_t and clean_t != '本条' else algo_name
+        if '动过之后数值连续不变' in reason:
+            ms_vals = [float(x) for x in re.findall(r'([\d.]+)\s*毫秒', reason)]
+            dur = f'（最长 {max(ms_vals) / 1000:.1f} 秒）' if ms_vals else ''
+            return rank, f'{prefix}疑似数值冻结{dur}', '疑似数值冻结'
+        if '关节读数卡住' in reason:
+            return rank, f'{prefix}关节读数卡住（末端在动）', '关节读数卡住'
+        if '速度超过' in reason:
+            return rank, f'{prefix}速度超限', '关节速度超限'
+        if '超出 yaml 写的范围' in reason:
+            return rank, f'{prefix}数值超范围', '数值超范围'
 
     if algo == 'Sync_Check':
         if note and '时钟差' in note:
@@ -224,7 +267,8 @@ def _dq_cause(algo, result, names):
     if found:
         target, worst_level, reason = found[0]
         first = _first_clause(reason)
-        more = f'等 {len(found)} 项' if len(found) > 1 else ''
+        sep = ' ' if target and target[-1].isascii() and target[-1].isalnum() else ''
+        more = f'{sep}等 {len(found)} 项' if len(found) > 1 else ''
         if target and target != '本条':
             detail = _clip(first, 32)
             text = f'{algo_name}（{target}{more}）：{detail}' if detail else f'{algo_name}（{target}{more}）{LEVEL[worst_level][0]}'
@@ -304,9 +348,9 @@ def _build_summary_html(bags, decisions, episode_causes, has_value):
             'failed': '这条数据质检运行失败，请展开下方详情查看日志。',
         }.get(dec, f'{word}：{one_liner}。')
         bullets = ''
-        if len(causes) > 1:
-            items_html = ''.join(f'<li>{esc(c[1])}</li>' for c in causes[:4])
-            more = f'<li class="muted">其余 {len(causes) - 4} 项见下方详情</li>' if len(causes) > 4 else ''
+        if len(causes) > 2:
+            items_html = ''.join(f'<li>{esc(c[1])}</li>' for c in causes[:5])
+            more = f'<li class="muted">其余 {len(causes) - 5} 项见下方详情</li>' if len(causes) > 5 else ''
             bullets = f'<ul class="summary-points">{items_html}{more}</ul>'
         layers = ''
         if has_value:
