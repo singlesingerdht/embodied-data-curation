@@ -311,7 +311,7 @@ def _episode_causes(bag, algos, value_algos, names):
             text = f'{vname}未跑完'
             cat = f'{vname}未跑完'
         else:
-            text = f'{vname}：{_clip(vreason, 36)}' if vreason else f'{vname}{LEVEL[vlevel][0]}'
+            text = f'{vname}：{_clip(vreason, 52)}' if vreason else f'{vname}{LEVEL[vlevel][0]}'
             cat = f'{vname}{LEVEL[vlevel][0]}'
         causes.append((_PROBLEM_RANK[vlevel], text, cat))
     causes.sort(key=lambda c: c[0])

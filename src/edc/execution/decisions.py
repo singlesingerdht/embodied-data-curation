@@ -42,8 +42,13 @@ def _task_value_record_decision(record):
     decision = combine_decisions(*mapped)
     if decision == 'keep' and not complete:
         decision = 'review'
-    reasons = [str(r['reason']).strip() for r in native if r.get('reason')]
-    return {'decision': decision, 'verdict': ' / '.join(dict.fromkeys(verdicts)),
+    ordered = sorted(
+        native,
+        key=lambda r: _RANK.get(_VALUE_VERDICT_TO_DECISION.get(str(r.get('verdict') or '').upper()), len(DECISION_ORDER)),
+    )
+    ordered_verdicts = [str(r['verdict']).upper() for r in ordered if isinstance(r.get('verdict'), str) and r['verdict'].strip()]
+    reasons = [str(r['reason']).strip() for r in ordered if r.get('reason')]
+    return {'decision': decision, 'verdict': ' / '.join(dict.fromkeys(ordered_verdicts)),
             'assessment_complete': complete, 'reason': '；'.join(reasons)}
 
 

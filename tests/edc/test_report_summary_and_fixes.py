@@ -339,3 +339,43 @@ def test_root_cause_cross_channel_is_concise_and_periodic_comes_first():
     assert reason_both.startswith('周期性丢帧（共 1 路')
     assert '另检测到 12 次多路同步长间隔' in reason_both
     assert '第 ' not in reason_both  # 已有周期性丢帧熔断时，良性系统暂停不再铺开时间列表
+
+
+def test_task_value_multi_report_prioritizes_fatal_reason_over_salvage():
+    """When one task_value check emits S08 SALVAGE + S19 FAIL, exclude cause must appear first in summary."""
+    from edc.execution.decisions import _task_value_record_decision
+
+    rec = {
+        'status': 'completed',
+        'result': {
+            'reports': [
+                {
+                    'kind': 'placement', 'sow': 'S08', 'verdict': 'SALVAGE', 'assessment_complete': True,
+                    'reason': '位置和 SOP 不符：碗：SOP 右下，实际 右中（差 0.74 格）',
+                },
+                {
+                    'kind': 'target_uniqueness', 'sow': 'S19', 'verdict': 'FAIL', 'assessment_complete': True,
+                    'reason': '目标不唯一：装有水的杯子（符合描述的有 3 个）',
+                },
+            ]
+        },
+    }
+    dec = _task_value_record_decision(rec)
+    assert dec['decision'] == 'exclude'
+    assert dec['verdict'] == 'FAIL / SALVAGE'
+    assert dec['reason'].startswith('目标不唯一：装有水的杯子（符合描述的有 3 个）')
+
+    bag = {
+        'name': 's08_s19.mcap',
+        'source': '/data/s08_s19.mcap',
+        'seconds': 1.0,
+        'decision': 'exclude',
+        'data_quality_decision': 'keep',
+        'task_value_decision': 'exclude',
+        'algos': {},
+        'task_value': {'Initial_Placement_Assessment': dec},
+    }
+    html = page([bag], {'robot': 'x1pro', 'inputs': '/data', 'profile': 'x1pro_mcap.yaml',
+                        'finished': '2026-12-08', 'seconds': 1.0, 'jobs': 1})
+    assert '首帧摆放检查：目标不唯一：装有水的杯子（符合描述的有 3 个）' in html
+    assert '<script>' not in html
