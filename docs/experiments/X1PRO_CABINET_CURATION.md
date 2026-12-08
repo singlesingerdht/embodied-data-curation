@@ -48,6 +48,22 @@ Each native EDC HTML report below is generated on `main` and includes the top pa
 | `Video_Integrity` | 820 | 1 | 2 | Severe blur/occlusion and [lens smudges](../reference/ALGORITHMS.md#video-integrity) |
 | Remaining 4 checks | 823 | 0 | 0 | Structure, smoothness, sync, and dedup all passed |
 
+
+
+<!-- EDC_PA_MD_BEGIN -->
+### New · Projection Alignment `Projection_Alignment`
+
+Calibrated left/right end-effector positions are projected into the head camera and compared frame by frame with SAM3/SAM2 arm/gripper masks (20 px tolerance, score ≥ 60 passes). This optional GPU data-quality check is shown alongside, without changing the published nine-check verdicts or training screening decisions. Across 823 episodes: 123 pass, 543 review, 0 exclude, 157 not applicable. 543 flagged arm instances are mainly caused by the end effector leaving the head-camera view (in-frame hits remain correct); 0 show in-frame offset from the mask. Each task report lists per-episode reasons and uncovered frame ranges.
+
+| Task | Episodes | Pass | Review | Exclude | N/A | Left/Right median score |
+|---|---|---|---|---|---|---|
+| `cabinet_tape_measure_D-A` | 170 | 0 | 115 | 0 | 55 | 14.1 / 100.0 |
+| `cabinet_screwdriver_D-B` | 201 | 8 | 169 | 0 | 24 | 18.1 / 100.0 |
+| `cabinet_bandage_D-C` | 152 | 52 | 43 | 0 | 57 | 64.2 / 100.0 |
+| `cabinet_flashlight_D-A` | 165 | 61 | 95 | 0 | 9 | 18.7 / 100.0 |
+| `cabinet_parts_box_D-B` | 135 | 2 | 121 | 0 | 12 | 15.9 / 100.0 |
+<!-- EDC_PA_MD_END -->
+
 ### Layer 2 · Task Value Summary
 
 | Algorithm | 823-episode summary |
@@ -110,6 +126,8 @@ All desensitized experiment records are SHA-256 verified and ready for download:
 |---|---|---|
 | `catalog.json` | Artifact manifest and SHA-256 checksums | {download}`catalog.json <x1pro-cabinet-curation/catalog.json>` |
 | `main_branch_quality_summary.json` | 9-check Data Quality summary | {download}`main_branch_quality_summary.json <x1pro-cabinet-curation/data/main_branch_quality_summary.json>` |
+| `projection_alignment_summary.json` | Full 823-episode `Projection_Alignment` summary | {download}`projection_alignment_summary.json <x1pro-cabinet-curation/data/projection_alignment_summary.json>` |
+| `projection_alignment_episodes.csv` | Per-episode `Projection_Alignment` scores, reasons, and frame ranges | {download}`projection_alignment_episodes.csv <x1pro-cabinet-curation/data/projection_alignment_episodes.csv>` |
 | `task_value_summary.json` | 4-algorithm Task Value summary | {download}`task_value_summary.json <x1pro-cabinet-curation/data/task_value_summary.json>` |
 | `robodrop_policy_value.json` | Policy Value RoboDrop score distributions | {download}`robodrop_policy_value.json <x1pro-cabinet-curation/data/robodrop_policy_value.json>` |
 | `screening_summary.json` | Training curation summary and exclusion reasons | {download}`screening_summary.json <x1pro-cabinet-curation/data/screening_summary.json>` |

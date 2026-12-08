@@ -48,6 +48,22 @@
 | `Video_Integrity` | 820 | 1 | 2 | 严重模糊遮挡与[镜头污渍](../reference/ALGORITHMS.zh-CN.md#video-integrity) |
 | 其余 4 项内置检查 | 823 | 0 | 0 | 结构、平滑度、同步与去重全部通过 |
 
+
+
+<!-- EDC_PA_MD_BEGIN -->
+### 新增 · 位姿投影对齐 `Projection_Alignment`
+
+将标定后的左右臂末端位置投影到头部相机画面，与 SAM3/SAM2 追踪的手臂／夹爪 mask 逐帧比对（容差 20 px，得分 ≥ 60 通过）。该项为可选 GPU 数据质量检查，结果独立并列展示，不改写上方 9 项质检结论与训练筛选决策。全量 823 条：通过 123、复核 543、排除 0、不适用 157。被标出的臂中 543 臂次主因为末端投影移出头部相机画面（画内帧命中正常），0 臂次存在画内投影偏离 mask。各任务报告的“位姿投影对齐”一节逐条列出原因与未覆盖帧区间。
+
+| 任务 | 条数 | 通过 | 复核 | 排除 | 不适用 | 左/右臂得分中位数 |
+|---|---|---|---|---|---|---|
+| `cabinet_tape_measure_D-A` | 170 | 0 | 115 | 0 | 55 | 14.1 / 100.0 |
+| `cabinet_screwdriver_D-B` | 201 | 8 | 169 | 0 | 24 | 18.1 / 100.0 |
+| `cabinet_bandage_D-C` | 152 | 52 | 43 | 0 | 57 | 64.2 / 100.0 |
+| `cabinet_flashlight_D-A` | 165 | 61 | 95 | 0 | 9 | 18.7 / 100.0 |
+| `cabinet_parts_box_D-B` | 135 | 2 | 121 | 0 | 12 | 15.9 / 100.0 |
+<!-- EDC_PA_MD_END -->
+
 ### 第二层 · 任务价值评估摘要
 
 | 算法 | 823 条全量评估结果 |
@@ -110,6 +126,8 @@
 |---|---|---|
 | `catalog.json` | 产物总清单与 SHA-256 校验值 | {download}`catalog.json <x1pro-cabinet-curation/catalog.json>` |
 | `main_branch_quality_summary.json` | 9 项数据质量全量统计 | {download}`main_branch_quality_summary.json <x1pro-cabinet-curation/data/main_branch_quality_summary.json>` |
+| `projection_alignment_summary.json` | 位姿投影对齐全量汇总统计 | {download}`projection_alignment_summary.json <x1pro-cabinet-curation/data/projection_alignment_summary.json>` |
+| `projection_alignment_episodes.csv` | 823 条轨迹位姿投影对齐逐条结果与帧区间 | {download}`projection_alignment_episodes.csv <x1pro-cabinet-curation/data/projection_alignment_episodes.csv>` |
 | `task_value_summary.json` | 4 项任务价值全量统计 | {download}`task_value_summary.json <x1pro-cabinet-curation/data/task_value_summary.json>` |
 | `robodrop_policy_value.json` | 策略价值 RoboDrop 逐任务评分分布 | {download}`robodrop_policy_value.json <x1pro-cabinet-curation/data/robodrop_policy_value.json>` |
 | `screening_summary.json` | 训练筛选统计与剔除原因 | {download}`screening_summary.json <x1pro-cabinet-curation/data/screening_summary.json>` |

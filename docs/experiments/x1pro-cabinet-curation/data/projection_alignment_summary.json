@@ -1,0 +1,130 @@
+{
+  "schema_version": "edc_experiment_projection_alignment_v1",
+  "algorithm": "Projection_Alignment",
+  "category": "data_quality",
+  "device": "cuda",
+  "render_vis": false,
+  "dataset_repo": "denght/edc-x1pro-cabinet-quality-demo",
+  "dataset_revision": "cb0a906f90e0f69221bb06f083972059b308e54a",
+  "thresholds": {
+    "score_pass": 60.0,
+    "coverage_tol_px": 20,
+    "detect_gate": 0.3
+  },
+  "camera": "head (1280x720)",
+  "proves_acquisition_sync": false,
+  "note": "独立数据质量检查项，结果与已有 9 项 CPU 检查并列展示，不改写已发布的 9 项质检结论与训练筛选决策。",
+  "totals": {
+    "episodes": 823,
+    "keep": 123,
+    "review": 543,
+    "exclude": 0,
+    "not_applicable": 157,
+    "failed": 0,
+    "left_score_median": 17.6,
+    "right_score_median": 100.0,
+    "flagged_sides": {
+      "左臂": 543
+    },
+    "flag_cause_out_of_frame_sides": 543,
+    "flag_cause_offset_from_mask_sides": 0,
+    "not_applicable_reasons": {
+      "位姿与画面最近时间差超过 0.05 s": 154,
+      "画面时间轴超出位姿覆盖范围": 3
+    }
+  },
+  "tasks": {
+    "cabinet_tape_measure_D-A": {
+      "episodes": 170,
+      "keep": 0,
+      "review": 115,
+      "exclude": 0,
+      "not_applicable": 55,
+      "failed": 0,
+      "left_score_median": 14.1,
+      "right_score_median": 100.0,
+      "flagged_sides": {
+        "左臂": 115
+      },
+      "flag_cause_out_of_frame_sides": 115,
+      "flag_cause_offset_from_mask_sides": 0,
+      "not_applicable_reasons": {
+        "位姿与画面最近时间差超过 0.05 s": 53,
+        "画面时间轴超出位姿覆盖范围": 2
+      }
+    },
+    "cabinet_screwdriver_D-B": {
+      "episodes": 201,
+      "keep": 8,
+      "review": 169,
+      "exclude": 0,
+      "not_applicable": 24,
+      "failed": 0,
+      "left_score_median": 18.1,
+      "right_score_median": 100.0,
+      "flagged_sides": {
+        "左臂": 169
+      },
+      "flag_cause_out_of_frame_sides": 169,
+      "flag_cause_offset_from_mask_sides": 0,
+      "not_applicable_reasons": {
+        "位姿与画面最近时间差超过 0.05 s": 24
+      }
+    },
+    "cabinet_bandage_D-C": {
+      "episodes": 152,
+      "keep": 52,
+      "review": 43,
+      "exclude": 0,
+      "not_applicable": 57,
+      "failed": 0,
+      "left_score_median": 64.2,
+      "right_score_median": 100.0,
+      "flagged_sides": {
+        "左臂": 43
+      },
+      "flag_cause_out_of_frame_sides": 43,
+      "flag_cause_offset_from_mask_sides": 0,
+      "not_applicable_reasons": {
+        "位姿与画面最近时间差超过 0.05 s": 56,
+        "画面时间轴超出位姿覆盖范围": 1
+      }
+    },
+    "cabinet_flashlight_D-A": {
+      "episodes": 165,
+      "keep": 61,
+      "review": 95,
+      "exclude": 0,
+      "not_applicable": 9,
+      "failed": 0,
+      "left_score_median": 18.7,
+      "right_score_median": 100.0,
+      "flagged_sides": {
+        "左臂": 95
+      },
+      "flag_cause_out_of_frame_sides": 95,
+      "flag_cause_offset_from_mask_sides": 0,
+      "not_applicable_reasons": {
+        "位姿与画面最近时间差超过 0.05 s": 9
+      }
+    },
+    "cabinet_parts_box_D-B": {
+      "episodes": 135,
+      "keep": 2,
+      "review": 121,
+      "exclude": 0,
+      "not_applicable": 12,
+      "failed": 0,
+      "left_score_median": 15.9,
+      "right_score_median": 100.0,
+      "flagged_sides": {
+        "左臂": 121
+      },
+      "flag_cause_out_of_frame_sides": 121,
+      "flag_cause_offset_from_mask_sides": 0,
+      "not_applicable_reasons": {
+        "位姿与画面最近时间差超过 0.05 s": 12
+      }
+    }
+  }
+}

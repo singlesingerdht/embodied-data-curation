@@ -1,0 +1,42 @@
+{
+  "algorithm_id": "Projection_Alignment",
+  "category": "data_quality",
+  "version": "1.0.0",
+  "method": "sam3_sam2_calibrated_projection_v1",
+  "origin": {
+    "repository": "Datasets_quality_and_value_assessment",
+    "source_path": "Quality_Assessment/algorithms/Projection_Alignment",
+    "authors": [
+      "Repository contributors"
+    ],
+    "license": "Repository license"
+  },
+  "external_models": [
+    {
+      "name": "SAM 2.1",
+      "role": "Windowed video propagation of robot arm/gripper masks",
+      "required_local_files": [
+        "sam2.1_hiera_large.pt (or sam2.1_hiera_base_plus.pt / sam2.1_hiera_small.pt)"
+      ],
+      "license_note": "Provided separately by the user; subject to upstream SAM 2 license."
+    },
+    {
+      "name": "SAM 3",
+      "role": "Text-prompted ('robot arm') seeding and lost-frame mask recovery",
+      "required_local_files": [
+        "config.json",
+        "*.safetensors"
+      ],
+      "license_note": "Provided separately by the user; subject to upstream SAM 3 license."
+    }
+  ],
+  "scoring_baseline": {
+    "score_pass": 60.0,
+    "coverage_tol_px": 20,
+    "coverage_warn": 0.6,
+    "detect_gate": 0.3,
+    "detect_prompt": "robot arm",
+    "aggregate": "min(sides)",
+    "denominator": "mask_visible_frames"
+  }
+}

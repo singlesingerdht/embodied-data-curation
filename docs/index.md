@@ -27,18 +27,19 @@ html_theme.sidebar_secondary.remove: true
 
 从示教中学习判断，到用模型反馈指导选择，**STEAM** 与 **RoboDrop** 为这条自动化路径提供了研究基础，详见[从质量检查到自主数据整理](explanation/QUALITY_VALIDATION.zh-CN.md)。
 
-当前支持九项质量算法与筛选导出，以及首帧摆放检查、初始状态分布、任务进度归因和人手干预检测。价值算法需另行准备模型环境、权重与适用配置；详见[价值算法使用指南](reference/VALUE_ALGORITHMS.zh-CN.md)。
+当前支持 10 项数据质量算法（9 项默认 CPU 检查 + 可选 GPU 项[位姿投影对齐](reference/ALGORITHMS.zh-CN.md#projection-alignment)）与筛选导出，以及首帧摆放检查、初始状态分布、任务进度归因和人手干预检测。GPU 与价值算法需另行准备模型环境、权重与适用配置；详见[模型环境与依赖](reference/MODEL_ENVIRONMENTS.zh-CN.md)和[价值算法使用指南](reference/VALUE_ALGORITHMS.zh-CN.md)。
 
 ## 三层评估
 
 | 层次 | 用途 | 方法 |
 |---|---|---|
-| [Data Quality · 数据质量](reference/ALGORITHMS.zh-CN.md) | 检查记录是否完整、有效和同步 | 9 项质量算法 |
+| [Data Quality · 数据质量](reference/ALGORITHMS.zh-CN.md) | 检查记录是否完整、有效、同步与投影对齐 | 9 项默认 CPU 质量算法 + 可选 GPU 项 `Projection_Alignment` |
 | [Task Value · 任务价值](reference/VALUE_ALGORITHMS.zh-CN.md) | 评估任务表现与示教内容 | 首帧摆放、初始状态分布、任务进度归因、人手干预 |
 | [Policy Value · 策略价值](reference/POLICY_VALUE.zh-CN.md) | 评估数据对策略训练的贡献 | RoboDrop · PI05 梯度相容性评分 |
 
 ## 最新动态
 
+- **[2026/12]** 新增可选 GPU 数据质量算法[位姿投影对齐 `Projection_Alignment`](reference/ALGORITHMS.zh-CN.md#projection-alignment)。
 - **[2026/12]** 发布 [Quanta X1 Pro 桌面五任务开柜取物筛选实验](experiments/X1PRO_CABINET_CURATION.zh-CN.md)，展示数据质量、任务价值与策略价值三层评估报告及真机闭环验证效果。
 - **[2026/12]** 在 Hugging Face 公开发布 [EDC X1 Pro 桌面开柜取物演示数据集](https://huggingface.co/datasets/denght/edc-x1pro-cabinet-quality-demo)，开箱体验完整具身数据质检流程，详见[快速开始](tutorial/QUICKSTART.zh-CN.md)。
 - **[2026/12]** 新增策略价值算法 [RoboDrop](reference/POLICY_VALUE.zh-CN.md)，使用 PI05 为逐条轨迹评分，按指定比例给出筛除建议。[论文](https://arxiv.org/abs/2609.10021)。

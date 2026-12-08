@@ -28,18 +28,19 @@ Click the image to view it at full size.
 
 From learning progress signals through demonstrations to guiding selection with model feedback, **STEAM** and **RoboDrop** provide research foundations for this path toward automation. See [From Quality Checks to Autonomous Data Curation](explanation/QUALITY_VALIDATION.md).
 
-Nine quality algorithms and selection/export are available, alongside initial placement, initial-state distribution, progress attribution and hand intervention detection. Value methods require separate model environments, weights and applicable configuration; see the [value algorithm guide](reference/VALUE_ALGORITHMS.md).
+Ten data quality algorithms (9 default CPU checks + optional GPU [Projection Alignment](reference/ALGORITHMS.md#projection-alignment)) and selection/export are available, alongside initial placement, initial-state distribution, progress attribution and hand intervention detection. GPU and value methods require separate model environments, weights and applicable configuration; see [Model Environments](reference/MODEL_ENVIRONMENTS.md) and the [value algorithm guide](reference/VALUE_ALGORITHMS.md).
 
 ## Three assessment layers
 
 | Layer | Purpose | Methods |
 |---|---|---|
-| [Data Quality](reference/ALGORITHMS.md) | Check completeness, validity and timing | 9 quality algorithms |
+| [Data Quality](reference/ALGORITHMS.md) | Check completeness, validity, timing, and pose-mask projection alignment | 9 default CPU checks + optional GPU `Projection_Alignment` |
 | [Task Value](reference/VALUE_ALGORITHMS.md) | Assess task performance and demonstration content | Initial placement, initial-state distribution, progress attribution and hand intervention |
 | [Policy Value](reference/POLICY_VALUE.md) | Assess contribution to policy training | RoboDrop · PI05 gradient compatibility scoring |
 
 ## What's New
 
+- **[2026/12]** Added optional GPU data-quality check [`Projection_Alignment`](reference/ALGORITHMS.md#projection-alignment).
 - **[2026/12]** Published the [Quanta X1 Pro 5-Task Cabinet Retrieval Curation Experiment](experiments/X1PRO_CABINET_CURATION.md), showcasing three-layer evaluation reports across Data Quality, Task Value, and Policy Value alongside real-robot results.
 - **[2026/12]** Published the public [EDC X1 Pro Cabinet Retrieval Demo Dataset](https://huggingface.co/datasets/denght/edc-x1pro-cabinet-quality-demo) on Hugging Face for out-of-the-box quality checks; see [Quick Start](tutorial/QUICKSTART.md).
 - **[2026/12]** Added [RoboDrop](reference/POLICY_VALUE.md) for PI05 policy value: per-episode gradient scores and percentage-based removal recommendations. [Paper](https://arxiv.org/abs/2609.10021).

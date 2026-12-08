@@ -54,6 +54,8 @@ def check_release(root, dist):
     expected = [(category, p.parent.name)
                 for category in ('task_value', 'policy_value')
                 for p in (root / f'src/edc/algorithms/{category}/algorithms').glob('*/algorithm.py')]
+    expected += [('data_quality', p.parent.name)
+                 for p in (root / 'src/edc/algorithms/data_quality/algorithms').glob('*/SOURCE.json')]
     for archive in archives:
         if archive.suffix == '.whl':
             with zipfile.ZipFile(archive) as package:

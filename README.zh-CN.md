@@ -21,7 +21,7 @@
 - **自动化｜让经验形成判断，让反馈改进选择。** 从专家示教中学习评估依据，用数据与训练反馈支持筛选决策，逐步减少人工评估、规则调整和方法选择。[机制与论文依据](https://singlesingerdht.github.io/embodied-data-curation/explanation/QUALITY_VALIDATION.zh-CN.html#quality-validation-zh-cn-automation)
 - **有理有据｜每次取舍，都能追溯依据、检验效果。** 将选择关联到质量证据、任务进展与模型学习信号，记录处理过程，并用独立反馈验证选择。[如何核验选择](https://singlesingerdht.github.io/embodied-data-curation/explanation/QUALITY_VALIDATION.zh-CN.html#quality-validation-zh-cn-evidence)
 
-> EDC 提供 9 项数据质量算法和 4 项任务价值算法，支持报告、证据查看和数据筛选导出。价值算法的安装与权重下载见[模型准备指南](docs/reference/MODEL_ENVIRONMENTS.zh-CN.md)。
+> EDC 提供 10 项数据质量算法（9 项默认 CPU 检查 + 可选 GPU 项位姿投影对齐）、4 项任务价值算法与策略价值评估，支持报告、证据查看和数据筛选导出。GPU／价值算法的安装与权重下载见[模型准备指南](docs/reference/MODEL_ENVIRONMENTS.zh-CN.md)。
 
 > **长期目标：你提出目标，框架持续自主探索——什么数据值得留，什么经验值得学，下一步该如何改进。**
 
@@ -29,6 +29,7 @@
 
 ## 最新动态
 
+- **[2026/12]** 新增可选 GPU 数据质量算法[位姿投影对齐 `Projection_Alignment`](docs/reference/ALGORITHMS.zh-CN.md#projection-alignment)。
 - **[2026/12]** 发布 [Quanta X1 Pro 桌面五任务开柜取物筛选实验](docs/experiments/X1PRO_CABINET_CURATION.zh-CN.md)，提供[在线可视化总览与三层交互式报告](https://singlesingerdht.github.io/embodied-data-curation/experiments/X1PRO_CABINET_CURATION.zh-CN.html)，涵盖数据质量、任务价值与策略价值评估及真机验证结果。
 - **[2026/12]** 在 Hugging Face 公开发布 [EDC X1 Pro 桌面开柜取物演示数据集](https://huggingface.co/datasets/denght/edc-x1pro-cabinet-quality-demo)，附带可直接运行的质检脚本与示例报告。
 - **[2026/12]** 新增策略价值算法 [RoboDrop](docs/reference/POLICY_VALUE.zh-CN.md)，使用 PI05 为逐条轨迹评分，按指定比例给出筛除建议。[论文](https://arxiv.org/abs/2609.10021)。
@@ -51,7 +52,7 @@
 
 ### 第一层 · 数据质量（`data_quality`）
 
-默认质检包含以下 9 项。每项分别给出检查结果和证据。
+默认 CPU 质检包含以下 9 项；`Projection_Alignment` 为可选 GPU 质检项，通过 `--algorithm Projection_Alignment`（或 `--preset quality`）显式调用。每项分别给出检查结果和证据。
 
 | 算法名称 | 检查内容 | 最低输入 | 详细文档 |
 |---|---|---|---|
@@ -64,6 +65,7 @@
 | `Dedup_Check` | 时间戳或序号重复 | 原始时间值或序列信息 | [重复检查](https://singlesingerdht.github.io/embodied-data-curation/reference/ALGORITHMS.zh-CN.html#algorithms-zh-cn-dedup-check) |
 | `Reset_Detection` | 开头、结尾与 Home 的距离 | 反馈位置、Home 及容差 | [复位检测](https://singlesingerdht.github.io/embodied-data-curation/reference/ALGORITHMS.zh-CN.html#algorithms-zh-cn-reset-detection) |
 | `Video_Integrity` | 图像内容、镜头污渍与视频完整性 | 可解码图像帧或视频 | [图像／视频检查](https://singlesingerdht.github.io/embodied-data-curation/reference/ALGORITHMS.zh-CN.html#algorithms-zh-cn-video-integrity) |
+| `Projection_Alignment`（可选 GPU） | 末端位姿投影与 SAM 3/SAM 2.1 手臂 mask 对齐 | 已标定 RGB 相机、米制末端反馈、已确认坐标变换、本地 SAM2/SAM3 与 CUDA | [位姿投影对齐](src/edc/algorithms/data_quality/algorithms/Projection_Alignment/README.zh-CN.md) |
 
 ### 第二层 · 任务价值（`task_value`）
 
@@ -105,7 +107,7 @@ edc run /path/to/libero_10 --backend compat --algorithm RoboDrop \
 
 ```text
 src/edc/algorithms/
-├── data_quality/algorithms/      # 9 项数据质量算法
+├── data_quality/algorithms/      # 10 项数据质量算法（9 项 CPU + 可选 GPU 项 Projection_Alignment）
 ├── task_value/algorithms/
 │   ├── Initial_Placement_Assessment/
 │   ├── Initial_State_Distribution/
@@ -194,7 +196,7 @@ python "$DEMO_DIR/examples/run_quality.py" --dataset "$DEMO_DIR" \
 
 用浏览器打开 `./results/x1pro-sample/report.html` 查看各项检查的分数、判定、理由和证据（同目录保存 `report.json`；数据集自带的 `./edc-x1pro-cabinet-quality-demo/examples/report.html` 也提供了五类任务各一条的预生成示例报告）。上述单条样例 9 项 CPU 检查均完成，汇总判定为“建议保留”（`keep`）。[快速开始](https://singlesingerdht.github.io/embodied-data-curation/tutorial/QUICKSTART.zh-CN.html)
 
-**5. 导出选中数据（可选）**
+**4. 导出选中数据（可选）**
 
 根据 batch 的 `report.json`，默认只导出“建议保留”（`keep`）的数据，任选一种方式：
 

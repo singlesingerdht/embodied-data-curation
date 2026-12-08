@@ -30,6 +30,7 @@ namespaces = true
 [tool.setuptools.package-data]
 "edc.data" = ["channel_registry.yaml"]
 "edc.environments" = ["profiles.json"]
+"edc.algorithms.data_quality.algorithms.Projection_Alignment" = ["SOURCE.json", "*.md"]
 "edc.algorithms.policy_value.algorithms.RoboDrop" = ["SOURCE.json", "*.md", "LICENSE*"]
 
 "edc.algorithms.task_value.algorithms.Initial_State_Distribution" = ["SOURCE.json", "*.yaml", "*.json", "*.md", "LICENSE*"]

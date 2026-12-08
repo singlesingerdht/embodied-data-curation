@@ -21,7 +21,7 @@ Across these three levels, the framework pursues two further advantages:
 - **Automation | Learn to assess from experience; improve choices through feedback.** Learn assessment criteria from expert demonstrations and use data and training feedback to guide selection, progressively reducing manual assessment, rule adjustment, and method selection. [Mechanisms and research evidence](https://singlesingerdht.github.io/embodied-data-curation/explanation/QUALITY_VALIDATION.html#quality-validation-automation)
 - **Evidence | Trace the basis of each choice and test its effects.** Connect selection to quality evidence, task progress, and model learning signals; record processing steps and validate choices with independent feedback. [Verifying choices](https://singlesingerdht.github.io/embodied-data-curation/explanation/QUALITY_VALIDATION.html#quality-validation-evidence)
 
-> EDC provides 9 data quality algorithms and 4 task value algorithms, with reports, evidence and selected-data export. See [model setup](docs/reference/MODEL_ENVIRONMENTS.md) for value algorithm environments and weights.
+> EDC provides 10 data quality algorithms (9 default CPU checks + optional GPU `Projection_Alignment`), 4 task value algorithms, and policy value scoring, with reports, evidence and selected-data export. See [model setup](docs/reference/MODEL_ENVIRONMENTS.md) for GPU/model algorithm environments and weights.
 
 > **Long-term goal: you set the objective; the framework keeps exploring autonomously—which data to keep, which experience to learn from, and what to improve next.**
 
@@ -29,6 +29,7 @@ See [From Quality Checks to Autonomous Data Curation](https://singlesingerdht.gi
 
 ## What's New
 
+- **[2026/12]** Added optional GPU data-quality check [`Projection_Alignment`](docs/reference/ALGORITHMS.md#projection-alignment).
 - **[2026/12]** Published the [Quanta X1 Pro 5-Task Cabinet Retrieval Curation Experiment](docs/experiments/X1PRO_CABINET_CURATION.md) with an [online interactive report hub](https://singlesingerdht.github.io/embodied-data-curation/experiments/X1PRO_CABINET_CURATION.html), covering Data Quality, Task Value, Policy Value, and real-robot validation.
 - **[2026/12]** Published the public [EDC X1 Pro Cabinet Retrieval Demo Dataset](https://huggingface.co/datasets/denght/edc-x1pro-cabinet-quality-demo) on Hugging Face with ready-to-run quality check examples.
 - **[2026/12]** Added [RoboDrop](docs/reference/POLICY_VALUE.md) for PI05 policy value: per-episode gradient scores and percentage-based removal recommendations. [Paper](https://arxiv.org/abs/2609.10021).
@@ -51,7 +52,7 @@ Algorithm reference: [Data Quality](docs/reference/ALGORITHMS.md) · [Task Value
 
 ### Layer 1 · Data quality (`data_quality`)
 
-The default quality collection has nine checks. Each reports its own findings and evidence.
+The default CPU quality collection has nine checks; `Projection_Alignment` is an optional GPU check invoked explicitly via `--algorithm Projection_Alignment` (or `--preset quality`). Each reports its own findings and evidence.
 
 | Algorithm | Checks | Minimum input | Details |
 |---|---|---|---|
@@ -64,6 +65,7 @@ The default quality collection has nine checks. Each reports its own findings an
 | `Dedup_Check` | Repeated timestamps or sequence numbers | Original times or sequence information | [Duplicates](https://singlesingerdht.github.io/embodied-data-curation/reference/ALGORITHMS.html#algorithms-dedup-check) |
 | `Reset_Detection` | Distance from Home at the start and end | Position feedback, Home, and tolerances | [Reset](https://singlesingerdht.github.io/embodied-data-curation/reference/ALGORITHMS.html#algorithms-reset-detection) |
 | `Video_Integrity` | Image content, lens smudges and video integrity | Decodable frames or video | [Images and video](https://singlesingerdht.github.io/embodied-data-curation/reference/ALGORITHMS.html#algorithms-video-integrity) |
+| `Projection_Alignment` *(optional GPU)* | Calibrated EEF projection vs SAM 3/SAM 2.1 tracked arm masks | Calibrated RGB camera, feedback EEF pose (m), confirmed transforms, local SAM2/SAM3 & CUDA | [Projection alignment](src/edc/algorithms/data_quality/algorithms/Projection_Alignment/README.md) |
 
 ### Layer 2 · Task value (`task_value`)
 
@@ -105,7 +107,7 @@ edc run /path/to/libero_10 --backend compat --algorithm RoboDrop \
 
 ```text
 src/edc/algorithms/
-├── data_quality/algorithms/      # 9 data quality checks
+├── data_quality/algorithms/      # 10 data quality checks (9 CPU + optional GPU Projection_Alignment)
 ├── task_value/algorithms/
 │   ├── Initial_Placement_Assessment/
 │   ├── Initial_State_Distribution/
@@ -194,7 +196,7 @@ python "$DEMO_DIR/examples/run_quality.py" --dataset "$DEMO_DIR" \
 
 Open `./results/x1pro-sample/report.html` in a browser (`report.json` is saved alongside it; `./edc-x1pro-cabinet-quality-demo/examples/report.html` also includes a pre-generated 5-episode sample report covering all five tasks). The single sample episode above completes all 9 CPU checks with aggregate judgment `keep`. [Quick Start](https://singlesingerdht.github.io/embodied-data-curation/tutorial/QUICKSTART.html)
 
-**5. Export selected data (optional)**
+**4. Export selected data (optional)**
 
 Export from the batch `report.json`; only records marked for retention (`keep`) are selected by default. Choose one mode:
 
