@@ -72,9 +72,23 @@ def assess(ts_map: dict, weights: dict = None, families: dict = None) -> dict:
     }
     if unexplained:
         periodic_score = 0.0
+        ordered = sorted(
+            unexplained.items(),
+            key=lambda kv: (
+                -kv[1].get("unexplained_gap_count", kv[1].get("gap_count", 0)),
+                -kv[1].get("max_gap_ms", 0.0),
+                kv[0],
+            ),
+        )
+        detail_parts = [
+            f"{name}（未解释{p.get('unexplained_gap_count', p.get('gap_count', 0))}/{p.get('gap_count', 0)}次，"
+            f"中位间隔{p.get('median_interval_ms', 0.0):.1f}ms，最大间隔{p.get('max_gap_ms', 0.0):.1f}ms）"
+            for name, p in ordered
+        ]
         periodic_raw = (
             f"periodic={len(periodic)}个通道，"
-            f"其中{len(unexplained)}个存在无法被良性暂停解释的周期性间隔"
+            f"其中{len(unexplained)}个存在无法被良性暂停解释的周期性间隔："
+            + "；".join(detail_parts)
         )
     elif periodic:
         periodic_score = 100.0

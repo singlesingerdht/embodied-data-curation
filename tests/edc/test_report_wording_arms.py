@@ -115,7 +115,7 @@ def test_machine_json_log_compact_but_original_saved_and_actual_errors_visible()
     assert '检测进程退出码：1' in html and 'status_counts' not in html
     assert 'DecoderError' in html and '/camera' in html and '怎么复核：' not in html
     assert json.loads(log)['status_counts'] == {'processing_error': 1}
-    assert html.count('<h2>') == 4 and html.count('<details') == 10
+    assert html.count('<h2>') == 2 and html.count('<details') == 13
     assert 'record_header_differences' not in html and '已检查明细' not in html
     for actual in ('Traceback: worker crash', 'edc run 异常退出（退出码 7）', '{bad json'):
         assert actual in render(results, log=actual)

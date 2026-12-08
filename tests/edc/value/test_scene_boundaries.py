@@ -291,9 +291,10 @@ def test_parallel_quality_and_task_value_decisions_and_report(tmp_path, monkeypa
 
     rel = write_run_report(output, run_dir, quality, seconds=1.0, episode_seconds={'ep1': 1.0}, decisions=decisions)
     html = (output / rel).read_text(encoding='utf-8')
-    assert '综合结论（数据质量 × 任务价值并列判定）' in html
+    assert 'summary-hero' in html and '数据质量层：' in html and '任务价值层：' in html
+    assert '数据质量整体结论' not in html
     assert '含建议排除项' in html and '建议保留' in html and '>未评估完<' not in html
-    assert '首帧摆放检查：' in html and '人手干预检测：通过' in html
+    assert '首帧摆放检查：' in html and '人手干预检测' in html
     assert '<th>人手干预检测</th>' in html and '<th>首帧摆放检查</th>' in html and '<th>初始状态分布</th>' in html
     assert 'Initial_Placement_Assessment：' not in html and 'Hand_Intervention：' not in html
     assert 'Human hand intervention' not in html and 'Initial placement (SOP nine-grid)' not in html

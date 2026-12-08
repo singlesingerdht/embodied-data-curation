@@ -1,0 +1,214 @@
+"""回归测试：Structure_Check 缺失相机/内参提示、Root_Cause 周期性丢帧明细、以及面向质检员的 HTML Summary 报告。"""
+import re
+
+from edc.algorithms.base import AlgorithmResult, Item, decide
+from edc.algorithms.data_quality.algorithms.Root_Cause.method import assess as root_assess
+from edc.algorithms.data_quality.algorithms.Structure_Check.algorithm import yaml_camera_pairs
+from edc.algorithms.data_quality.algorithms.Structure_Check.method import assess as structure_assess
+from edc.algorithms.data_quality.shared.verdicts import emit
+from edc.data.ir.metadata import TopicInfo
+from edc.reporting.batch import page
+
+
+def _x1pro_profile():
+    channels = {
+        '/cam_h/color/image_raw/compressed': {'sensor_id': 'head', 'modality': 'rgb'},
+        '/camera_chest_front/color/image_raw/compressed': {'sensor_id': 'chest', 'modality': 'rgb'},
+        '/cam_l/color/image_raw/compressed': {'sensor_id': 'left_wrist', 'modality': 'rgb'},
+        '/cam_r/color/image_raw/compressed': {'sensor_id': 'right_wrist', 'modality': 'rgb'},
+        '/cam_h/depth/image_raw/compressedDepth': {'modality': 'depth'},
+    }
+    requirements = {'head': ['rgb'], 'chest': ['rgb'], 'left_wrist': ['rgb'], 'right_wrist': ['rgb']}
+    labels = {
+        '/cam_h/color/image_raw/compressed': '头部相机',
+        '/camera_chest_front/color/image_raw/compressed': '胸前相机',
+        '/cam_l/color/image_raw/compressed': '左手腕相机',
+        '/cam_r/color/image_raw/compressed': '右手腕相机',
+        'rgb/chest': '胸前相机',
+        'rgb/head': '头部相机',
+    }
+    return {'channels': channels, 'camera_requirements': requirements, 'camera_info': {}, 'declared_only': True}, labels
+
+
+def test_structure_check_missing_camera_names_sensor_and_hides_nonfatal_pairing_under_exclude(tmp_path):
+    source = tmp_path / 'sample.mcap'
+    source.touch()
+    profile, labels = _x1pro_profile()
+    # 缺少 chest 胸前相机，且全部 5 路相机均未写 camera_info（内参）
+    topics = {
+        n: TopicInfo(n, count=10, modality=c['modality'])
+        for n, c in profile['channels'].items()
+        if c.get('sensor_id') != 'chest'
+    }
+    raw = structure_assess(
+        str(source),
+        topics,
+        camera_requirements=profile['camera_requirements'],
+        channel_config=profile['channels'],
+    )
+    raw['structure']['camera_pairs'] = yaml_camera_pairs(profile, topics)
+    emitted = emit('Structure_Check', raw, labels)
+
+    item = emitted['edc_item']
+    note = emitted['edc_note']
+
+    assert item['verdict'] == 'EXCLUDE'
+    # 明确点出缺失的胸前相机与 sensor_id，绝不再出现截断 JSON
+    assert '胸前相机（chest）' in item['reason']
+    assert '[{"sensor_id"' not in item['reason']
+    assert '非致命，仅扣分' in item['reason']
+    # 单元格（排除标签下方）只显示致命原因，不显示非致命的“相机配对：5 路相机没写 info”
+    assert '缺胸前相机（chest）' in note
+    assert '没写 info' not in note
+    assert '相机配对' not in note
+
+    # 渲染到 HTML 时，表格里排除标签旁显示“缺胸前相机（chest）”，Summary 也用白话点出缺失胸前相机
+    algo_res = AlgorithmResult('Structure_Check', [Item(**item)], note)
+    html = page(
+        [{'name': 'ep_missing_chest', 'source': str(source), 'seconds': 1.0,
+          'decision': decide([algo_res]), 'algos': {'Structure_Check': algo_res.to_dict()}}],
+        {'robot': 'x1pro', 'inputs': str(tmp_path), 'finished': '2026-12-08 12:00',
+         'seconds': 1.0, 'jobs': 1, 'profile': 'x1pro.yaml'},
+        algorithm_ids=['Structure_Check'],
+        title='质检报告',
+    )
+    assert '<script>' not in html
+    assert '这条数据建议排除' in html
+    assert '缺胸前相机（chest）' in html
+    assert '[{"sensor_id"' not in html
+    # 排除单元格中不会出现“相机配对：5 路相机没写 info”
+    td_match = re.search(r'<td title="[^"]*"><span class="chip bad"[^>]*>排除</span><small>(.*?)</small></td>', html)
+    assert td_match is not None
+    assert '缺胸前相机（chest）' in td_match.group(1)
+    assert '没写 info' not in td_match.group(1)
+
+
+def test_structure_check_keeps_camera_pairing_note_when_not_excluded(tmp_path):
+    source = tmp_path / 'ok.mcap'
+    source.touch()
+    profile, labels = _x1pro_profile()
+    topics = {n: TopicInfo(n, count=10, modality=c['modality']) for n, c in profile['channels'].items()}
+    raw = structure_assess(
+        str(source),
+        topics,
+        camera_requirements=profile['camera_requirements'],
+        channel_config=profile['channels'],
+    )
+    raw['structure']['camera_pairs'] = yaml_camera_pairs(profile, topics)
+    emitted = emit('Structure_Check', raw, labels)
+
+    assert emitted['edc_item']['verdict'] == 'PASS'
+    assert '相机配对：5 路相机没写 info（内参），扣分' == emitted['edc_note']
+
+
+def _periodic_timeline(step_s=0.033, gap_s=0.2, every=4, repeats=12):
+    ts = [0.0]
+    for _ in range(repeats):
+        for _ in range(every - 1):
+            ts.append(ts[-1] + step_s)
+        ts.append(ts[-1] + gap_s)
+    return ts
+
+
+def test_root_cause_periodic_drop_lists_channel_counts_and_intervals():
+    # 构造 3 路不同严重度的周期性丢帧通道 + 1 路正常通道
+    ts_map = {
+        '/cam_l/rgb': _periodic_timeline(step_s=0.033, gap_s=0.25, every=4, repeats=14),
+        '/cam_h/rgb': _periodic_timeline(step_s=0.033, gap_s=0.18, every=5, repeats=11),
+        '/cam_r/rgb': _periodic_timeline(step_s=0.050, gap_s=0.22, every=4, repeats=10),
+        '/arm/joints': [i * 0.01 for i in range(600)],
+    }
+    labels = {
+        '/cam_l/rgb': '左手腕相机',
+        '/cam_h/rgb': '头部相机',
+        '/cam_r/rgb': '右手腕相机',
+    }
+    raw = root_assess(ts_map)
+    periodic_sub = next(s for s in raw['sub_indicators'] if s['name'] == '周期性丢帧')
+    assert periodic_sub['score'] == 0.0
+    # method.py 原始 raw_value 点名全部异常通道及未解释次数、中位间隔、最大间隔
+    for ch in ('/cam_l/rgb', '/cam_h/rgb', '/cam_r/rgb'):
+        assert ch in periodic_sub['raw_value']
+    assert '未解释14/14次' in periodic_sub['raw_value']
+    assert '中位间隔33.0ms' in periodic_sub['raw_value']
+    assert '最大间隔250.0ms' in periodic_sub['raw_value']
+
+    emitted = emit('Root_Cause', raw, labels)
+    reason = emitted['edc_item']['reason']
+    note = emitted['edc_note']
+
+    assert emitted['edc_item']['verdict'] == 'EXCLUDE'
+    # result.py explain() 列出全部异常通道（含中文名、原通道名、未解释次数、中位间隔、最大间隔）
+    assert '左手腕相机（/cam_l/rgb）' in reason
+    assert '头部相机（/cam_h/rgb）' in reason
+    assert '右手腕相机（/cam_r/rgb）' in reason
+    assert '未解释 14/14 次' in reason
+    assert '中位间隔 33.0 ms' in reason
+    assert '最大间隔 250.0 ms' in reason
+    # 3 路异常时，单元格 note 精简点名最严重的 2 路 + “等 3 路”
+    assert note == '周期性丢帧：左手腕相机、头部相机等 3 路'
+
+
+def test_root_cause_periodic_drop_single_channel_note():
+    ts_map = {
+        '/cam_l/rgb': _periodic_timeline(step_s=0.033, gap_s=0.24, every=4, repeats=12),
+        '/arm/joints': [i * 0.01 for i in range(500)],
+    }
+    emitted = emit('Root_Cause', root_assess(ts_map), {'/cam_l/rgb': '左手腕相机'})
+    assert emitted['edc_note'] == '周期性丢帧：左手腕相机（未解释 12 次，最大 240 ms）'
+
+
+def test_batch_html_report_has_inspector_summary_brief_list_and_collapsed_tech_panels():
+    ep_ok = AlgorithmResult('Structure_Check', [Item('本条', verdict='PASS')], '')
+    ep_missing = AlgorithmResult(
+        'Structure_Check',
+        [Item('本条', verdict='EXCLUDE', reason='缺少必需相机：胸前相机（chest）')],
+        '缺胸前相机（chest）',
+    )
+    ep_periodic = AlgorithmResult(
+        'Root_Cause',
+        [Item('本条', verdict='EXCLUDE',
+              reason='周期性丢帧（共 1 路）：左手腕相机（/cam_l/rgb）：未解释 12/12 次，中位间隔 33.0 ms，最大间隔 240.0 ms')],
+        '周期性丢帧：左手腕相机（未解释 12 次，最大 240 ms）',
+    )
+    ep_review = AlgorithmResult(
+        'Action_Smoothness',
+        [Item('左臂', verdict='REVIEW', reason='停住时抖动加速度 0.85 米/秒²（复核线 0.5）')],
+        '左臂复核',
+    )
+
+    bags = [
+        {'name': 'ep_01_ok', 'source': '/data/ep_01', 'seconds': 2.0, 'decision': 'keep',
+         'algos': {'Structure_Check': ep_ok.to_dict()}},
+        {'name': 'ep_02_miss1', 'source': '/data/ep_02', 'seconds': 2.0, 'decision': 'exclude',
+         'algos': {'Structure_Check': ep_missing.to_dict()}},
+        {'name': 'ep_03_miss2', 'source': '/data/ep_03', 'seconds': 2.0, 'decision': 'exclude',
+         'algos': {'Structure_Check': ep_missing.to_dict()}},
+        {'name': 'ep_04_periodic', 'source': '/data/ep_04', 'seconds': 2.0, 'decision': 'exclude',
+         'algos': {'Root_Cause': ep_periodic.to_dict()}},
+        {'name': 'ep_05_review', 'source': '/data/ep_05', 'seconds': 2.0, 'decision': 'review',
+         'algos': {'Action_Smoothness': ep_review.to_dict()}},
+    ]
+    html = page(
+        bags,
+        {'robot': 'x1pro', 'inputs': '/data', 'finished': '2026-12-08 12:00',
+         'seconds': 10.0, 'jobs': 2, 'profile': 'x1pro.yaml'},
+        algorithm_ids=['Structure_Check', 'Root_Cause', 'Action_Smoothness'],
+        title='批量质检报告',
+    )
+
+    assert '<script>' not in html
+    # 顶部极简 Summary：总数、白话分布、高频问题归类
+    assert '共 5 条数据：可直接用 1 条，需人工复核 1 条，建议排除 3 条。' in html
+    assert '主要问题：' in html
+    assert '缺胸前相机（chest） <b>2 条</b>' in html
+    assert '周期性丢帧 <b>1 条</b>' in html
+    # 主视图精简逐条结论清单
+    assert '<h2>逐条结论清单' in html
+    assert '各项检查通过，可直接使用' in html
+    assert '周期性丢帧：左手腕相机（未解释 12 次，最大 240 ms）' in html
+    # 技术明细默认折叠（<details class="tech-panel"> 且未带 open）
+    assert '<details class="tech-panel"><summary>逐算法检查矩阵' in html
+    assert '<details class="tech-panel"><summary>按算法汇总问题' in html
+    assert '<details class="tech-panel"><summary>结论说明与运行信息' in html
+    assert '<details class="tech-panel" open' not in html

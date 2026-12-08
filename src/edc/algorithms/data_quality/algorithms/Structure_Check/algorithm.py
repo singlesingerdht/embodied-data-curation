@@ -31,13 +31,6 @@ class Algorithm(BuiltinAlgorithm):
                 channel_config=ep.profile.get("channels", {}), **params)
         finally:
             module.check_structure = check
-        pairs = (result.get('structure') or {}).get('camera_pairs') or {}
-        bad = [p for p in pairs.get('pairs') or [] if not p['paired']]
-        if bad:
-            unwritten = sum(not p['camera_info'] for p in bad)
-            result['unchecked'] = '相机配对：' + '，'.join(filter(None, [
-                f'{unwritten} 路相机没写 info（内参）' if unwritten else '',
-                f'{len(bad) - unwritten} 路写了 info 但数据里没有' if len(bad) > unwritten else ''])) + '，扣分'
         if short:
             result.update(original_verdict=result.get('verdict'), verdict='DO_NOT_USE', passed=False, too_short=short)
             result['reasons'] = [f"数据太短：只有 {short['seconds']:.1f} 秒，本机型要求至少 {short['min_duration_s']:g} 秒"]                     + list(result.get('reasons') or [])
