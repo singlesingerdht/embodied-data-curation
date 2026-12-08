@@ -116,7 +116,7 @@ checks:
 
 打开输出目录的 `report.html` 看简洁结论，再按 `catalog.json` 找到每条轨迹的 `result.json`、`provenance.json` 和图片证据。模型初始化前记录源码、配置、依赖和模型文件 SHA-256；失败时保留已写入的文件。
 
-- 首帧摆放：要求格子、检测格子、偏差和 `initial_frame.jpg`。S08 只判位置：未找到或规则不支持的 SOP 物体列在 `coverage`，记为未完成（`assessment_complete=false`），但不改变结论；位置违规报告未通过。同一次运行还输出目标唯一性（S19）报告。
+- 首帧摆放：要求格子、检测格子、偏差和 `initial_frame.jpg`。S08 只判位置：未找到或规则不支持的 SOP 物体列在 `coverage`，记为未完成（`assessment_complete=false`），但不改变结论；位置不符判可救（按实际位置改写 SOP 记录）。同一次运行还输出目标唯一性（S19）报告。
 - 人手干预：候选与复核事件、时间／源帧映射、扫描原始回答和证据拼图。缺视角、时间覆盖不完整、不可比较的 clock 或无效回答会令 `assessment_complete=false`。
 
 在报告中查看 `assessment_complete`、判定及理由，点击证据链接复核对应画面。

@@ -120,7 +120,7 @@ def test_unknown_time_retains_mapping_without_inventing_seconds(tmp_path):
     (None, 'NEEDS_REVIEW', False),
     ([{'field': 'cup', 'sop_cell': '中上', 'actual_cell': '中上', 'result': '通过', 'cells_off': 0}], 'PASS', True),
     ([{'field': 'cup', 'sop_cell': '中上', 'actual_cell': '中下', 'result': '位置不符', 'cells_off': 2},
-      {'field': 'bowl', 'sop_cell': '中上', 'result': '没找到'}], 'FAIL', False),
+      {'field': 'bowl', 'sop_cell': '中上', 'result': '没找到'}], 'SALVAGE', False),
 ])
 def test_placement_required_object_coverage(tmp_path, monkeypatch, entries, expected, complete):
     ep = episode(tmp_path, {'head': [0, 1]}); ep.metadata['diversity'] = {'cup': '中上'}

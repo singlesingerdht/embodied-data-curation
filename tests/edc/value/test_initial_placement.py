@@ -33,7 +33,8 @@ def test_cells_off():
 def test_wrong_cell_fails_and_right_cell_passes(monkeypatch):
     names = {'杯子位置': {'en': 'cup', 'flat': False}}
     entries, (s08, _) = judge(monkeypatch, {'cup': (150, 270)}, {'杯子位置': '中上'}, names)
-    assert entries[0]['actual_cell'] == '中下' and entries[0]['result'] == '位置不符' and s08['verdict'] == 'FAIL'
+    assert entries[0]['actual_cell'] == '中下' and entries[0]['result'] == '位置不符' and s08['verdict'] == 'SALVAGE'
+    assert '中下' in s08['remedy']
     entries, (s08, _) = judge(monkeypatch, {'cup': (150, 90)}, {'杯子位置': '中上'}, names)
     assert entries[0]['result'] == '通过' and s08['verdict'] == 'PASS'
 
