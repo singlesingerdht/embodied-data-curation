@@ -57,8 +57,8 @@ def test_short_view_keeps_full_reference_scan_and_marks_incomplete(tmp_path, mon
 def test_sub_half_second_start_end_gaps_count_as_covered(tmp_path, monkeypatch):
     result, _, work = invoke_hand(tmp_path, monkeypatch, {'head': list(range(11)), 'wrist': [0.3, *range(1, 10), 9.6]})
     assert result['verdict'] == 'PASS' and result['assessment_complete']
-    assert json.loads((work / 'input-mapping.json').read_text())['views']['wrist']['uncovered_intervals_sec'] == [
-        [0.0, 0.3], [9.6, 10.0]]
+    wrist = json.loads((work / 'input-mapping.json').read_text())['views']['wrist']
+    assert wrist['uncovered_intervals_sec'] == [] and wrist['boundary_tolerance_sec'] <= 0.5
 
 
 @pytest.mark.parametrize('answer', [{}, {'hand': 'absent'}, {'hand': 'absent', 'candidates': 'none'},

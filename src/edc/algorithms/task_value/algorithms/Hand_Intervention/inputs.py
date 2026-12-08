@@ -7,8 +7,15 @@ import numpy as np
 
 from edc.execution.frames import inspect_frames
 
-# 各路相机开始、结束录制本来就差零点几秒；首尾缺口不超过这个秒数不算没覆盖（缺口照样记在 input-mapping.json）
-COVERAGE_TOLERANCE_SEC = 0.5
+MAX_BOUNDARY_TOLERANCE_SEC = 0.5
+
+
+def _boundary_tolerance_sec(times, fps):
+    """Allow sub-sample / single-frame asynchronous camera start/stop jitter without hiding real gaps."""
+    if len(times) < 2:
+        return 0.0
+    dt = float(np.median(np.diff(times)))
+    return min(MAX_BOUNDARY_TOLERANCE_SEC, max(1.0 / fps, 1.25 * dt))
 
 
 def read_view(episode, label, channel, selected, times, origin):
@@ -69,13 +76,15 @@ def prepare(episode, views, fps, *, upstream=None):
         end = max(times[-1] for times in axes.values())
         for label, times in axes.items():
             row = manifest['views'][label]
+            tol = _boundary_tolerance_sec(times, fps)
             missing = []
-            if times[0] > origin:
+            if times[0] - origin > tol:
                 missing.append([0.0, float(times[0] - origin)])
-            if times[-1] < end:
+            if end - times[-1] > tol:
                 missing.append([float(times[-1] - origin), float(end - origin)])
-            if any(b - a > COVERAGE_TOLERANCE_SEC for a, b in missing) or len(times) < 2:
+            if missing or len(times) < 2:
                 limitations.append(f'{label} 未覆盖完整事件时间范围')
+            row['boundary_tolerance_sec'] = tol
             row['uncovered_intervals_sec'] = missing
             row['event_timestamps_sec'] = [float(t - origin) for t in times]
             selected, last = [], -1
