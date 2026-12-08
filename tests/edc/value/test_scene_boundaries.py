@@ -57,8 +57,8 @@ def test_short_view_keeps_full_reference_scan_and_marks_incomplete(tmp_path, mon
 def test_sub_half_second_start_end_gaps_count_as_covered(tmp_path, monkeypatch):
     result, _, work = invoke_hand(tmp_path, monkeypatch, {'head': list(range(11)), 'wrist': [0.3, *range(1, 10), 9.6]})
     assert result['verdict'] == 'PASS' and result['assessment_complete']
-    assert json.loads((work / 'input-mapping.json').read_text())['views']['wrist']['uncovered_intervals_sec'] == [
-        [0.0, 0.3], [9.6, 10.0]]
+    wrist = json.loads((work / 'input-mapping.json').read_text())['views']['wrist']
+    assert wrist['uncovered_intervals_sec'] == [] and wrist['boundary_tolerance_sec'] <= 0.5
 
 
 @pytest.mark.parametrize('answer', [{}, {'hand': 'absent'}, {'hand': 'absent', 'candidates': 'none'},
@@ -239,13 +239,18 @@ def test_parallel_quality_and_task_value_decisions_and_report(tmp_path, monkeypa
     monkeypatch.setattr(placement, 'save_provenance', lambda *a, **kw: {})
     monkeypatch.setattr(names, 'lookup', lambda *a, **kw: {})
     monkeypatch.setattr(method, 'models', lambda *a: None)
-    monkeypatch.setattr(method, 'check', lambda *a: (
-        [{'field': 'cup', 'sop_cell': '中上', 'actual_cell': '中下', 'result': '报警', 'cells_off': 2}], True))
-    p_params = resolve_parameters(placement.plugin.spec, {'channel': 'head', 'detector': 'u', 'segmenter': 'u'})
+    # S08 位置不符 -> 可救（改写 SOP 记录）；S19 符合描述的有 2 个 -> 未通过
+    entries = [{'field': 'cup', 'name': 'cup', 'sop_cell': '中上', 'actual_cell': '中下', 'result': '位置不符',
+                'cells_off': 2, 'matched': 2, 'ambiguous': True}]
+    monkeypatch.setattr(method, 'draw', lambda *a, **kw: None)
+    monkeypatch.setattr(method, 'check', lambda *a: ({'notes': []}, entries))
+    p_params = resolve_parameters(placement.plugin.spec, {'channel': 'head', 'detector': 'u', 'segmenter': 'u',
+                                                          'model': 'u'})
     place_res = placement.plugin.run(NS(episode=ep, workdir=tmp_path), p_params)
-    assert place_res['verdict'] == 'FAIL' and 'edc_item' not in place_res
+    s08, s19 = place_res
+    assert s08['verdict'] == 'SALVAGE' and s08['remedy'] and s19['verdict'] == 'FAIL' and 'edc_item' not in s08
 
-    # Mixed run: data_quality PASS + Hand PASS + Placement FAIL + dataset-level Initial_State_Distribution.
+    # Mixed run: data_quality PASS + Hand PASS + Placement SALVAGE/uniqueness FAIL + dataset-level Initial_State_Distribution.
     output = tmp_path / 'out'
     run_dir = output / '_runs' / 'r1'
     meta = {
@@ -264,7 +269,7 @@ def test_parallel_quality_and_task_value_decisions_and_report(tmp_path, monkeypa
     for aid, obj_type, obj_id, reports_list in [
         ('Structure_Check', 'episode', 'ep1', [{'edc_item': Item('本条', verdict=PASS).__dict__, 'edc_note': '通过'}]),
         ('Hand_Intervention', 'episode', 'ep1', [hand_res]),
-        ('Initial_Placement_Assessment', 'episode', 'ep1', [place_res]),
+        ('Initial_Placement_Assessment', 'episode', 'ep1', place_res),
         ('Initial_State_Distribution', 'dataset', 'ds1', [{'assessment_complete': True, 'distribution': {'score': 50.0, 'total_episodes': 1, 'categories': {}}}]),
     ]:
         d = run_dir / aid; d.mkdir()
@@ -273,7 +278,7 @@ def test_parallel_quality_and_task_value_decisions_and_report(tmp_path, monkeypa
                'result': {'reports': reports_list}, 'reason': '', 'artifacts': []}
         (d / 'records.jsonl').write_text(json.dumps(rec) + '\n')
 
-    # quality.json stays pure data_quality (keep), while parallel decisions.json excludes because Placement failed.
+    # quality.json stays pure data_quality (keep), while parallel decisions.json excludes because S19 failed.
     quality = write_quality(run_dir, ['ep1'])
     assert quality[0]['decision'] == 'keep'
     assert [r['algorithm'] for r in quality[0]['results']] == ['Structure_Check']
