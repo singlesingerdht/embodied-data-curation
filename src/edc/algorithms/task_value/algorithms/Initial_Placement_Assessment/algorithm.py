@@ -33,12 +33,15 @@ def reports(entries, notes, channel, frame_index, diversity):
     unfound = [object_text(e['field']) for e in entries if e.get('result') == '没找到']
     parts = (['位置和 SOP 不符：' + '；'.join(wrong)] if wrong else []) + \
             (['没找到、未判位置：' + '、'.join(unfound)] if unfound else []) + notes
-    s08 = 'FAIL' if wrong else 'PASS'  # 只判位置；找不到的物体不判（不做缺失检测）
+    # 只判位置；找不到的物体不判（不做缺失检测）。摆错了数据本身没坏，按实际位置改写 SOP 记录就能用，所以判可救
+    s08 = 'SALVAGE' if wrong else 'PASS'
+    remedy = ('按首帧实际位置改写这条数据的 SOP 摆放记录：' + '；'.join(
+        f"{object_text(e['field'])} 改为 {e['actual_cell']}" for e in entries if e.get('result') == '位置不符')) if wrong else ''
     checked = [e['field'] for e in entries if 'cells_off' in e]
     unresolved = [e['field'] for e in entries if 'cells_off' not in e]
     ambiguous = [f"{object_text(e['field'])}（符合描述的有 {e['matched']} 个）" for e in entries if e.get('ambiguous')]
     s19 = 'FAIL' if ambiguous else 'PASS'
-    return [{'kind': 'placement', 'sow': 'S08', 'verdict': s08, 'reason': '；'.join(parts),
+    return [{'kind': 'placement', 'sow': 'S08', 'verdict': s08, 'reason': '；'.join(parts), **({'remedy': remedy} if remedy else {}),
              'assessment_complete': bool(checked) and not unresolved,
              'coverage': {'checked_fields': checked, 'unresolved_fields': unresolved}, **common, 'objects': entries},
             {'kind': 'target_uniqueness', 'sow': 'S19', 'verdict': s19,
@@ -48,7 +51,7 @@ def reports(entries, notes, channel, frame_index, diversity):
 
 class InitialPlacement:
     spec = AlgorithmSpec(
-        id='Initial_Placement_Assessment', version='3.1.0', author='EDC', category='task_value', device='cuda',
+        id='Initial_Placement_Assessment', version='3.2.0', author='EDC', category='task_value', device='cuda',
         name='Initial placement and target uniqueness (SOP nine-grid)',
         description='首帧 RGB：SOP 写的物体是否放在指定的桌面九宫格（S08，只判位置，找不到的物体不判），符合描述的是否唯一（S19）。'
                     'Grounding DINO 找桌面/机械臂/候选，SAM2 抠桌面和机械臂，Qwen3-VL 按 SOP 描述复核候选。',
