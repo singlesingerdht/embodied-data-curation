@@ -266,6 +266,19 @@ def test_batch_html_concise_plain_causes_for_timestamp_root_cause_and_numeric():
     assert '其他每一路都拿来和头部相机对比打分，头部相机自己只看节奏、比其他路差时才计入平均…' not in html
     assert '跨通道长间隔（49 次，最大 2200 ms）' in html
     assert '左臂关节等 2 项疑似数值冻结（最长 15.1 秒）' in html
+    # 批量清单里同一条存在 >=2 项问题时，改为竖列编号列表而不是纯分号拼接
+    assert '<ol class="cause-list"><li>' in html
+
+    # 单条存在 >=2 项问题时，顶部 Summary 也用竖列编号列表逐行展示
+    single_html = page(
+        [bags[1]],
+        {'robot': 'x1pro', 'inputs': '/data/b', 'finished': '2026-12-08 13:48',
+         'seconds': 2.0, 'jobs': 1, 'profile': 'x1pro.yaml'},
+        algorithm_ids=['Check_Timestamp', 'Root_Cause', 'Numeric_Check'],
+        title='批量质检报告',
+    )
+    assert '共发现 2 项问题：' in single_html
+    assert '<ol class="summary-points"><li>' in single_html
 
 
 def test_root_cause_cross_channel_is_concise_and_periodic_comes_first():

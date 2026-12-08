@@ -336,6 +336,17 @@ def _episode_one_liner(bag, causes):
     return text
 
 
+def _episode_brief_html(bag, causes):
+    """Render concise vertical numbered list when an episode has >=2 issues, plain text otherwise."""
+    dec = bag['decision']
+    if dec in ('keep', 'failed') or len(causes) <= 1:
+        return esc(_episode_one_liner(bag, causes))
+    shown = causes[:3]
+    items_html = ''.join(f'<li>{esc(c[1])}</li>' for c in shown)
+    more = f'<div class="muted">其余 {len(causes) - len(shown)} 项见下方详情</div>' if len(causes) > len(shown) else ''
+    return f'<ol class="cause-list">{items_html}</ol>{more}'
+
+
 def _build_summary_html(bags, decisions, episode_causes, has_value):
     """Top inspector-friendly Summary section (single-episode or batch)."""
     total = len(bags)
@@ -345,19 +356,27 @@ def _build_summary_html(bags, decisions, episode_causes, has_value):
         word, tone, _ = DECISION.get(dec, (str(dec), 'na', ''))
         causes = episode_causes[0]
         one_liner = _episode_one_liner(b, causes)
-        lead = {
-            'keep': '这条数据通过全部检查，可以直接使用。',
-            'exclude': f'这条数据建议排除：{one_liner}。',
-            'salvage': f'这条数据可修复后使用：{one_liner}。',
-            'review': f'这条数据需要人工复核：{one_liner}。',
-            'unassessed': f'这条数据尚未完整评估：{one_liner}。',
-            'failed': '这条数据质检运行失败，请展开下方详情查看日志。',
-        }.get(dec, f'{word}：{one_liner}。')
         bullets = ''
-        if len(causes) > 2:
-            items_html = ''.join(f'<li>{esc(c[1])}</li>' for c in causes[:5])
-            more = f'<li class="muted">其余 {len(causes) - 5} 项见下方详情</li>' if len(causes) > 5 else ''
-            bullets = f'<ul class="summary-points">{items_html}{more}</ul>'
+        if dec not in ('keep', 'failed') and len(causes) >= 2:
+            lead = {
+                'exclude': f'这条数据建议排除，共发现 {len(causes)} 项问题：',
+                'salvage': f'这条数据可修复后使用，共发现 {len(causes)} 项问题：',
+                'review': f'这条数据需要人工复核，共发现 {len(causes)} 项问题：',
+                'unassessed': f'这条数据尚未完整评估，共发现 {len(causes)} 项问题：',
+            }.get(dec, f'{word}，共发现 {len(causes)} 项问题：')
+            shown = causes[:6]
+            items_html = ''.join(f'<li>{esc(c[1])}</li>' for c in shown)
+            more = f'<p class="muted" style="margin:4px 0 0">其余 {len(causes) - len(shown)} 项见下方详情</p>' if len(causes) > len(shown) else ''
+            bullets = f'<ol class="summary-points">{items_html}</ol>{more}'
+        else:
+            lead = {
+                'keep': '这条数据通过全部检查，可以直接使用。',
+                'exclude': f'这条数据建议排除：{one_liner}。',
+                'salvage': f'这条数据可修复后使用：{one_liner}。',
+                'review': f'这条数据需要人工复核：{one_liner}。',
+                'unassessed': f'这条数据尚未完整评估：{one_liner}。',
+                'failed': '这条数据质检运行失败，请展开下方详情查看日志。',
+            }.get(dec, f'{word}：{one_liner}。')
         layers = ''
         if has_value:
             layers = (
@@ -464,7 +483,7 @@ def page(bags, info, *, algorithm_ids=None, title='批量质检报告', extra_na
             f'<tr><th><a href="#bag{i}">{esc(b["name"])}</a></th>'
             f'<td><span class="chip {tone}">{esc(word)}</span></td>'
             f'{brief_layer}'
-            f'<td class="wrap">{esc(one_liner)}</td></tr>'
+            f'<td class="wrap">{_episode_brief_html(b, causes)}</td></tr>'
         )
 
         tds, lines = [], []
@@ -613,7 +632,8 @@ main{{max-width:1400px;margin:24px auto;padding:0 16px}}h1{{margin:0 0 4px}}h2{{
 .summary-head{{display:flex;align-items:center;gap:10px;margin-bottom:6px}}
 .summary-ep{{font-weight:600;font-size:15px}}
 .summary-lead{{margin:0;font-size:16px;font-weight:600;color:#142533}}
-.summary-layers{{margin:8px 0 0}}.summary-points{{margin:8px 0 0;padding-left:18px}}.summary-points li{{margin:2px 0}}
+.summary-layers{{margin:8px 0 0}}.summary-points{{margin:8px 0 0;padding-left:20px}}.summary-points li{{margin:4px 0;font-size:14px;color:#192d3d}}
+.cause-list{{margin:0;padding-left:18px}}.cause-list li{{margin:2px 0}}
 .summary-issues{{margin:10px 0 12px;display:flex;flex-wrap:wrap;align-items:center;gap:6px}}
 .issue-tag{{display:inline-block;background:#f1f5f8;border:1px solid #d9e2ea;border-radius:6px;padding:2px 8px;font-size:13px}}
 .cards{{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}}
