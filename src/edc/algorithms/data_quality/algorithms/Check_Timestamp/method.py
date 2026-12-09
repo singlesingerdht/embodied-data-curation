@@ -10,6 +10,13 @@ from typing import Any
 
 # ── 接入统一输出契约 (shared.format_report) ──
 from edc.algorithms.data_quality.shared.attribution import format_report
+from edc.algorithms.data_quality.shared.pause_windows import (
+    DEFAULT_BENIGN_PAUSE_MAX_MS,
+    DEFAULT_BENIGN_PAUSE_MIN_MS,
+    DEFAULT_HARD_MAX_GAP_MS,
+    detect_pause_windows,
+    find_over_limit_gaps,
+)
 
 DEFAULT_IOU_THRESHOLD = 0.95
 DEFAULT_MATCH_WINDOW_FACTOR = 0.5
@@ -36,91 +43,25 @@ DEFAULT_PAUSE_JUMP_IMAGE_FRAC = 0.26
 
 def _detect_pause_windows(ts_map: dict[str, list[float]],
                           min_channels: int = 4,
-                          min_gap_ms: float = 300.0,
-                          max_gap_ms: float = 2500.0,
+                          min_gap_ms: float = DEFAULT_BENIGN_PAUSE_MIN_MS,
+                          max_gap_ms: float = DEFAULT_BENIGN_PAUSE_MAX_MS,
                           correlation_window_ms: float = 100.0,
-                          min_channel_ratio: float = 0.5) -> list[dict[str, Any]]:
-    """检测多通道同步停顿窗口（系统级暂停，如子任务切换）
-
-    Args:
-        ts_map: 各通道的时间戳序列
-        min_channels: 同时停顿的绝对下限
-        min_gap_ms: 停顿最小时长（毫秒）
-        max_gap_ms: 停顿最大时长（毫秒），超过可能是其他问题
-        correlation_window_ms: 关联窗口，时间上相近的间隔视为同一停顿
-        min_channel_ratio: 同时停顿通道占可用通道的比例下限
-
-    Returns:
-        停顿窗口列表，每个窗口包含：
-        - start_time: 停顿开始时间（秒）
-        - end_time: 停顿结束时间（秒）
-        - affected_channels: 涉及的通道数
-        - max_gap_ms: 该窗口内的最大间隔
-    """
-    # 收集所有通道的长间隔事件
-    all_gaps = []
-    for topic, timestamps in ts_map.items():
-        if len(timestamps) < 2:
-            continue
-        dts = [(b - a) * 1000.0 for a, b in zip(timestamps, timestamps[1:])]
-        positive = [dt for dt in dts if dt > 0]
-        if not positive:
-            continue
-        med = median(positive)
-        gap_threshold = max(2.0 * med, 20.0)  # 至少是中位数的2倍或20ms
-
-        for i, dt in enumerate(dts):
-            if min_gap_ms <= dt <= max_gap_ms and dt > gap_threshold:
-                all_gaps.append({
-                    "topic": topic,
-                    "start_time": timestamps[i],
-                    "end_time": timestamps[i + 1],
-                    "gap_ms": dt,
-                    "index": i,  # 保留索引，用于后续数值数据检查
-                })
-
-    if not all_gaps:
-        return []
-
-    # 按开始时间排序
-    all_gaps.sort(key=lambda g: g["start_time"])
-
-    # 聚类：时间上相近的间隔视为同一停顿事件
-    pause_windows = []
-    i = 0
-    while i < len(all_gaps):
-        cluster = [all_gaps[i]]
-        j = i + 1
-        cluster_start = all_gaps[i]["start_time"]
-        cluster_end = all_gaps[i]["end_time"]
-
-        # 收集时间窗口内的所有间隔
-        while j < len(all_gaps):
-            gap = all_gaps[j]
-            # 如果该间隔的开始时间在当前聚类的时间范围 + 容差内，加入聚类
-            if gap["start_time"] <= cluster_end + correlation_window_ms / 1000.0:
-                cluster.append(gap)
-                cluster_end = max(cluster_end, gap["end_time"])
-                j += 1
-            else:
-                break
-
-        # 本算法独立判定系统级停顿：既要超过绝对下限，也要代表大多数可用通道。
-        affected_topics = set(g["topic"] for g in cluster)
-        active_channels = sum(len(timestamps) >= 2 for timestamps in ts_map.values())
-        required_channels = max(min_channels, math.ceil(active_channels * min_channel_ratio))
-        if len(affected_topics) >= required_channels:
-            max_gap = max(g["gap_ms"] for g in cluster)
-            pause_windows.append({
-                "start_time": cluster_start,
-                "end_time": cluster_end,
-                "affected_channels": len(affected_topics),
-                "max_gap_ms": max_gap,
-            })
-
-        i = j
-
-    return pause_windows
+                          min_channel_ratio: float = 0.5,
+                          cameras=None,
+                          declared_pause_windows: list[dict[str, Any]] | None = None,
+                          subtask_switches: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
+    """检测多通道良性停顿窗口（委托给 shared.pause_windows.detect_pause_windows）。"""
+    windows_in = declared_pause_windows if declared_pause_windows is not None else subtask_switches
+    return detect_pause_windows(
+        ts_map,
+        cameras=cameras,
+        declared_windows=windows_in,
+        min_channels=min_channels,
+        min_gap_ms=min_gap_ms,
+        max_gap_ms=max_gap_ms,
+        correlation_window_ms=correlation_window_ms,
+        min_channel_ratio=min_channel_ratio,
+    )["benign_windows"]
 
 
 
@@ -388,6 +329,9 @@ def _pause_boundary_image_jumps(cameras, frames_at,
         gidx = [int(i) for i in np.where(dts > max(2.0 * med, 0.2))[0]]
         if not gidx:
             continue
+        if frames_at is None:
+            result["unchecked_channels"].append({"channel": name, "reason": "未提供帧读取接口（frames_at 不可用）"})
+            continue
         try:
             frames = frames_at(name, gidx + [i + 1 for i in gidx])
         except Exception as exc:
@@ -435,6 +379,22 @@ def _pause_image_jump_reasons(boundary: dict[str, Any]) -> list[str]:
             "空档期间画面未被记录、前后画面跳变，判不合格"]
 
 
+def _pause_image_unchecked_reasons(boundary: dict[str, Any]) -> list[str]:
+    """存在相机空档但未能完成画面跳帧检查时的显式提示，避免静默判通过。"""
+    unchecked = boundary.get("unchecked_channels") or []
+    if not unchecked:
+        return []
+    seen = []
+    for row in unchecked:
+        ch = row.get("channel") or ""
+        why = row.get("reason") or "帧解码不可用"
+        item = f"{ch}：{why}" if ch else why
+        if item not in seen:
+            seen.append(item)
+    detail = "；".join(seen[:3]) + (f"（共 {len(seen)} 处）" if len(seen) > 3 else "")
+    return [f"画面跳帧未完成检查（{detail}），需人工复核"]
+
+
 
 @dataclass
 class RawStream:
@@ -463,9 +423,12 @@ def period_ms(timestamps: list[float]) -> float | None:
     if len(timestamps) < 2:
         return None
     deltas = [current - previous for previous, current in zip(timestamps, timestamps[1:])]
-    if any(delta <= 0 for delta in deltas):
+    if any(delta < 0 for delta in deltas):
         return None
-    return median(deltas) * 1000.0
+    positive = [delta for delta in deltas if delta > 0]
+    if not positive:
+        return None
+    return median(positive) * 1000.0
 
 
 def window_iou(reference: list[float], target: list[float]) -> float:
@@ -736,6 +699,8 @@ def attribution_for_topic(kind: str, metrics: dict[str, Any], args: argparse.Nam
         labels.append("\u52a8\u4f5c\u6d41\u5c40\u90e8\u4e2d\u65ad")
     if kind == "camera" and metrics["long_gap_ratio"] > args.long_gap_ratio_warning:
         labels.append("\u76f8\u673a\u6d41\u6389\u5e27")
+    if metrics.get("duplicate_count", 0) > 0:
+        labels.append("存在重复时间戳")
     if not labels:
         labels.append("\u6b63\u5e38")
     return labels
@@ -866,6 +831,8 @@ def score_topic(reference: RawStream, target: RawStream, args: argparse.Namespac
             f"\u6f02\u79fb\u901f\u7387\u4e3a {drift['drift_rate_ms_per_min']:+.3f} ms/min，"
             f"\u603b\u6f02\u79fb\u65f6\u95f4\u4e3a {drift['drift_span_ms']:+.3f} ms"
         )
+    if dt.get("duplicate_count", 0) > 0:
+        reasons.append(f"存在 {dt['duplicate_count']} 次重复时间戳（节奏分记 0）")
     if dt.get("dt_cv", 0) > args.dt_cv_no_penalty:
         reasons.append(f"target dt CV \u4e3a {dt['dt_cv']:.1%}")
     if dt.get("long_gap_ratio", 0) > args.long_gap_ratio_warning:
@@ -1023,14 +990,43 @@ def _emit_module(score: float, passed: bool, sub_indicators: list,
     report["reasons"] = reasons
     return report
 
+def _over_limit_gap_reasons(
+    over_limit_gaps: list[dict[str, Any]],
+    exceeded_windows: list[dict[str, Any]],
+    max_gap_ms: float = DEFAULT_HARD_MAX_GAP_MS,
+    pause_source: str = "fallback_silence",
+) -> list[str]:
+    """任意传感器实际断流超过上限（含声明停顿区间超限）的显式不合格原因。"""
+    if not over_limit_gaps:
+        return []
+    limit_s = max_gap_ms / 1000.0
+    worst = over_limit_gaps[0]
+    worst_s = worst["gap_ms"] / 1000.0
+    if exceeded_windows:
+        kind = "含声明停顿/切换区间超限" if pause_source == "declared_windows" else "含全机同步停顿超限"
+        return [
+            f"停顿/断流超过 {limit_s:g} 秒上限（{kind}，实际最长断流 {worst_s:.2f} 秒，"
+            f"共 {len(over_limit_gaps)} 处超限），判不合格"
+        ]
+    return [
+        f"通道断流超过 {limit_s:g} 秒上限（最长 {worst_s:.2f} 秒，如 {worst['topic']}，"
+        f"共 {len(over_limit_gaps)} 处超限），判不合格"
+    ]
+
+
 def assess(ts_map: dict, cameras, fmt: str = '', available: str = '', weights: dict = None,
            frames_at=None, pause_jump_image_frac: float = None,
-           pause_jump_threshold_m: float = None) -> dict:
+           pause_jump_threshold_m: float = None,
+           declared_pause_windows: list[dict[str, Any]] | None = None,
+           subtask_switches: list[dict[str, Any]] | None = None,
+           max_pause_ms: float = DEFAULT_HARD_MAX_GAP_MS) -> dict:
     """各路时间轴 {topic: [秒]}（已去掉生成的时间和 metadata 通道）→ 时间戳对齐报告。
     cameras：哪些 topic 是相机（参考从相机里选）；fmt、available：不能评估时写进说明的数据格式和可用内容。"""
     if pause_jump_image_frac is not None:
         if not math.isfinite(pause_jump_image_frac) or not 0 < pause_jump_image_frac <= 1:
             raise ValueError('pause_jump_image_frac must be in (0, 1]')
+    if not math.isfinite(max_pause_ms) or max_pause_ms <= 0:
+        raise ValueError('max_pause_ms must be a positive finite number')
     args = argparse.Namespace(
         iou_threshold=DEFAULT_IOU_THRESHOLD,
         match_window_factor=DEFAULT_MATCH_WINDOW_FACTOR,
@@ -1067,7 +1063,12 @@ def assess(ts_map: dict, cameras, fmt: str = '', available: str = '', weights: d
         exc = IRNotProvided("可用参考 topic (camera)", fmt, available)
         return make_ir_report("时间戳对齐质量", "check_timestamp", exc)
 
-    pause_windows = _detect_pause_windows(ts_map)
+    windows_in = declared_pause_windows if declared_pause_windows is not None else subtask_switches
+    pause_info = detect_pause_windows(
+        ts_map, cameras=cameras, declared_windows=windows_in, max_gap_ms=max_pause_ms)
+    pause_windows = pause_info["benign_windows"]
+    exceeded_windows = pause_info["exceeded_windows"]
+    over_limit_gaps = find_over_limit_gaps(ts_map, max_gap_ms=max_pause_ms)
     try:
         boundary_jumps = _pause_boundary_image_jumps(
             cameras, frames_at, ts_map, threshold_frac=pause_jump_image_frac)
@@ -1113,20 +1114,29 @@ def assess(ts_map: dict, cameras, fmt: str = '', available: str = '', weights: d
             attr = "；".join(r.get("attribution", [])) or "未归因"
             reasons.append(f"topic {r['topic']}：score={float(r.get('score', 0.0) or 0.0):.3f}，{attr}")
     jump_reasons = _pause_image_jump_reasons(boundary_jumps)
-    if jump_reasons:
+    over_limit_reasons = _over_limit_gap_reasons(
+        over_limit_gaps, exceeded_windows, max_pause_ms, pause_source=pause_info["source"])
+    unchecked_reasons = [] if jump_reasons else _pause_image_unchecked_reasons(boundary_jumps)
+    if jump_reasons or over_limit_reasons:
         bag_score, passed = 0.0, False
     report = _emit_module(
         score=bag_score, passed=passed, sub_indicators=topic_subs,
-        reasons=jump_reasons + reasons,
+        reasons=jump_reasons + over_limit_reasons + unchecked_reasons + reasons,
         threshold_profile={
             "reference_topic": reference.topic,
             "aggregate": "mean(topic_scores), reference only when below the others' mean",
             "pass_threshold": DEFAULT_PASS_THRESHOLD,
             "review_threshold": DEFAULT_REVIEW_THRESHOLD,
+            "hard_max_gap_ms": max_pause_ms,
+            "pause_window_source": pause_info["source"],
             "benign_pause_windows": pause_windows,
+            "exceeded_pause_windows": exceeded_windows,
             "pause_boundary_jumps": boundary_jumps,
         },
         threshold=DEFAULT_PASS_THRESHOLD,
     )
+    if unchecked_reasons and report.get("verdict") == "ACCEPTABLE":
+        report["verdict"] = "NEEDS_REVIEW"
     report["pause_boundary_jumps"] = boundary_jumps
+    report["over_limit_gaps"] = over_limit_gaps
     return report

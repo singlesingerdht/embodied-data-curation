@@ -75,21 +75,54 @@ def _format_single_gaps(rc, labels):
 
 def _format_cross_channel(rc, has_periodic):
     correlated = rc.get('correlated_gaps') or []
+    over = rc.get('over_limit_gaps') or []
+    limit_ms = float(rc.get('hard_max_gap_ms') or 3000.0)
+    limit_s = limit_ms / 1000.0
+    exceeded = rc.get('exceeded_pause_windows') or []
+    non_benign = rc.get('non_benign_correlated_gaps') or []
+
+    pause_source = rc.get('pause_window_source')
+    if over and (any(e.get('max_gap_ms', 0.0) > limit_ms for e in correlated) or not (rc.get('single_gaps') or {})):
+        worst_ms = max(g.get('gap_ms', 0.0) for g in over)
+        if exceeded:
+            kind = '含声明停顿/切换超限' if pause_source == 'declared_windows' else '含全机停顿超限'
+        else:
+            kind = '跨通道断流超限'
+        focus = [e for e in correlated if e.get('max_gap_ms', 0.0) > limit_ms] or non_benign or correlated
+        start = _infer_start(rc)
+        if focus:
+            spans = stall_spans(focus, start, limit=3)
+            return f"停顿/断流超过 {limit_s:g} 秒上限（{kind}，最长 {_fmt_gap_ms(worst_ms)}），判不合格；发生于：{'、'.join(spans)}"
+        return f"停顿/断流超过 {limit_s:g} 秒上限（{kind}，最长 {_fmt_gap_ms(worst_ms)}），判不合格"
+
     if not correlated:
         return ''
     n_events = len(correlated)
     if not rc.get('correlated_is_real_hole'):
         return f'多路关联时间间隔异常（共 {n_events} 次，不能据此排除丢帧）'
-    largest = max(e.get('max_gap_ms', 0.0) for e in correlated)
     benign = bool(rc.get('has_benign_pauses'))
+    focus = correlated if benign else (non_benign or correlated)
+    largest = max(e.get('max_gap_ms', 0.0) for e in focus)
     if has_periodic and benign:
         return f'另检测到 {n_events} 次多路同步长间隔（最大 {_fmt_gap_ms(largest)}，已识别为系统级暂停并降权）'
-    merged = _merged_stall_spans(correlated)
+    merged = _merged_stall_spans(focus)
     start = _infer_start(rc)
-    spans = stall_spans(correlated, start, limit=3)
+    spans = stall_spans(focus, start, limit=3)
     n_spans = len(merged)
-    count_txt = f'共 {n_events} 次/{n_spans} 段' if n_spans != n_events else f'共 {n_events} 次'
-    status = '已识别为系统级暂停（如子任务切换）并降权' if benign else '原因待确认（可能是整机卡顿或丢帧）'
+    n_focus = len(focus)
+    count_txt = f'共 {n_focus} 次/{n_spans} 段' if n_spans != n_focus else f'共 {n_focus} 次'
+    if benign:
+        status = (
+            '已识别为系统级暂停（声明停顿/切换区间）并降权'
+            if pause_source == 'declared_windows'
+            else '已识别为系统级暂停并降权'
+        )
+    else:
+        status = (
+            '落在声明停顿/切换区间之外（可能为运行中卡顿或丢帧），需复核'
+            if pause_source == 'declared_windows'
+            else '非良性系统停顿（可能为运行中卡顿或丢帧），需复核'
+        )
     span_prefix = f'最长 {len(spans)} 处：' if n_spans > len(spans) else '发生于：'
     return f"跨通道长间隔（{count_txt}，最大 {_fmt_gap_ms(largest)}），{status}；{span_prefix}{'、'.join(spans)}"
 
@@ -148,6 +181,13 @@ def note(reports, items, labels, common):
             ):
                 merged[ch] = pattern
     if not merged:
+        over_rc = next(((r.get('root_cause') or {}) for r in reports
+                        if (r.get('root_cause') or {}).get('over_limit_gaps')), None)
+        if over_rc:
+            over = over_rc['over_limit_gaps']
+            limit_s = float(over_rc.get('hard_max_gap_ms') or 3000.0) / 1000.0
+            max_s = max(g.get('gap_ms', 0.0) for g in over) / 1000.0
+            return '；'.join(filter(None, [f'停顿/断流超 {limit_s:g} 秒（最长 {max_s:.1f} 秒）', common]))
         return common
     ordered = sorted(
         merged.items(),

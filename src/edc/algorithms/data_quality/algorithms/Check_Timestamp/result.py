@@ -19,6 +19,20 @@ def explain(report, labels):
         thr = report['pause_boundary_jumps'].get('threshold_frac') or 0.26
         return (f'子任务切换跳帧：{listed}{more}。超过 {thr:.2f} 判定阈值，'
                 '空档期间画面没录上、前后画面突然跳一下，判不合格')
+    over = report.get('over_limit_gaps') or []
+    if over:
+        tp = report.get('threshold_profile') or {}
+        limit_s = (tp.get('hard_max_gap_ms') or 3000.0) / 1000.0
+        exceeded = tp.get('exceeded_pause_windows') or []
+        worst = over[0]
+        when = clock_time(worst['start_time'])
+        ch_label = labels.get(worst.get('topic'), worst.get('topic', ''))
+        if exceeded:
+            win_kind = "声明停顿/切换区间" if tp.get('pause_window_source') == 'declared_windows' else "全机同步停顿"
+            return (f"停顿/断流超过 {limit_s:g} 秒上限：{when} 处{win_kind}实际中断 "
+                    f"{worst['gap_ms'] / 1000.0:.2f} 秒（共 {len(over)} 处超限），超过硬上限判不合格")
+        return (f"断流超过 {limit_s:g} 秒上限：{when} 处 {ch_label} 中断 "
+                f"{worst['gap_ms'] / 1000.0:.2f} 秒（共 {len(over)} 处超限），判不合格")
     if report.get('shared_row_intervals'):
         rows = report['shared_row_intervals']
         gaps = [e for e in rows['events'] if e['type'] == 'gap']
@@ -43,9 +57,18 @@ def explain(report, labels):
     ref = labels.get(reference, reference) if reference else '对照相机'
     head = (f'其他每一路都拿来和{ref}对比打分，{ref}自己只看节奏、比其他路差时才计入平均，{mean.group(1)} 路平均 {float(mean.group(2)):.1f} 分（{_PASS:g} 分及以上通过，{_REVIEW:g}–{_PASS:g} 复核，{_REVIEW:g} 以下排除）。'
             if mean else '')
+    unchecked = (report.get('pause_boundary_jumps') or {}).get('unchecked_channels') or []
+    unchecked_text = ''
+    if unchecked:
+        ch_list = '、'.join(dict.fromkeys(labels.get(row.get('channel'), row.get('channel', '')) for row in unchecked))
+        first_why = unchecked[0].get('reason') or '帧解码不可用'
+        unchecked_text = f'画面跳帧未完成检查（{ch_list}：{first_why}），需人工复核'
     if topics:
-        return head + '分数最低的：' + ''.join(sentence(report, name, score, reference or '对照相机', why, labels)
+        prefix = f'{unchecked_text}；' if unchecked_text else ''
+        return prefix + head + '分数最低的：' + ''.join(sentence(report, name, score, reference or '对照相机', why, labels)
                                           for score, name, why in topics[:2])
+    if unchecked_text:
+        return unchecked_text + (f'。{head}' if head else '')
     return head + '没有单独点名出问题的话题' if head else ''
 
 
@@ -124,4 +147,14 @@ def note(reports, items, labels, common):
                   if (r.get('pause_boundary_jumps') or {}).get('jumps')), None)
     if jumps:
         return '；'.join(filter(None, [f'子任务切换跳帧 {len(jumps)} 处', common]))
+    over_rep = next((r for r in reports if r.get('over_limit_gaps')), None)
+    if over_rep:
+        over = over_rep['over_limit_gaps']
+        limit_s = float((over_rep.get('threshold_profile') or {}).get('hard_max_gap_ms') or 3000.0) / 1000.0
+        max_s = max(g.get('gap_ms', 0.0) for g in over) / 1000.0
+        return '；'.join(filter(None, [f'停顿/断流超 {limit_s:g} 秒（最长 {max_s:.1f} 秒）', common]))
+    unchecked = next((r['pause_boundary_jumps']['unchecked_channels'] for r in reports
+                      if (r.get('pause_boundary_jumps') or {}).get('unchecked_channels')), None)
+    if unchecked:
+        return '；'.join(filter(None, ['画面跳帧未检查，需复核', common]))
     return common

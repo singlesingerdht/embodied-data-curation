@@ -21,10 +21,12 @@ from .common import CardError, Builder, edc_command, indices, number
 from .sensors import add_cameras, add_imu, add_other
 from .urdf import urdf_chain, urdf_route
 
-__all__ = ['CardError', 'card_digest', 'compile_card', 'edc_command', 'indices', 'is_card', 'number', 'urdf_chain', 'urdf_route']
+__all__ = ['CardError', 'card_digest', 'compile_card', 'edc_command', 'indices', 'is_card', 'normalize_pause_markers', 'number', 'urdf_chain', 'urdf_route']
 TOP_KEYS = {'robot', 'data', 'arms', 'cameras', 'imu', 'other', 'checks'}
 ROBOT_KEYS = {'name', 'confirmed_by', 'signature', 'version'}
-DATA_KEYS = {'time', 'time_note', 'min_duration_s', 'video_frame_time', 'episode_group'}
+DATA_KEYS = {'time', 'time_note', 'min_duration_s', 'video_frame_time', 'episode_group', 'pause_markers'}
+PAUSE_MARKER_KEYS = {'source', 'field', 'format', 'separator', 'ignore'}
+PAUSE_MARKER_FORMATS = {'suffix_01'}
 _ENV_REF = re.compile(r'\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}')
 _MODEL_PLACEHOLDER = '/path/to/models/'
 
@@ -134,6 +136,39 @@ def compile_card(card, base=None):
     return profile, params, build.names
 
 
+def normalize_pause_markers(spec):
+    """校验并规范化可选的 data.pause_markers 配置（通用停顿/分段事件标记声明）。"""
+    if not isinstance(spec, dict):
+        raise CardError('data.pause_markers 必须是映射，如 {source: /topic, format: suffix_01}')
+    unknown = set(spec) - PAUSE_MARKER_KEYS
+    if unknown:
+        raise CardError(f'data.pause_markers 里不认识的项：{", ".join(sorted(unknown))}（可用：{", ".join(sorted(PAUSE_MARKER_KEYS))}）')
+    source = spec.get('source')
+    if not isinstance(source, str) or not source.strip():
+        raise CardError('data.pause_markers.source 必填且为非空字符串')
+    fmt = spec.get('format')
+    if fmt not in PAUSE_MARKER_FORMATS:
+        raise CardError(f'data.pause_markers.format 不支持：{fmt!r}（可用：{", ".join(sorted(PAUSE_MARKER_FORMATS))}）')
+    field = spec.get('field', 'data')
+    if not isinstance(field, str) or not field.strip():
+        raise CardError('data.pause_markers.field 必须为非空字符串')
+    separator = spec.get('separator')
+    if separator is not None and (not isinstance(separator, str) or not separator):
+        raise CardError('data.pause_markers.separator 必须为非空字符串或省略')
+    ignore = spec.get('ignore', [])
+    if not isinstance(ignore, list) or any(not isinstance(item, str) or not item.strip() for item in ignore):
+        raise CardError('data.pause_markers.ignore 必须为非空字符串列表')
+    normalized = {
+        'source': source.strip(),
+        'field': field.strip(),
+        'format': fmt,
+        'ignore': [item.strip() for item in ignore],
+    }
+    if separator is not None:
+        normalized['separator'] = separator
+    return normalized
+
+
 def add_data(profile, data):
     time = data.get('time')
     profile['time_declared'] = time is not None or data.get('time_note') is not None
@@ -154,6 +189,8 @@ def add_data(profile, data):
         if data['video_frame_time'] != 'rows':
             raise CardError('data.video_frame_time 只能写 rows（第 i 帧视频对应第 i 行数据）')
         profile['video_frame_time'] = 'rows'
+    if data.get('pause_markers') is not None:
+        profile['pause_markers'] = normalize_pause_markers(data['pause_markers'])
 
 
 def add_numeric(build, numeric):

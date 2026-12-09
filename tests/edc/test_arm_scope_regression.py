@@ -108,3 +108,103 @@ def test_unmapped_shared_field_does_not_cross_arm_scope():
     assert scope['scope']['channels'] == ['left']
     assert scope['scope']['missing_ownership'] == ['state']
     assert not scope['complete']
+
+
+def test_declared_other_source_unified_across_timing_dedup_and_numeric():
+    from types import SimpleNamespace
+    from edc.data.ir.dataset import Channel
+    from edc.robots.scope import instances
+    from edc.algorithms.data_quality.shared.clock import derived_copies
+    from edc.algorithms.data_quality.algorithms.Dedup_Check.algorithm import dedup_inputs
+
+    profile, _, _ = compile_card({
+        'robot': {'name': 'dual', 'confirmed_by': 'test'},
+        'arms': {
+            'left': {'joints': {'source': '/left_arm/joint_states', 'field': 'position', 'index': '0-1', 'unit': 'rad'}},
+            'right': {'joints': {'source': '/right_arm/joint_states', 'field': 'position', 'index': '0-1', 'unit': 'rad'}},
+        },
+        'cameras': {'head': {'source': '/camera_head/rgb', 'mount': 'head'}},
+        'other': [
+            {'source': '/head/joint_states', 'field': 'position', 'label': '头部关节', 'unit': 'unknown'},
+            {'source': '/lift/joint_states', 'field': 'position', 'label': '升降机构', 'unit': 'unknown'},
+        ],
+    })
+    ts_cam = [1000.0 + i * (1.0 / 30.0) for i in range(60)]
+    ts_arm = [1000.0 + i * 0.01 for i in range(200)]
+    ts_head = [1000.0 + i * 0.02 for i in range(100)]
+    ts_head[20] = ts_head[19]  # duplicate header timestamp on /head/joint_states
+    ts_lift = [1000.0 + i * 0.02 for i in range(100)]
+
+    def mk(name, modality, fields, ts, **kw):
+        return Channel(name, modality, fields, len(ts), 'bag.mcap',
+                       timestamps=ts, time_source='acquisition', clock='dual_clock', **kw)
+
+    channels = {
+        '/camera_head/rgb': mk('/camera_head/rgb', 'rgb', [], ts_cam, image_available=True, robot_part='head'),
+        '/left_arm/joint_states': mk('/left_arm/joint_states', 'other', ['position'], ts_arm, value_available=True, robot_part='left'),
+        '/right_arm/joint_states': mk('/right_arm/joint_states', 'other', ['position'], ts_arm, value_available=True, robot_part='right'),
+        'joint/arm/left/feedback': mk('joint/arm/left/feedback', 'joint_space', ['position'], ts_arm, value_available=True,
+                                      robot_part='left', source_kind='feedback',
+                                      selection={'channel': '/left_arm/joint_states', 'field': 'position', 'indices': [0, 1]}),
+        'joint/arm/right/feedback': mk('joint/arm/right/feedback', 'joint_space', ['position'], ts_arm, value_available=True,
+                                       robot_part='right', source_kind='feedback',
+                                       selection={'channel': '/right_arm/joint_states', 'field': 'position', 'indices': [0, 1]}),
+        '/head/joint_states': mk('/head/joint_states', 'other', ['position'], ts_head, value_available=True),
+        '/lift/joint_states': mk('/lift/joint_states', 'other', ['position'], ts_lift, value_available=True),
+        'other/0': mk('other/0', 'other', ['value'], ts_head, value_available=True,
+                      selection={'channel': '/head/joint_states', 'fields': {'value': 'position'}}),
+        'other/1': mk('other/1', 'other', ['value'], ts_lift, value_available=True,
+                      selection={'channel': '/lift/joint_states', 'fields': {'value': 'position'}}),
+    }
+    raw_map = {
+        name: SimpleNamespace(
+            modality=c.modality,
+            time_source='acquisition',
+            container_timestamps_ns=None if c.selection else [int(t * 1e9) for t in c.timestamps],
+            acquisition_timestamps_ns=[int(t * 1e9) for t in c.timestamps],
+            seqs=None,
+        )
+        for name, c in channels.items()
+    }
+    ep = SimpleNamespace(profile=profile, channels=channels, raw=raw_map.get, format='mcap')
+
+    # 1. Non-numeric mode ('channels'): keeps /head/joint_states and /lift/joint_states with complete scope.
+    ch_inst = instances(ep, {}, 'channels')[0]
+    assert ch_inst['complete'] is True
+    assert ch_inst['scope']['missing_ownership'] == []
+    assert ch_inst['scope']['excluded_inputs'] == []
+    assert '/head/joint_states' in ch_inst['scope']['shared_channels']
+    assert '/lift/joint_states' in ch_inst['scope']['shared_channels']
+
+    # derived_copies drops other/0 and other/1 once their raw sources are retained.
+    dropped = derived_copies(ep)
+    assert 'other/0' in dropped and 'other/1' in dropped
+    assert '/head/joint_states' not in dropped and '/lift/joint_states' not in dropped
+
+    # Dedup_Check inspects /head/joint_states and /lift/joint_states (not other/0 or other/1).
+    dedup_names = {name for name, _ in dedup_inputs(ep)}
+    assert {'/head/joint_states', '/lift/joint_states'} <= dedup_names
+    assert 'other/0' not in dedup_names and 'other/1' not in dedup_names
+
+    # 2. Numeric mode: keeps other/0 and other/1, excludes raw sources as covered_by_derived_fields (no double check).
+    num_inst = instances(ep, {}, 'numeric')[0]
+    assert num_inst['complete'] is True
+    assert 'other/0' in num_inst['scope']['channels'] and 'other/1' in num_inst['scope']['channels']
+    assert '/head/joint_states' not in num_inst['scope']['channels']
+    assert '/lift/joint_states' not in num_inst['scope']['channels']
+    reasons_by_ch = {x['channel']: x['reason'] for x in num_inst['scope']['excluded_inputs']}
+    assert reasons_by_ch['/head/joint_states'] == 'covered_by_derived_fields'
+    assert reasons_by_ch['/lift/joint_states'] == 'covered_by_derived_fields'
+
+    # 3. Uncovered extra numeric field on raw source is still flagged in numeric mode,
+    #    and truly unowned raw channels remain flagged in both channels and numeric modes.
+    extra_channels = dict(channels)
+    extra_channels['/head/joint_states'] = mk('/head/joint_states', 'other', ['position', 'extra'], ts_head, value_available=True)
+    extra_channels['stray_raw'] = mk('stray_raw', 'other', ['value'], ts_lift, value_available=True)
+    ep_extra = SimpleNamespace(profile=profile, channels=extra_channels, raw=raw_map.get, format='mcap')
+    num_extra = instances(ep_extra, {}, 'numeric')[0]
+    assert not num_extra['complete']
+    assert set(num_extra['scope']['missing_ownership']) == {'/head/joint_states', 'stray_raw'}
+    ch_extra = instances(ep_extra, {}, 'channels')[0]
+    assert not ch_extra['complete']
+    assert ch_extra['scope']['missing_ownership'] == ['stray_raw']

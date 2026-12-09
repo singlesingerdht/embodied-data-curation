@@ -90,7 +90,8 @@ class Episode:
                 from edc.data.readers.structured import open_structured
                 reader, info = open_structured(self)
             else:
-                reader = base.DataReader.create(str(self.path))
+                reader_hints = {"pause_markers": self.profile["pause_markers"]} if self.profile.get("pause_markers") else None
+                reader = base.DataReader.create(str(self.path), hints=reader_hints)
                 info = reader.open(str(self.path))
             from edc.robots.mapping import add_selected_topics
             add_selected_topics(info, self.profile)
@@ -218,6 +219,8 @@ class Episode:
             from edc.algorithms.channel_names import validate_channel_index
             validate_channel_index(channels, self.profile.get('channel_registry'))
             info.extra["edc_profile"] = self.profile
+            if "declared_pause_windows" in info.extra and "declared_pause_windows" not in self.metadata:
+                self.metadata["declared_pause_windows"] = copy.deepcopy(info.extra["declared_pause_windows"])
             self._reader, self._info, self.channels = reader, info, channels
             if self.selector.get('edc_channels') is not None:
                 from edc.algorithms.channel_names import resolve_channel_parameters

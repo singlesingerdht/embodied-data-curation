@@ -4,9 +4,15 @@
 robot:
   name: x1pro_mcap
   confirmed_by: zhangjiayan
-  signature: 8cf6c254f449b09f
+  signature: cab1d8c8e6b551b5
 
-# ROS 消息自带 header 时间，data 不用写
+# ROS 消息自带 header 时间；仅声明可选的分段/停顿标记话题（无有效标记或仅 drop 时自动走兜底路径）
+data:
+  pause_markers:
+    source: /distribute_data
+    format: suffix_01
+    separator: "|"
+    ignore: [drop]
 
 arms:
   left:

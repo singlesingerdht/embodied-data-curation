@@ -1,6 +1,7 @@
 """时间戳对齐：框架怎么调用这项检查（时钟平移、评分标准在这里，检查方法在 method.py）。"""
 from edc.algorithms.data_quality.adapters.cpu import BuiltinAlgorithm, capabilities
 from edc.algorithms.data_quality.shared.clock import clock_diagnosis, clock_shift, derived_copies, shift_note
+from edc.algorithms.data_quality.shared.pause_windows import align_declared_pause_windows
 from edc.algorithms.data_quality.shared.timing_scope import available_summary, recorded_timelines
 
 
@@ -80,15 +81,22 @@ class timestamp_scoring:
             setattr(self.module, name, value)
 
 
-def alignment(ep, module, shift=None, drop=(), **params):
+def alignment(ep, module, shift=None, drop=(), diagnosis=None, **params):
     """跨路对齐：取各路时间轴（先平移时钟、去掉派生副本）交给 method.assess，再记下哪些通道参与、哪些没参与。"""
     ts_map, excluded, unavailable = recorded_timelines(ep, shift, drop)
     if unavailable:
         from edc.data.readers.base import make_ir_report
         return make_ir_report('时间戳对齐质量', 'check_timestamp', unavailable)
     cameras = {n for n in ts_map if getattr(ep.raw(n), 'modality', None) in {'image', 'rgb'}}
+    meta = getattr(ep, 'metadata', None) or {}
+    raw_windows = meta.get('declared_pause_windows') if 'declared_pause_windows' in meta else meta.get('subtask_switches')
+    declared_pause_windows = align_declared_pause_windows(raw_windows, diagnosis)
+    max_pause_s = params.pop('max_pause_s', None)
+    if max_pause_s is not None:
+        params['max_pause_ms'] = float(max_pause_s) * 1000.0
     result = module.assess(ts_map, cameras, ep.format, available_summary(ep),
-                           frames_at=getattr(ep, "frames_at", None), **params)
+                           frames_at=getattr(ep, "frames_at", None),
+                           declared_pause_windows=declared_pause_windows, **params)
     result['excluded_topics'] = excluded
     if excluded:
         result.setdefault('reasons', []).append(
@@ -111,7 +119,9 @@ class Algorithm(BuiltinAlgorithm):
         'pause_jump_threshold_m': {'type': 'number', 'exclusiveMinimum': 0, 'default': 0.03,
             'description': '已弃用的末端位移阈值；兼容读取，图像检查使用 pause_jump_image_frac'},
         'pause_jump_image_frac': {'type': 'number', 'exclusiveMinimum': 0, 'maximum': 1, 'default': 0.26,
-            'description': '相机空档前后两帧在 160×120 灰度图中差值超过 25 的像素占比；超过此阈值判画面跳变'}}
+            'description': '相机空档前后两帧在 160×120 灰度图中差值超过 25 的像素占比；超过此阈值判画面跳变'},
+        'max_pause_s': {'type': 'number', 'exclusiveMinimum': 0, 'default': 3.0,
+            'description': '允许的最长停顿/断流上限（秒），超过此上限（含声明停顿区间超限）直接判不合格；默认 3.0 秒'}}
 
     def available(self, episode, params):
         if 'multi_timestamps' not in capabilities(episode) or not any(
@@ -155,7 +165,7 @@ class Algorithm(BuiltinAlgorithm):
         scoring = timestamp_standard(ep)  # 所有机型统一的评分标准，yaml 里不写
         drop = derived_copies(ep)
         with timestamp_scoring(module, scoring):
-            result = alignment(ep, module, shift, drop, **params)
+            result = alignment(ep, module, shift, drop, diagnosis=diagnosis, **params)
         result['cadence'] = cadence
         result['clock_diagnosis'] = diagnosis
         if scoring:

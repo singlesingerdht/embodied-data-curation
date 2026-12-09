@@ -30,6 +30,9 @@ def load_profile(value=None, *, base=None):
                 or not modalities or any(m not in {"rgb", "depth", "infrared"} for m in modalities)
                 or len(modalities) != len(set(modalities))):
             raise ValueError(f"Invalid camera_requirements: {sensor}")
+    if profile.get("pause_markers") is not None:
+        from edc.robots.card import normalize_pause_markers
+        profile["pause_markers"] = normalize_pause_markers(profile["pause_markers"])
     from edc.algorithms.data_quality.algorithms.Numeric_Check.review import numeric_review
     numeric_review(profile)  # Validate editable thresholds and confirmation structure.
     for name, channel in profile.get("channels", {}).items():
