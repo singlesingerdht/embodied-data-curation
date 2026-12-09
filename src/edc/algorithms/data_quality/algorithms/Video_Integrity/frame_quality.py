@@ -4,18 +4,20 @@
   - 黑屏: 亮度均值<5 且暗像素占比>0.5
   - 白屏: 亮度均值>250 且亮像素占比>0.5
   - 花屏: 块边界差 BBD>1.8 且平均梯度>15，或强梯度占比>0.3 且平均梯度>20
-  - 冻结: xxhash 整帧哈希，连续相同>=30 帧
+  - 冻结: 灰度平均差容差（前帧与段起点），连续跨度>=15 帧
   - 遮挡: 积分图网格平坦占比 + 时序突变／持续静止
   - 模糊: Laplacian 方差，相对中位数骤降或绝对值过低
   - 过曝: 均值>200 且标准差>60
   - 欠曝: 均值在 (5, 50) 之间且标准差>15
   - 偏色: RGB 三通道均值差>100
 
-本身默认逐帧扫描；视频完整性调用时默认每 5 帧抽 1 帧（sample_step）、宽高各缩小 4 倍（downscale）。
+默认逐帧扫描；视频完整性调用时宽高各缩小 4 倍（downscale）。
 """
 import cv2
 import numpy as np
 import xxhash
+import math
+from .parameters import FREEZE_DEFAULTS
 
 
 class FrameQualityDetector:
@@ -31,7 +33,7 @@ class FrameQualityDetector:
                  strong_grad_threshold: float = 40.0,
                  strong_grad_frac: float = 0.3,
                  strong_grad_mean: float = 20.0,
-                 freeze_min_frames: int = 30,
+                 freeze_min_frames: int = FREEZE_DEFAULTS['freeze_min_frames'],
                  # 遮挡
                  occlusion_flat_sigma: float = 5.0,
                  occlusion_high_texture_flat_ratio: float = 0.3,
@@ -55,7 +57,14 @@ overexpo_mean: float = 200.0,
                   melt_ratio: float = 0.3,
                   # 性能: 降采样(步长切片, 保留高频细节, 阈值可沿用) + 帧采样
                   downscale: int = 1,
-                  sample_step: int = 1):
+                  sample_step: int = 1,
+                  freeze_diff_max: float = FREEZE_DEFAULTS['freeze_diff_max']):
+        if type(freeze_min_frames) is not int or freeze_min_frames < 2:
+            raise ValueError('freeze_min_frames must be an integer >= 2')
+        if (isinstance(freeze_diff_max, bool) or not isinstance(freeze_diff_max, (int, float))
+                or not math.isfinite(freeze_diff_max) or not 0 <= freeze_diff_max <= 255):
+            raise ValueError('freeze_diff_max must be finite and between 0 and 255')
+        self.freeze_diff_max = float(freeze_diff_max)
         self.black_mean = black_mean
         self.dark_level = dark_level
         self.dark_ratio = dark_ratio
@@ -122,6 +131,7 @@ overexpo_mean: float = 200.0,
         freeze_segments = []
         freeze_start = None
         freeze_count = 0
+        freeze_anchor = None
         prev_hash = None
         prev_gray = None
         flat_history = []   # 只存 flat_ratio 标量 (原实现存整帧图, 长视频会占数 GB 内存)
@@ -131,8 +141,8 @@ overexpo_mean: float = 200.0,
         processed = 0        # 实际分析(采样后)的帧数
         last_sampled_idx = None
 
-        # 帧采样下的冻结阈值换算: 真实 freeze_min_frames 帧 ≈ freeze_min_frames/step 个采样帧
-        freeze_min = max(1, round(self.freeze_min_frames / self.sample_step))
+        # Count sampled transitions separately from the inclusive source-frame span.
+        freeze_min = max(1, math.ceil((self.freeze_min_frames - 1) / self.sample_step))
 
         while True:
             # 帧采样: 非采样帧用 grab() 跳过 (不解码像素)
@@ -197,7 +207,11 @@ overexpo_mean: float = 200.0,
                 color_anomaly_n += 1
 
             fhash = xxhash.xxh64(gray.tobytes()).hexdigest()
-            if fhash == prev_hash:
+            repeat = fhash == prev_hash
+            if not repeat and prev_gray is not None and self.freeze_diff_max > 0:
+                repeat = (float(cv2.absdiff(gray, prev_gray).mean()) <= self.freeze_diff_max
+                          and float(cv2.absdiff(gray, freeze_anchor).mean()) <= self.freeze_diff_max)
+            if repeat:
                 freeze_count += 1
                 if freeze_start is None:
                     freeze_start = last_sampled_idx if last_sampled_idx is not None else idx
@@ -205,9 +219,11 @@ overexpo_mean: float = 200.0,
                 if freeze_count >= freeze_min:
                     freeze_segments.append({
                         "start": freeze_start, "end": last_sampled_idx, "count": freeze_count,
+                        "frame_span": last_sampled_idx - freeze_start + 1,
                     })
                 freeze_count = 0
                 freeze_start = None
+                freeze_anchor = gray
             prev_hash = fhash
             last_sampled_idx = idx
 
@@ -224,6 +240,7 @@ overexpo_mean: float = 200.0,
         if freeze_count >= freeze_min:
             freeze_segments.append({
                 "start": freeze_start, "end": last_sampled_idx, "count": freeze_count,
+                "frame_span": last_sampled_idx - freeze_start + 1,
             })
 
         cap.release()
@@ -231,8 +248,8 @@ overexpo_mean: float = 200.0,
         if valid == 0:
             return self._degraded(f"未能解码任何帧: {input_label}")
 
-        # 冻结帧数换算回真实帧数 (采样帧 × step)
-        freeze_frames = sum(s["count"] for s in freeze_segments) * self.sample_step
+        # Count only the inclusive span between observed endpoints, without extrapolating a tail.
+        freeze_frames = sum(s["frame_span"] for s in freeze_segments)
         freeze_n = len(freeze_segments)
         real_frames = idx  # 解码到的真实总帧数
 
@@ -291,7 +308,8 @@ overexpo_mean: float = 200.0,
         if garbled_ratio > 0:
             reasons.append(f"花屏帧占比 {garbled_ratio:.0%} (BBD+强梯度)")
         if freeze_n > 0:
-            reasons.append(f"帧冻结 {freeze_n} 段共 {freeze_frames} 帧 (xxhash, 连续>={self.freeze_min_frames}帧)")
+            reasons.append(f"画面近似静止候选 {freeze_n} 段，累计跨度 {freeze_frames} 帧 "
+                           f"(灰度平均差≤{self.freeze_diff_max}，跨度≥{self.freeze_min_frames}帧)")
         if occlusion_ratio > 0:
             reasons.append(f"遮挡帧占比 {occlusion_ratio:.0%} (积分图平坦网格)")
         if blur_ratio_val > 0:
@@ -310,7 +328,7 @@ overexpo_mean: float = 200.0,
             "black_ratio": round(black_ratio, 3),
             "white_ratio": round(white_ratio, 3),
             "garbled_ratio": round(garbled_ratio, 3),
-            "freeze_ratio": round(freeze_ratio, 3),
+            "freeze_ratio": freeze_ratio,
             "occlusion_ratio": round(occlusion_ratio, 3),
             "blur_ratio": round(blur_ratio_val, 3),
             "overexpo_ratio": round(overexpo_ratio, 3),
@@ -337,7 +355,9 @@ overexpo_mean: float = 200.0,
                             "strong_grad_threshold": self.strong_grad_threshold,
                             "strong_grad_frac": self.strong_grad_frac,
                             "strong_grad_mean": self.strong_grad_mean},
-                "freeze": {"min_frames": self.freeze_min_frames},
+                "freeze": {"min_frames": self.freeze_min_frames, "diff_max": self.freeze_diff_max,
+                           "comparison": "previous_and_segment_anchor",
+                           "count_basis": "inclusive_source_frame_span; count is sampled transitions"},
                 "occlusion": {"flat_sigma": self.occlusion_flat_sigma},
                 "blur": {"ratio": self.blur_ratio, "sharpness_floor": self.blur_sharpness_floor},
                 "exposure": {"overexpo": {"mean": self.overexpo_mean, "std": self.overexpo_std},

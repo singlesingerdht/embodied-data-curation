@@ -1,5 +1,6 @@
-"""视频完整性的输入：按读取器声明的存储方式（逐张图片或视频文件）选入口，原检测方法和阈值不变。"""
+"""视频完整性的输入：按原生存储选择图像或视频入口，并传递显式画面检查参数。"""
 import time
+from .parameters import freeze_parameters
 
 # 相机消息是 H.264 视频流（一条消息一帧压缩数据）时的说明，报告格子也用这句
 VIDEO_STREAM_NOTE = '视频流（H.264），已逐帧解码检查画面；没有 MP4 文件，文件层检查不适用'
@@ -73,8 +74,8 @@ def _assess_channel(episode, channel, params, context, index, started, role, sam
     from edc.algorithms.data_quality.algorithms.Video_Integrity.frame_quality import FrameQualityDetector
     mode = params['input_mode']
     if mode == 'frames':
-        fq = FrameQualityDetector(sample_step=params.get('sample_step', 5),
-            downscale=params.get('downscale', 4)).detect_frames(
+        fq = FrameQualityDetector(sample_step=params.get('sample_step', 1),
+            downscale=params.get('downscale', 4), **freeze_parameters(params)).detect_frames(
                 episode.iter_frames(channel.name), channel.count, frame_observer=sampler)
         measured_failure = fq.get('verdict') == 'DO_NOT_USE'
         try:  # 只为读消息类型；没有话题信息的数据（如测试用的假数据）按普通图片写
@@ -106,8 +107,8 @@ def _assess_channel(episode, channel, params, context, index, started, role, sam
         source_evidence = evidence(channel.name, inspection_input=path)
         original_video = source_evidence.get('inspection_object') == 'original_encoded_video'
         result = method.assess(path, cam_type=role, weights=params.get('weights'),
-            sample_step=params.get('sample_step', 5), downscale=params.get('downscale', 4),
-            frame_observer=sampler if original_video else None)
+            sample_step=params.get('sample_step', 1), downscale=params.get('downscale', 4),
+            frame_observer=sampler if original_video else None, **freeze_parameters(params))
         if not original_video:
             # Re-encoding a shared episode or image sequence can change pixels.
             # Keep the smudge method on its original source-frame input.
