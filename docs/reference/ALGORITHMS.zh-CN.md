@@ -87,7 +87,7 @@
 ## Video_Integrity · 图像／视频完整性
 
 - **输入：** 所选腕部及明确共享相机的可解码帧／视频。
-- **参数：** `input_mode` 为 `auto`／`frames`／`video`；`sample_step` 默认5，`downscale` 控制检查尺度；`freeze_motion_review` 默认空映射；`lens_smudge.frames` 默认 30，`lens_smudge.min_dark` 默认 0.2。
+- **参数：** `input_mode` 为 `auto`／`frames`／`video`；`sample_step` 默认1（逐帧），`downscale` 控制检查尺度；`freeze_min_frames` 默认15源帧（25 FPS 约0.6秒），`freeze_diff_max` 默认0.1（0～255灰度范围）；`freeze_motion_review` 默认空映射；`lens_smudge.frames` 默认 30，`lens_smudge.min_dark` 默认 0.2。
 - **输出／判断：** 黑白屏、模糊、异常画面、冻结等候选与计数；当前画面规则中某类问题占抽检帧30%及以上可排除，低比例仍可通过并附数量。镜头污渍采用独立的均匀抽帧：固定位置的柔边圆形暗斑达到暗度阈值时判复核，保留位置、暗度和红框证据；暗度不计入综合分。已有排除结论优先。
 - **边界：** 按抽样帧评估画面；容器检查仅适用于视频。污渍子项失败时整体未完成，不判通过；污渍阈值仅针对一种胸部相机污渍校准，固定柔边深色物体可能误报。本方法不检查操作出画或相机朝向。运动联合证据供人工复核。[联合复核参数](EVIDENCE_AND_SCOPE.md)
 - [实现](../../src/edc/algorithms/data_quality/algorithms/Video_Integrity/)

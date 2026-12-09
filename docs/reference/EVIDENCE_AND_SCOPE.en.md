@@ -76,7 +76,7 @@ This is an optional algorithm input binding; camera roles, feedback semantics, u
 The initial implementation supports only confirmed joint or end-effector `position` feedback, read through the existing SI interface.
 Motion channels remain subject to the selected `arms`; missing optional channels do not block the original visual check.
 
-Existing grayscale-hash freeze candidates are reused without changing repeated-frame detection. Each interval that can be associated includes:
+Freeze candidates reuse the visual check: equal grayscale hashes, or mean absolute differences from both the previous frame and the segment anchor at most `freeze_diff_max` (default 0.1), over a source-frame span of at least `freeze_min_frames` (default 15). Motion association does not change candidates or judgments. Each interval that can be associated includes:
 
 - The original visual interval and up to 3 sample images (start, middle, end), without generating a preview video.
 - An SVG plot of SI positions, source rows, times, units, and motion ranges. Large intervals use at most approximately 1001 plot points, explicitly recording the sampling stride and original sample count.

@@ -3,6 +3,7 @@
 输出: score + grade + verdict + reasons + 归因 (JSON)。
 """
 import time
+from .parameters import FREEZE_DEFAULTS
 from edc.algorithms.data_quality.algorithms.Video_Integrity.health_checker import VideoHealthChecker
 from edc.algorithms.data_quality.algorithms.Video_Integrity.scoring import build_video_integrity_module
 from edc.algorithms.data_quality.algorithms.Video_Integrity.frame_quality import FrameQualityDetector
@@ -10,12 +11,15 @@ from edc.algorithms.data_quality.shared.attribution import format_report
 
 
 def assess(video_path: str, cam_type: str = "wrist", weights: dict = None,
-           sample_step: int = 5, downscale: int = 4, frame_observer=None) -> dict:
+           sample_step: int = 1, downscale: int = 4, frame_observer=None,
+           freeze_min_frames: int = FREEZE_DEFAULTS['freeze_min_frames'],
+           freeze_diff_max: float = FREEZE_DEFAULTS['freeze_diff_max']) -> dict:
     """对单个视频执行视频完整性评估 → 统一输出契约。"""
     t0 = time.time()
 
-    # 画面质量检测 (黑屏/白屏/花屏/冻结 — DF 方案, 默认 1/5 抽帧 + 1/4 降采样)
-    detector = FrameQualityDetector(sample_step=sample_step, downscale=downscale)
+    # 默认逐帧、宽高各缩小到 1/4；显式抽帧设置仍生效。
+    detector = FrameQualityDetector(sample_step=sample_step, downscale=downscale,
+        freeze_min_frames=freeze_min_frames, freeze_diff_max=freeze_diff_max)
     fq = detector.detect(video_path, frame_observer=frame_observer) if frame_observer is not None else detector.detect(video_path)
 
     # 健康检查 (丢帧/帧率稳定 — ffprobe, 快速)
@@ -33,7 +37,7 @@ def assess(video_path: str, cam_type: str = "wrist", weights: dict = None,
         "frame_rate_stability": hc_result.get("frame_rate_stability", {}),
     }
 
-    # 画面质量熔断 (DF 方案: 黑屏/白屏/花屏/冻结 任一占比≥50% → 熔断)
+    # Apply the frame detector's existing exclusion thresholds (default ratio 30%).
     report["frame_quality"] = fq
     if not fq.get("passed", True):
         report["passed"] = False

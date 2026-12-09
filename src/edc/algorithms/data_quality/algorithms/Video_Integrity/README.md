@@ -18,7 +18,9 @@ edc run /path/to/dataset --robot /path/to/robot.yaml --algorithm Video_Integrity
 checks:
   Video_Integrity:
     input_mode: auto
-    sample_step: 5
+    sample_step: 1
+    freeze_min_frames: 15
+    freeze_diff_max: 0.1
     downscale: 4
     lens_smudge:
       frames: 30
@@ -29,8 +31,10 @@ checks:
 |---|---|---|
 | `channels` | 由检查范围选择 | 指定 RGB 通道或配置中的逻辑名 |
 | `input_mode` | `auto` | 按读取器声明的原生存储选择；可显式指定 `frames` 或 `video` |
-| `sample_step` | `5` | 每隔多少帧抽检；设为 `1` 才是逐帧检查 |
+| `sample_step` | `1` | 默认逐帧检查；增大可加速，但可能漏掉短冻结 |
 | `downscale` | `4` | 宽高各自缩小倍数；设为 `1` 保持原分辨率 |
+| `freeze_min_frames` | `15` | 冻结候选最短源帧跨度，含首末帧；25 FPS 时约 0.6 秒，需按帧率调整 |
+| `freeze_diff_max` | `0.1` | 缩小后灰度图的平均绝对差上限（0～255）；设为 `0` 要求精确相等 |
 | `freeze_motion_review` | 空映射 | 将冻结候选关联到明确配置的运动反馈，提供复核线索 |
 | `lens_smudge.frames` | `30` | 每路均匀抽取的污渍检查帧数，独立于 `sample_step`；短序列使用全部不同帧 |
 | `lens_smudge.min_dark` | `0.2` | 暗斑中心相对周围亮度的暗度阈值，达到阈值判复核 |
@@ -38,6 +42,10 @@ checks:
 `frames` 直接读取图像，不编码整段 MP4，也不执行视频容器检查；不能设置视频综合分权重。
 `video` 使用原视频或按需物化的视频；物化需要明确帧率或有效时间轴，不能据此证明原编码完整性或采集同步。
 画面检查使用 OpenCV、NumPy 和 xxhash；视频路径还需要 ffmpeg 与 ffprobe。
+
+冻结检查先比较灰度哈希；哈希不同时，当前帧与前一帧、候选起始帧的平均绝对差均不超过 `freeze_diff_max` 才延续候选，避免缓慢漂移串成长段。累计比例使用候选首末已检查源帧之间的闭区间跨度；不外推未检查的尾帧。达到 15 帧只形成候选，累计比例达到 30% 才触发冻结排除。自然静止也可能形成候选，不能据此认定采集故障。
+
+显式设置的 `sample_step` 仍生效；原有 `sample_step: 5` 配置需改为 `1` 才逐帧检查。
 
 ## 输出与判断
 

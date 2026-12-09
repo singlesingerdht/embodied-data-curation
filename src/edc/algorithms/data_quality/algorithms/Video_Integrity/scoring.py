@@ -107,7 +107,9 @@ def build_video_integrity_module(hc_result: dict, weights: dict = None,
             q = 0.85
             rule = "相机级持续偏色 (白平衡), 不熔断仅扣分"
         gap = round(100 - s, 1)
-        if s == 0:
+        # Display rounding must not move the freeze exclusion boundary.
+        failed = q == 0 if name == '画面冻结' else s == 0
+        if failed:
             a_any_zero = True
         a_subs.append({
             "name": name,
@@ -117,7 +119,7 @@ def build_video_integrity_module(hc_result: dict, weights: dict = None,
             "raw_value": f"{name}={raw_val:.3f} (t_min={t_min}, t_max={t_max})"
                          + (" [持续偏色]" if (name == "偏色检测" and color_persistent) else ""),
             "quality": q,
-            "passed": s > 0,
+            "passed": not failed,
             "score": s,
             "direction": direction,
             "t_min": t_min,
