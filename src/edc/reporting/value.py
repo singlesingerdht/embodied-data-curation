@@ -5,7 +5,7 @@ from pathlib import Path, PurePosixPath
 from urllib.parse import quote
 
 from edc.execution.completeness import record_complete, report_complete
-from edc.reporting.text import esc, reports
+from edc.reporting.text import algorithm_names, esc, reports
 from edc.schemas import RECORD, require_schema
 
 
@@ -125,9 +125,10 @@ def load_records(output, run_dir, specs):
 
 
 def sections(output, run_dir, report_dir, loaded):
+    names = algorithm_names()
     objects, details, columns = {}, [], {}
     for index, (spec, record, record_path) in enumerate(loaded):
-        columns[spec['id']] = spec.get('name') or spec['id']
+        columns[spec['id']] = names.get(spec['id']) or spec.get('name') or spec['id']
         anchor = f'value-result-{index}'
         if record is None:
             objects.setdefault('结果记录不可用', {}).setdefault(spec['id'], []).append(

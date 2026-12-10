@@ -148,7 +148,7 @@ def test_process_failure_after_valid_results_keeps_results_but_blocks_keep(tmp_p
     assert '退出码 7' in row['log']
     html = page([row], {'robot': 'test', 'inputs': 'synthetic', 'finished': 'test', 'seconds': 0,
                         'jobs': 1, 'profile': 'robot.yaml'})
-    assert html.count('<h2>') == 4
+    assert html.count('<h2>') == 2
     assert '<table class="detail">' in html and '<pre>' in html and '退出码 7' in html
 
 
@@ -186,7 +186,7 @@ def test_batch_cli_failures_and_default_selection(tmp_path, monkeypatch, code, f
     row = json.loads(output.with_suffix('.json').read_text())['results'][0]
     assert len(row['algos']) == 2 and row['returncode'] == code
     html = output.read_text()
-    assert html.count('<h2>') == 4 and '<table class="detail">' in html
+    assert html.count('<h2>') == 2 and '<table class="detail">' in html
     if failure:
         assert '/camera/right' in html and 'DecoderError: bad frame' in html
     if code or failure:
@@ -217,5 +217,5 @@ def test_normal_report_is_unchanged(tmp_path):
     info = {'robot': 'test', 'inputs': 'synthetic', 'finished': 'test', 'seconds': 0,
             'jobs': 1, 'profile': 'robot.yaml'}
     html = page([summary], info)
-    assert html.count('<h2>') == 4 and html.count('<details') == 10
+    assert html.count('<h2>') == 2 and html.count('<details') == 12
     assert '<pre>' not in html and '没跑完' not in html and '未评估完' not in html

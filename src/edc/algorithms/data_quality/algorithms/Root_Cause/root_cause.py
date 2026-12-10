@@ -6,15 +6,29 @@
 由采集同步按每路“录包时间 − 采集时间”查。
 """
 import numpy as np
-from typing import Dict, List, Any, Optional
+from typing import Dict, List, Any, Optional, Iterable
+
+from edc.algorithms.data_quality.shared.pause_windows import (
+    DEFAULT_BENIGN_PAUSE_MAX_MS,
+    DEFAULT_BENIGN_PAUSE_MIN_MS,
+    DEFAULT_HARD_MAX_GAP_MS,
+    detect_pause_windows,
+    find_over_limit_gaps,
+    span_in_windows,
+)
 
 GAP_MIN_MS = 20.0
+CORR_GAP_MIN_MS = 100.0          # 跨通道关联事件最小空档下限，过滤 20-40ms 常规高频调度微抖动
 CORR_WINDOW_MS = 100.0
 CORR_MIN_FAMILIES = 3
 PERIOD_MIN_GAPS = 8
 PERIOD_CV_MAX = 0.35
 REAL_STALL_MIN_GAP_S = 0.5       # 兼容名称；单次长间隔门槛，不证明采集丢失
 REAL_STALL_MIN_EXCESS_S = 0.5    # 单通道估算间隔超额门槛
+CORR_LONG_PEER_MIN_MS = 200.0    # 长断档聚类时，其他通道至少需达到的同量级断档下限
+CORR_LONG_PEER_RATIO = 0.25      # 长断档聚类时，其他通道断档占最大断档的最低比例（封顶 500ms）
+SINGLE_OVERLAP_TOL_S = 0.35      # 单路断档与多路停顿区间匹配时的边界滞后容差
+SINGLE_OVERLAP_MIN_RATIO = 0.50  # 单路候选空档与多路停顿重叠达到该占比即归属该次多路停顿
 
 
 def _channel_gap_evidence(ts) -> dict:
@@ -53,48 +67,51 @@ def _detect_real_stall(ts_map: dict) -> tuple:
 
 
 def _benign_pause_events(correlated: List[dict],
-                         channel_evidence: Dict[str, dict]) -> List[dict]:
-    """Return correlated gap events carrying benign system-pause evidence.
+                         channel_evidence: Dict[str, dict],
+                         max_gap_ms: float = DEFAULT_BENIGN_PAUSE_MAX_MS) -> List[dict]:
+    """Return correlated gap events carrying direct benign system-pause evidence.
 
-    判断标准：
-    1. 关联事件中至少有一次涉及 ≥8 路通道同时停顿
-    2. 停顿时长在合理范围内（300ms - 2500ms）
-    3. 或者 >50% 的通道都有长间隔 + 多次关联事件（暗示全局性行为）
-
-    A direct pause affects most channels at one time; a broad global pattern is
-    accepted only when repeated correlated events cover most long-gap channels.
+    仅接受单次大规模同步停顿（>=8 路通道且 300ms <= max_gap <= 3000ms）；
+    不再使用无时长上限的全局洗白规则，避免把子任务内卡顿或超 3s 断流误判为良性暂停。
     """
     if not correlated:
         return []
 
+    BENIGN_MIN_CHANNELS = 8
     direct = []
-
-    # 阈值配置
-    BENIGN_MIN_CHANNELS = 8      # 至少 8 路通道同时停顿
-    BENIGN_MIN_GAP_MS = 300      # 最小 300ms
-    BENIGN_MAX_GAP_MS = 2500     # 最大 2.5s（超过 2.5s 可能是其他问题）
-
-    # 检查是否有大规模同步停顿
     for event in correlated:
         involved_channels = len(event['gaps'])
         max_gap = event['max_gap_ms']
-
-        # 大规模同步停顿 + 停顿时长合理 → 可能是系统暂停
         if (involved_channels >= BENIGN_MIN_CHANNELS and
-                BENIGN_MIN_GAP_MS <= max_gap <= BENIGN_MAX_GAP_MS):
+                DEFAULT_BENIGN_PAUSE_MIN_MS <= max_gap <= max_gap_ms):
             direct.append(event)
-
-    # 进一步检查：如果全局大部分通道都有长间隔，且有多次关联事件
-    # 这暗示是系统级行为而非个别通道故障
-    long_gap_channels = sum(1 for ev in channel_evidence.values() if ev['long_gap'])
-    total_channels = len(channel_evidence)
-
-    if (total_channels >= 10 and
-                long_gap_channels > total_channels * 0.5 and
-                len(correlated) >= 3):
-        return list(correlated)
-
     return direct
+
+
+def _event_span(event: dict) -> tuple[float, float]:
+    return (
+        min(float(g['time']) for g in event['gaps']),
+        max(float(g['time']) + float(g['gap_s']) for g in event['gaps']),
+    )
+
+
+def _gap_covered_by_spans(start_s: float, end_s: float,
+                          spans: List[tuple[float, float]],
+                          tol_s: float = SINGLE_OVERLAP_TOL_S,
+                          min_ratio: float = SINGLE_OVERLAP_MIN_RATIO) -> bool:
+    """判断单个空档区间是否与任一多通道停顿/切换窗口显著重叠（如低频相机滞后百毫秒）。"""
+    dur = end_s - start_s
+    if dur <= 0 or not spans:
+        return False
+    for s_start, s_end in spans:
+        raw_inter = min(end_s, s_end) - max(start_s, s_start)
+        if raw_inter <= 0:
+            continue
+        if raw_inter / dur >= min_ratio:
+            return True
+        if start_s >= s_start - tol_s and end_s <= s_end + tol_s:
+            return True
+    return False
 
 
 def _detect_benign_pauses(ts_map: Dict[str, List[float]],
@@ -108,7 +125,11 @@ def analyze_root_cause(ts_map: Dict[str, List[float]],
                        drop_details: Optional[Dict[str, Any]] = None,
                        drop_ratio_low: float = 0.02,
                        drop_ratio_high: float = 0.10,
-                       families: Optional[Dict[str, str]] = None) -> dict:
+                       families: Optional[Dict[str, str]] = None,
+                       cameras: Optional[Iterable[str]] = None,
+                       declared_pause_windows: Optional[List[dict]] = None,
+                       subtask_switches: Optional[List[dict]] = None,
+                       max_pause_ms: float = DEFAULT_HARD_MAX_GAP_MS) -> dict:
     """跨通道 gap 关联分析 + span 验证 + 根因 verdict"""
     ts_map = dict(sorted(ts_map.items()))
     if families is not None and (not isinstance(families, dict)
@@ -117,8 +138,30 @@ def analyze_root_cause(ts_map: Dict[str, List[float]],
         raise ValueError('families must map input topics to nonempty source-group names')
     channel_evidence = {name: _channel_gap_evidence(ts) for name, ts in ts_map.items()}
     correlated = _find_correlated_gaps(ts_map, families)
-    benign_events = _benign_pause_events(correlated, channel_evidence)
-    gap_patterns = _extract_gap_patterns(ts_map, benign_events)
+
+    windows_in = declared_pause_windows if declared_pause_windows is not None else subtask_switches
+    pause_info = detect_pause_windows(
+        ts_map,
+        cameras=cameras,
+        declared_windows=windows_in,
+        max_gap_ms=max_pause_ms,
+    )
+    benign_windows = pause_info["benign_windows"]
+    exceeded_windows = pause_info["exceeded_windows"]
+    over_limit_gaps = find_over_limit_gaps(ts_map, max_gap_ms=max_pause_ms)
+
+    # 逐事件对照 benign_windows（<= 3.0s 合法切换或全机静默）：仅良性事件进 benign_events，
+    # 子任务内卡顿或超 3.0s 事件进入 non_benign_long_correlated，绝不被其他良性切换洗白。
+    benign_events = []
+    non_benign_long_correlated = []
+    for event in correlated:
+        ev_start, ev_end = _event_span(event)
+        if event['max_gap_ms'] <= max_pause_ms and span_in_windows(ev_start, ev_end, benign_windows, tolerance_s=0.35):
+            benign_events.append(event)
+        elif event['max_gap_ms'] >= REAL_STALL_MIN_GAP_S * 1000.0:
+            non_benign_long_correlated.append(event)
+
+    gap_patterns = _extract_gap_patterns(ts_map, benign_events, benign_windows=benign_windows)
     drop_summary = _summarize_drops(ts_map, drop_ratio_low, drop_ratio_high)
     is_real_hole, max_gap_s, gap_excess_s = _detect_real_stall(ts_map)
 
@@ -132,17 +175,40 @@ def analyze_root_cause(ts_map: Dict[str, List[float]],
         or sum(g['gap_s'] - channel_evidence[name]['typical_interval_s'] for g in gaps) >= REAL_STALL_MIN_EXCESS_S
         for name, gaps in correlated_series.items())
     # 只有这一路断了 0.5 秒以上、没有和其他来源一起断：是这一路设备自己的问题（2026-11-04 用户决定报出来）
+    # 同步排除与多通道长停顿（>=0.5s）或已识别切换窗口显著重叠的低频滞后空档，消除把整机停录误报为单路的假阳性。
     together = {(g['topic'], g['before_index']) for event in correlated for g in event['gaps']}
-    single_gaps = {name: [e for e in row['events'] if e['gap_s'] >= REAL_STALL_MIN_GAP_S
-                          and (name, e['before_index']) not in together]
-                   for name, row in channel_evidence.items()}
+    multi_channel_spans = [
+        _event_span(event) for event in correlated
+        if event['max_gap_ms'] >= REAL_STALL_MIN_GAP_S * 1000.0
+    ]
+    for win in benign_windows:
+        multi_channel_spans.append((float(win['start_time']), float(win['end_time'])))
+    for win in exceeded_windows:
+        multi_channel_spans.append((float(win['start_time']), float(win['end_time'])))
+
+    single_gaps = {
+        name: [
+            e for e in row['events']
+            if e['gap_s'] >= REAL_STALL_MIN_GAP_S
+            and (name, e['before_index']) not in together
+            and not _gap_covered_by_spans(e['before_time_s'], e['after_time_s'], multi_channel_spans)
+        ]
+        for name, row in channel_evidence.items()
+    }
     single_gaps = {name: events for name, events in single_gaps.items() if events}
 
-    has_benign_pauses = bool(benign_events)
+    has_benign_pauses = bool(benign_events) and not non_benign_long_correlated and not over_limit_gaps
 
     verdict_parts = []
     if drop_details:
         verdict_parts.append(str(drop_details.get("verdict", "")))
+    if over_limit_gaps:
+        worst_s = over_limit_gaps[0]["gap_ms"] / 1000.0
+        if exceeded_windows:
+            kind_txt = "含声明停顿/切换超限" if pause_info["source"] == "declared_windows" else "含全机停顿超限"
+        else:
+            kind_txt = "通道断流超限"
+        verdict_parts.append(f"存在超过 {max_pause_ms / 1000.0:g}s 上限的停顿/断流（{kind_txt}，最长 {worst_s:.2f}s）")
     if correlated:
         if correlated_long:
             verdict_parts.append(
@@ -162,6 +228,12 @@ def analyze_root_cause(ts_map: Dict[str, List[float]],
     return {
         "gap_patterns": gap_patterns,
         "correlated_gaps": correlated,
+        "non_benign_correlated_gaps": non_benign_long_correlated,
+        "benign_pause_windows": benign_windows,
+        "exceeded_pause_windows": exceeded_windows,
+        "pause_window_source": pause_info["source"],
+        "over_limit_gaps": over_limit_gaps,
+        "hard_max_gap_ms": max_pause_ms,
         "drop_summary": drop_summary,
         "single_gaps": single_gaps,
         "is_real_hole": is_real_hole,
@@ -178,12 +250,15 @@ def analyze_root_cause(ts_map: Dict[str, List[float]],
 
 
 def _extract_gap_patterns(ts_map: Dict[str, List[float]],
-                          benign_events: Optional[List[dict]] = None) -> Dict[str, dict]:
+                          benign_events: Optional[List[dict]] = None,
+                          benign_windows: Optional[List[dict]] = None) -> Dict[str, dict]:
     benign_ranges = [
         (min(gap['time'] for gap in event['gaps']),
          max(gap['time'] + gap['gap_s'] for gap in event['gaps']))
         for event in (benign_events or [])
     ]
+    for win in (benign_windows or []):
+        benign_ranges.append((float(win['start_time']), float(win['end_time'])))
     patterns = {}
     for topic, ts in ts_map.items():
         if len(ts) < 2:
@@ -230,7 +305,7 @@ def _find_correlated_gaps(ts_map: Dict[str, List[float]], families=None) -> List
             continue
         med = np.median(positive)
         for i, d in enumerate(dts):
-            if d > max(2 * med, GAP_MIN_MS):
+            if d > max(2 * med, CORR_GAP_MIN_MS):
                 t = ts[i]
                 family = (families or {}).get(topic, _sensor_family(topic))
                 all_gaps.append({"topic": topic, "family": family, "time": t,
@@ -238,8 +313,21 @@ def _find_correlated_gaps(ts_map: Dict[str, List[float]], families=None) -> List
                                  "gap_s": float(ts[i + 1] - ts[i]), "duration_ms": round(d, 2)})
     if not all_gaps:
         return []
-    all_sorted = sorted(all_gaps, key=lambda x: x["time"])
+    all_sorted = sorted(all_gaps, key=lambda x: (x["time"], x["topic"]))
     events = []
+    long_min_ms = REAL_STALL_MIN_GAP_S * 1000.0
+
+    def _emit_cluster(members: List[dict]) -> None:
+        fams = sorted({g["family"] for g in members})
+        if len(fams) >= CORR_MIN_FAMILIES:
+            events.append({
+                "time": round(members[0]["time"], 3),
+                "duration_ms": round(members[-1]["time"] - members[0]["time"], 3) * 1000,
+                "families": fams,
+                "max_gap_ms": max(g['duration_ms'] for g in members),
+                "gaps": members,
+            })
+
     i = 0
     while i < len(all_sorted):
         cluster = [all_sorted[i]]
@@ -247,15 +335,19 @@ def _find_correlated_gaps(ts_map: Dict[str, List[float]], families=None) -> List
         while j < len(all_sorted) and all_sorted[j]["time"] - cluster[0]["time"] < CORR_WINDOW_MS / 1000.0:
             cluster.append(all_sorted[j])
             j += 1
-        cluster_families = set(g["family"] for g in cluster)
-        if len(cluster_families) >= CORR_MIN_FAMILIES:
-            events.append({
-                "time": round(cluster[0]["time"], 3),
-                "duration_ms": round(cluster[-1]["time"] - cluster[0]["time"], 3) * 1000,
-                "families": sorted(cluster_families),
-                "max_gap_ms": max(g['duration_ms'] for g in cluster),
-                "gaps": cluster,
-            })
+        max_d = max(g["duration_ms"] for g in cluster)
+        if max_d >= long_min_ms:
+            # 长断档（>=500ms）不能被普通 20-30ms 调度微抖动“凑单”吞进跨通道事件：
+            # 只有同量级断档本身覆盖 >=3 类来源时才成跨通道长停顿，否则长断档留给 single_gaps。
+            peer_min_ms = min(long_min_ms, max(CORR_LONG_PEER_MIN_MS, CORR_LONG_PEER_RATIO * max_d))
+            long_members = [g for g in cluster if g["duration_ms"] >= peer_min_ms]
+            short_members = [g for g in cluster if g["duration_ms"] < peer_min_ms]
+            if len({g["family"] for g in long_members}) >= CORR_MIN_FAMILIES:
+                _emit_cluster(long_members)
+            elif len({g["family"] for g in short_members}) >= CORR_MIN_FAMILIES:
+                _emit_cluster(short_members)
+        else:
+            _emit_cluster(cluster)
         i = j
     return events
 

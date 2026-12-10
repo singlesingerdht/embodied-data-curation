@@ -58,9 +58,15 @@ class RosBagReader(DataReader):
     def open(self, path):
         self._path = str(path)
         topics, acquired, sequences, recorded = {}, {}, {}, {}
+        marker_spec = self.hints.get('pause_markers') if isinstance(self.hints, dict) else None
+        marker_topic = marker_spec.get('source') if isinstance(marker_spec, dict) else None
+        marker_field = (marker_spec.get('field') or 'data') if isinstance(marker_spec, dict) else 'data'
+        marker_events = []
         # Every message is already deserialized here for its header; keep numeric rows of
         # non-image topics so channel_values() never rescans the (image-dominated) bag.
         values, uncached = {}, set()
+        from .ros_metadata import parse_pause_markers, record_odometry_frames
+        from .timeline import header_nanoseconds, set_recorded_timelines
         with _reader(path) as reader:
             for connection, timestamp, raw in reader.messages():
                 name = connection.topic
@@ -80,9 +86,11 @@ class RosBagReader(DataReader):
                 topic.count += 1
                 try:
                     message = reader.deserialize(raw, connection.msgtype)
-                    from .timeline import header_nanoseconds
-                    from .ros_metadata import record_odometry_frames
                     record_odometry_frames(topic, message, topic.count - 1)
+                    if marker_topic and name == marker_topic:
+                        text = getattr(message, marker_field, None)
+                        if isinstance(text, str):
+                            marker_events.append((timestamp * 1e-9, text))
                     acquired[name].append(header_nanoseconds(message))
                     sequences[name].append(getattr(getattr(message, 'header', None), 'seq', None))
                 except Exception:
@@ -98,7 +106,6 @@ class RosBagReader(DataReader):
                         value['names'] = list(message.name)
                     values.setdefault(name, []).append(value)
             for name, topic in topics.items():
-                from .timeline import set_recorded_timelines
                 set_recorded_timelines(topic, recorded[name], acquired[name], container_field='bag_record_time')
                 if all(s is not None for s in sequences[name]):
                     topic.seqs = sequences[name]
@@ -110,8 +117,14 @@ class RosBagReader(DataReader):
         self._topics_cache = topics
         self._values_cache = {name: rows for name, rows in values.items()
                               if name not in uncached and len(rows) == topics[name].count}
+        extra = {}
+        if marker_spec:
+            declared_windows = parse_pause_markers(marker_events, marker_spec)
+            if declared_windows is not None:
+                extra['declared_pause_windows'] = declared_windows
         self._info = DataInfo(path=str(path), format=fmt, topics=topics,
-            start_time=min(times), end_time=max(times), duration=max(times)-min(times))
+            start_time=min(times), end_time=max(times), duration=max(times)-min(times),
+            extra=extra)
         return self._info
 
     def channel_values(self, name, indices=None):

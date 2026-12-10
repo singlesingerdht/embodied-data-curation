@@ -387,7 +387,7 @@ EDC 用 `edc_record_v1` 保存运行状态、原生结果和证据清单，`cata
 
 调用 ID：`Initial_Placement_Assessment`。
 
-检查首帧里 SOP 写的物体是否放在 SOP 指定的桌面九宫格。Grounding DINO 框出桌子、SAM2 抠出桌面，拟合远边、用 near_y／spread 补上画面外的近边，透视后均分 3×3；物体框底边中点落在哪一格就是实际位置。任一物体差 2 格及以上、或 2 个及以上物体各差 1 格判未通过（FAIL）；首帧里找不到桌子判需复核。扁平／大件物体和同名物体不判。
+检查首帧里 SOP 写的物体是否放在 SOP 指定的桌面九宫格（S08），以及符合描述的物体是否唯一（S19）。Grounding DINO 用 table、tablecloth、desk 分别找桌子，SAM2 抠出后合并，再在两臂之间撒点补全；拟合远边和侧边（一边被挡住时按画面中线对称），用 near_y 补上画面外的近边，透视后均分 3×3。DINO 找候选物体，Qwen3-VL 一次复核所有候选；认可的候选框底边中点离 SOP 格子超过 max_off（默认 0.55）格判可救（SALVAGE），按首帧实际位置改写 SOP 摆放记录即可使用，否则通过；首帧里找不到桌子判需复核。不做缺失检测，没找到的物体不判；扁平／大件物体和同名物体不判位置。符合描述的候选有 2 个及以上时 S19 判未通过。
 
 SOP 要求优先取数据集 metadata 的 `diversity`，否则读源 MCAP 里的 `sop_topic`（默认 `/diversity_data`）。随包词表 `object_names.json` 只读；新物体名翻译保存在本次运行的 `object-names.json`。参数、输出和使用边界见[算法说明](../../src/edc/algorithms/task_value/algorithms/Initial_Placement_Assessment/README.zh-CN.md)。
 
@@ -413,7 +413,7 @@ edc run /path/to/episode.mcap \
   --output /path/to/results/initial-placement
 ```
 
-通过 `catalog.json` 查找该轨迹的 `result.json` 和 `initial_frame.jpg`。结果包含 `verdict`、`reason`、`assessment_complete`、`sop_diversity`，以及已检测并参与比较的物体的 `sop_cell`、`actual_cell`、`cells_off`、`score`、`box`。`score` 是目标检测置信度，位置偏差用 `cells_off` 表示。未找到桌面、要求检查的物体未检出、被跳过或位置规则不支持时，评估未完成；已确认的位置违规仍保留 FAIL。`coverage` 列出已检查与未完成的物体。缺少 SOP 时报告缺输入。换机位或桌面后应核对 `near_y`、`spread`，并查看哪些物体未参与判定。
+通过 `catalog.json` 查找该轨迹的 `result.json` 和 `initial_frame.jpg`。结果包含 `verdict`、`reason`、`assessment_complete`、`sop_diversity`，以及已检测并参与比较的物体的 `sop_cell`、`actual_cell`、`cells_off`、`score`、`box`。`score` 是目标检测置信度，位置偏差用 `cells_off` 表示。未找到桌面、要求检查的物体未检出、被跳过或位置规则不支持时，评估未完成；已确认的位置不符仍判可救。`coverage` 列出已检查与未完成的物体。缺少 SOP 时报告缺输入。换机位或桌面后应核对 `near_y`、`spread`，并查看哪些物体未参与判定。
 
 <a id="hand-intervention"></a>
 ## 人手干预检测

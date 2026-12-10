@@ -87,7 +87,7 @@ def _provenance(params):
 class InitialStateDistribution:
     spec = AlgorithmSpec(
         id='Initial_State_Distribution', version='1.1.0',
-        name='Initial-state spatial distribution', author='EDC local integration',
+        name='初始状态分布', author='EDC local integration',
         description='Per-category SAM3 detections and image-grid entropy over an explicit dataset.',
         category='task_value', granularity='dataset', device='optional_cuda',
         parameter_schema={'type': 'object', 'additionalProperties': False,

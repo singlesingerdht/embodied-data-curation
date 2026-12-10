@@ -40,3 +40,18 @@ def test_only_implemented_assessment_layers_are_registered():
     owned = [plugin.spec for name, plugin in registry.plugins.items() if '__' not in name]
     assert [s.category for s in owned] == ['data_quality'] * 9 + ['task_value'] * 4
     assert 'OpenPI_Episode_Shapley' not in registry.plugins
+
+
+def test_builtin_task_value_display_names_are_chinese():
+    from edc.reporting.text import algorithm_names
+    expected = {
+        'Hand_Intervention': '人手干预检测',
+        'Initial_Placement_Assessment': '首帧摆放检查',
+        'Initial_State_Distribution': '初始状态分布',
+        'Progress_Stagnation_Attribution': '任务进度归因',
+    }
+    registry = algorithms()
+    names = algorithm_names()
+    for ident, zh_name in expected.items():
+        assert registry.plugins[ident].spec.name == zh_name
+        assert names[ident] == zh_name

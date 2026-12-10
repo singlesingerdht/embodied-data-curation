@@ -124,7 +124,7 @@
   "flat": true
  },
  "搅拌棒在操作面位置": {
-  "en": "stick",
+  "en": "stirrer",
   "flat": false
  },
  "容器在操作面位置": {
@@ -164,7 +164,7 @@
   "flat": true
  },
  "煎盘在操作面位置": {
-  "en": "pan",
+  "en": "plate",
   "flat": true
  },
  "酱油瓶在操作面位置": {
@@ -283,7 +283,7 @@
   "flat": true
  },
  "绿豆在操作面位置": {
-  "en": "bean",
+  "en": "jar",
   "flat": false
  },
  "铲子在操作面的位置": {

@@ -385,7 +385,7 @@ EDC records execution status, native results and evidence manifests in `edc_reco
 
 Algorithm ID: `Initial_Placement_Assessment`.
 
-Checks whether the objects named in the SOP sit in their SOP nine-grid cells in the first frame. Grounding DINO finds the table and SAM2 segments it; the far edge is fitted, near_y/spread supply the off-screen near edge, and the rectified table is split 3×3. An object's cell is where the bottom centre of its box falls. One object two cells off, or two objects one cell off each, gives FAIL; no table found gives NEEDS_REVIEW. Flat/large objects and duplicate names are not judged.
+Checks whether the objects named in the SOP sit in their SOP nine-grid cells in the first frame (S08) and whether the object matching each description is unique (S19). Grounding DINO is run for table, tablecloth and desk, SAM2 segments and merges them, and point prompts between the arms fill the rest; the far and side edges are fitted (a hidden side is mirrored about the image centre), near_y supplies the off-screen near edge and the rectified table is split 3×3. DINO candidates are confirmed by Qwen3-VL in one call; the matched box's bottom centre more than max_off (default 0.55) cells from the SOP cell gives SALVAGE (rewrite the SOP placement record to the observed cells), otherwise PASS; no table found gives NEEDS_REVIEW. There is no absence check: objects not found are not judged. Flat/large objects and duplicate names are not position-judged. Two or more matched candidates give an S19 FAIL.
 
 SOP requirements come from dataset metadata `diversity`, else from `sop_topic` (default `/diversity_data`) in the source MCAP. The packaged `object_names.json` is read-only; new translations are saved in the run’s `object-names.json`. See the [algorithm README](../../src/edc/algorithms/task_value/algorithms/Initial_Placement_Assessment/README.md) for parameters, outputs and limitations.
 
@@ -411,7 +411,7 @@ edc run /path/to/episode.mcap \
   --output /path/to/results/initial-placement
 ```
 
-Follow `catalog.json` to the episode's `result.json` and `initial_frame.jpg`. Results include `verdict`, `reason`, `assessment_complete`, `sop_diversity` and, for detected objects included in comparison, `sop_cell`, `actual_cell`, `cells_off`, `score` and `box`. The object `score` is detection confidence; `cells_off` describes positional displacement. A missing table, missing required objects, skipped objects or unsupported cells leaves assessment incomplete; confirmed placement violations retain FAIL. `coverage` lists checked and unresolved objects. Missing SOP requirements produce a missing-input diagnostic. Recheck `near_y` and `spread` when the camera or table changes, and inspect which objects were left unjudged.
+Follow `catalog.json` to the episode's `result.json` and `initial_frame.jpg`. Results include `verdict`, `reason`, `assessment_complete`, `sop_diversity` and, for detected objects included in comparison, `sop_cell`, `actual_cell`, `cells_off`, `score` and `box`. The object `score` is detection confidence; `cells_off` describes positional displacement. A missing table, missing required objects, skipped objects or unsupported cells leaves assessment incomplete; confirmed placement mismatches remain SALVAGE. `coverage` lists checked and unresolved objects. Missing SOP requirements produce a missing-input diagnostic. Recheck `near_y` and `spread` when the camera or table changes, and inspect which objects were left unjudged.
 
 <a id="hand-intervention"></a>
 ## Hand intervention detection

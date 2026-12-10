@@ -64,7 +64,7 @@ snapshot_download(
 PYTHON
 ```
 
-Hand intervention uses Qwen3-VL only. Placement uses DINO + SAM2 and Qwen3-VL for new SOP object names. This example uses local Qwen3-VL-4B-Instruct. After downloading, set its model directory in the configuration.
+Hand intervention uses Qwen3-VL only. Placement uses DINO + SAM2 and Qwen3-VL (to confirm candidate objects and translate new SOP object names). This example uses local Qwen3-VL-4B-Instruct. After downloading, set its model directory in the configuration.
 
 ## 3. Prepare inputs and run
 
@@ -116,7 +116,7 @@ This illustrates a cup in the upper middle grid cell; replace it with the actual
 
 Open `report.html` for concise conclusions. Use `catalog.json` to locate each episode's `result.json`, `provenance.json` and image evidence. Source, configuration, dependencies and model SHA-256 fingerprints are saved before initialization; already written evidence survives failures.
 
-- Placement reports required/observed cells, offsets and `initial_frame.jpg`. Missing, ambiguous or unsupported SOP objects make assessment incomplete; observed violations still produce a failure judgment.
+- Placement reports required/observed cells, offsets and `initial_frame.jpg`. S08 judges position only: missing or unsupported SOP objects are listed in `coverage` and leave `assessment_complete=false` without changing the verdict; placement mismatches give SALVAGE (rewrite the SOP record to the observed cells). The same run also reports target uniqueness (S19).
 - Hand intervention reports scan/review events, time and source-frame mappings, raw scan responses and evidence contact sheets. Missing views, incomplete time coverage, incomparable clocks or invalid responses set `assessment_complete=false`, never a complete pass.
 
 Check `assessment_complete`, the verdict and reasons in the report, then follow evidence links to review the corresponding images.

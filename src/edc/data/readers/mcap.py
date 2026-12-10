@@ -25,6 +25,8 @@ try:
 except ImportError:
     _HAS_ROSBAGS = False
 
+from .ros_metadata import parse_pause_markers
+
 _NUMERIC_MODALITIES = {MODALITY_IMU, MODALITY_JOINT_STATE, MODALITY_CMD, MODALITY_POSE, 'odometry'}
 
 
@@ -50,6 +52,10 @@ class McapReader(DataReader):
         errors = {}
         signatures = {}
         raw_container, raw_header, ros_stores = {}, {}, {}
+        marker_spec = self.hints.get("pause_markers") if isinstance(self.hints, dict) else None
+        marker_topic = marker_spec.get("source") if isinstance(marker_spec, dict) else None
+        marker_field = (marker_spec.get("field") or "data") if isinstance(marker_spec, dict) else "data"
+        marker_events = []
         with open(p, "rb") as f:
             reader = make_reader(f)
             # One pass works with and without MCAP summary/index records.
@@ -105,6 +111,10 @@ class McapReader(DataReader):
                         stamp = header_nanoseconds(decoded)
                         from .ros_metadata import record_odometry_frames
                         record_odometry_frames(ti, decoded, ti.count)
+                        if marker_topic and ch.topic == marker_topic:
+                            text = getattr(decoded, marker_field, None)
+                            if isinstance(text, str):
+                                marker_events.append((msg.log_time * 1e-9, text))
                     except Exception as exc:
                         errors.setdefault(ch.topic + ':header', str(exc))
                 raw_header[ch.topic].append(stamp)
@@ -129,12 +139,17 @@ class McapReader(DataReader):
         self._ros_stores = ros_stores
         self._topics_cache = topics
         duration = global_end - global_start if global_start < float("inf") else 0.0
+        extra = {"channel_count": len(topics), "decode_errors": errors}
+        if marker_spec:
+            declared_windows = parse_pause_markers(marker_events, marker_spec)
+            if declared_windows is not None:
+                extra["declared_pause_windows"] = declared_windows
         self._info = DataInfo(
             path=self._path, format=FORMAT_MCAP, duration=duration,
             start_time=global_start if global_start < float("inf") else 0.0,
             end_time=global_end,
             topics=topics,
-            extra={"channel_count": len(topics), "decode_errors": errors},
+            extra=extra,
         )
 
         return self._info
@@ -174,7 +189,8 @@ class McapReader(DataReader):
     def image_storage(self, name):
         return 'frames' if self._topics_cache[name].image_available else 'unknown'
 
-    def iter_frames(self, name):
+    def iter_frames(self, name, decode=True):
+        """decode=False 只给帧号和时间、不解码像素（image 为 None），给只要时间轴的调用方省掉一遍视频解码。"""
         if name in self._protobuf_classes:
             from .protobuf import image
             cls = self._protobuf_classes[name]
@@ -184,12 +200,23 @@ class McapReader(DataReader):
                     seconds = msg.log_time * 1e-9
                     yield {"index": index, "source_time": seconds,
                            "playback_time": seconds - start,
-                           "image": image(cls.FromString(msg.data))}
+                           "image": image(cls.FromString(msg.data)) if decode else None}
             return
         if not self._topics_cache[name].image_available:
             raise ValueError(f"Image decoder unavailable: {name}")
         from .rosbag import decode_ros_image
         topic = self._topics_cache[name]
+        if not decode:  # 打开文件时已按同样顺序记下每帧的容器时间，不用再读一遍文件
+            start = None
+            for index, nanoseconds in enumerate(topic.container_timestamps_ns):
+                container_time = nanoseconds * 1e-9
+                if start is None:
+                    start = container_time
+                yield {'index': index, 'source_time': topic.timestamps[index] if topic.timestamps is not None else None,
+                       'container_time': container_time, 'playback_time': container_time-start,
+                       'time_source': topic.time_source, 'clock': getattr(topic, 'clock', None),
+                       'playback_time_source': 'container', 'image': None}
+            return
         start, decoders = None, {}
         for index, (container_time, message, typename) in enumerate(self._iter_ros_messages(name)):
             if start is None:

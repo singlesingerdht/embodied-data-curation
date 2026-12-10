@@ -561,3 +561,59 @@ def test_frames_at_real_h264_bframes_match_presentation_order():
     assert set(out) == set(want)
     for idx in want:
         assert np.array_equal(out[idx], ref[pts_of_idx[idx]]), f'帧 {idx} 与呈现序参考不一致'
+
+
+def test_si_episode_forwards_frames_at_and_triggers_jump_circuit_breaker():
+    """SIEpisode 必须透传 frames_at，避免 batch 链路静默跳过画面跳帧检查。"""
+    from pathlib import Path
+    from edc.data.ir.dataset import Episode
+    from edc.data.ir.units import SIEpisode
+
+    info, reader, _ = make_case()
+    set_camera_jump(reader, jump=True)
+    for topic in info.topics.values():
+        topic.capability_summary = lambda: 'synthetic test fixture: timestamps and frames'
+    ep = Episode(id='si-jump', path=Path('si-jump.mcap'), format='mcap', profile={})
+    ep._reader = reader
+    ep._info = info
+    ep.channels = dict(info.topics)
+    ep.raw = info.topics.get
+    si_ep = SIEpisode(ep)
+    si_ep.channels = dict(info.topics)
+
+    report = alignment(si_ep, method)
+    assert report['verdict'] == 'DO_NOT_USE' and report['passed'] is False
+    assert report['score'] == 0.0
+    assert report['pause_boundary_jumps']['status'] == 'checked'
+    assert report['pause_boundary_jumps']['jumps']
+
+
+def test_unchecked_camera_gap_downgrades_acceptable_to_needs_review():
+    """相机存在空档但取图失败/缺帧时，不得静默判 ACCEPTABLE，须降级为 NEEDS_REVIEW 并说明原因。"""
+    from edc.algorithms.data_quality.algorithms.Check_Timestamp import result as ct_result
+
+    info, reader, _ = make_case()
+    # 1) 缺边界帧
+    report_missing = assess_from_ir(info, reader)
+    assert report_missing['passed'] is True
+    assert report_missing['verdict'] == 'NEEDS_REVIEW'
+    assert '画面跳帧未完成检查' in report_missing['reasons'][0]
+    assert '画面跳帧未完成检查' in ct_result.explain(report_missing, {})
+    assert '画面跳帧未检查' in ct_result.note([report_missing], [], {}, '')
+
+    # 2) frames_at 为 None
+    for topic in info.topics.values():
+        topic.capability_summary = lambda: 'synthetic test fixture: timestamps and frames'
+    no_frames_ep = SimpleNamespace(channels=info.topics, raw=info.topics.get, format=info.format)
+    report_none = alignment(no_frames_ep, method)
+    assert report_none['verdict'] == 'NEEDS_REVIEW'
+    assert report_none['pause_boundary_jumps']['status'] == 'unchecked'
+    assert 'frames_at' in report_none['reasons'][0]
+
+    # 3) frames_at 抛异常
+    def boom(name, indices):
+        raise RuntimeError('decoder crashed')
+    reader.frames_at = boom
+    report_err = assess_from_ir(info, reader)
+    assert report_err['verdict'] == 'NEEDS_REVIEW'
+    assert 'decoder crashed' in report_err['reasons'][0]

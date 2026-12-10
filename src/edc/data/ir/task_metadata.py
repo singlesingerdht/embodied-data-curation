@@ -50,3 +50,14 @@ def validate_episode_metadata(metadata,catalog):
         else:
             if not isinstance(span.get('clock'),str) or not span['clock'] or span.get('time_source') not in {'acquisition','container','playback','synthetic','unknown'}:
                 raise ValueError('Second spans require explicit clock and time_source')
+    if 'declared_pause_windows' in metadata and metadata['declared_pause_windows'] is not None:
+        windows=metadata['declared_pause_windows']
+        if not isinstance(windows,list):
+            raise ValueError('Episode declared_pause_windows must be a list')
+        for win in windows:
+            if not isinstance(win,dict):
+                raise ValueError('Each declared pause window must be a mapping')
+            s,e=win.get('start_time'),win.get('end_time')
+            if (type(s) not in (float,int) or type(e) not in (float,int)
+                    or not math.isfinite(s) or not math.isfinite(e) or e<s):
+                raise ValueError('Declared pause window requires finite start_time <= end_time')

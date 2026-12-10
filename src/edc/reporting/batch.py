@@ -1,5 +1,6 @@
 """多条 episode 汇成一页 HTML 报告。只展示统一结果（edc.algorithms.base），自己不做任何判断。"""
 import json
+import re
 from collections import Counter
 from pathlib import Path
 
@@ -22,7 +23,16 @@ DECISION = {'exclude': ('含建议排除项', 'bad', '至少一项算法判为�
             'keep': ('建议保留', 'ok', '全部通过（“不适用”的项不影响）'),
             'failed': ('运行失败', 'bad', 'edc run 没有正常结束，见该条详情里的日志')}
 PROBLEM = ('EXCLUDE', 'SALVAGE', 'failed', 'REVIEW')
+_PROBLEM_RANK = {v: i for i, v in enumerate(PROBLEM)}
 _TV_LEVEL = {'keep': 'PASS', 'review': 'REVIEW', 'salvage': 'SALVAGE', 'exclude': 'EXCLUDE', 'unassessed': 'failed'}
+_SUMMARY_ORDER = (
+    ('keep', '可直接用'),
+    ('salvage', '可修复后用'),
+    ('review', '需人工复核'),
+    ('unassessed', '未评估完'),
+    ('exclude', '建议排除'),
+    ('failed', '运行失败'),
+)
 
 
 def _load_parallel_decision(run_dir):
@@ -156,14 +166,283 @@ def _decision_chip(decision):
     return f'<span class="chip {tone}" title="{esc(meaning)}">{esc(word)}</span>'
 
 
-def page(bags, info, *, algorithm_ids=None, title='批量质检报告'):
+def _clip(text, limit=48):
+    text = re.sub(r'\s+', ' ', str(text or '')).strip().rstrip('。；;')
+    return text if len(text) <= limit else text[:limit].rstrip('，；：、 ') + '…'
+
+
+def _first_clause(text):
+    text = clean_reason(text or '')
+    return re.split(r'[；;。]', text, maxsplit=1)[0].strip()
+
+
+def _dq_cause(algo, result, names):
+    """Extract (severity_rank, short_text, category_label) for a non-PASS quality algorithm."""
+    level = result['level']
+    if level not in _PROBLEM_RANK:
+        return None
+    rank = _PROBLEM_RANK[level]
+    algo_name = names.get(algo, algo)
+    note = short_note(result)
+    found = [(w, v, r) for w, v, r in problems(result) if v in _PROBLEM_RANK]
+    found.sort(key=lambda item: _PROBLEM_RANK[item[1]])
+
+    if level == 'failed':
+        return rank, f'{algo_name}未跑完', f'{algo_name}未跑完'
+
+    if algo == 'Structure_Check':
+        if note:
+            first = _first_clause(note)
+            cat = '数据太短' if first.startswith('数据太短') else _clip(first, 28)
+            return rank, _clip(note, 52), cat
+        if found:
+            first = _first_clause(found[0][2])
+            cat = '数据太短' if first.startswith('数据太短') else _clip(first, 28)
+            return rank, _clip(first, 52), cat
+
+    if algo == 'Root_Cause':
+        if note and '周期性丢帧' in note:
+            return rank, _clip(note, 56), '周期性丢帧'
+        if found:
+            first = _first_clause(found[0][2])
+            if '周期性丢帧' in first or '周期性间隔' in first:
+                return rank, _clip(first, 56), '周期性丢帧'
+            if '只有一路中断' in first or '单路中断' in first:
+                return rank, _clip(first, 52), '单路数据中断'
+            if '跨通道' in first or '多路' in first:
+                m_gap = re.search(
+                    r'(?:跨通道长间隔|多路[^（(：:]*长间隔)[^0-9]*?(\d+)\s*次[^最大]*?最大\s*([\d.]+\s*(?:ms|秒))',
+                    first,
+                )
+                if m_gap:
+                    dur_txt = m_gap.group(2).strip()
+                    if dur_txt.endswith('ms') and not dur_txt.endswith(' ms'):
+                        dur_txt = dur_txt[:-2].strip() + ' ms'
+                    return rank, f'跨通道长间隔（{m_gap.group(1)} 次，最大 {dur_txt}）', '跨通道长间隔'
+                return rank, _clip(first, 52), '跨通道长间隔'
+            return rank, _clip(first, 52), f'{algo_name}{LEVEL[level][0]}'
+
+    if algo == 'Check_Timestamp' and found:
+        reason = clean_reason(found[0][2])
+        if '子任务切换跳帧' in reason:
+            return rank, _clip(_first_clause(reason), 52), '子任务切换跳帧'
+        if '画面和动作配不上' in reason:
+            return rank, _clip(_first_clause(reason), 52), '画面动作时间不重合'
+        m_mean = re.search(r'(\d+)\s*路平均\s*([\d.]+)\s*分', reason)
+        if m_mean:
+            n_ch, avg = m_mean.group(1), m_mean.group(2)
+            m_worst = re.search(
+                r'分数最低的：([^（：:\s]+?)(?:（[^）]*）)?(?:是对照相机|和[^，：:\s]+对比)[^：:。]*?(\d+)\s*分',
+                reason,
+            )
+            if m_worst:
+                w_name, w_score = m_worst.group(1), m_worst.group(2)
+                sep = ' ' if w_name and w_name[-1].isascii() else ''
+                text = f'{algo_name} {avg} 分（{n_ch} 路平均，{w_name}{sep}最差 {w_score} 分）'
+            else:
+                text = f'{algo_name} {avg} 分（{n_ch} 路平均）'
+            return rank, _clip(text, 56), f'{algo_name}{LEVEL[level][0]}'
+        m_shared = re.search(r'只查有没有跳帧：(.+?)(?:。|$)', reason)
+        if m_shared:
+            return rank, f'{algo_name}：{_clip(m_shared.group(1), 44)}', '画面动作跳帧'
+
+    if algo == 'Numeric_Check' and found:
+        target, worst_level, reason = found[0]
+        clean_t = re.sub(r'\s+[a-z_]+$', '', target or '').strip() or target
+        more = f'等 {len(found)} 项' if len(found) > 1 else ''
+        prefix = f'{clean_t}{more}' if clean_t and clean_t != '本条' else algo_name
+        if '动过之后数值连续不变' in reason:
+            ms_vals = [float(x) for x in re.findall(r'([\d.]+)\s*毫秒', reason)]
+            dur = f'（最长 {max(ms_vals) / 1000:.1f} 秒）' if ms_vals else ''
+            return rank, f'{prefix}疑似数值冻结{dur}', '疑似数值冻结'
+        if '关节读数卡住' in reason:
+            return rank, f'{prefix}关节读数卡住（末端在动）', '关节读数卡住'
+        if '速度超过' in reason:
+            return rank, f'{prefix}速度超限', '关节速度超限'
+        if '超出 yaml 写的范围' in reason:
+            return rank, f'{prefix}数值超范围', '数值超范围'
+
+    if algo == 'Sync_Check':
+        if note and '时钟差' in note:
+            cat = '设备时钟未对准（可救）' if level == 'SALVAGE' else '设备时钟未对准'
+            return rank, _clip(note, 52), cat
+        if found:
+            first = _first_clause(found[0][2])
+            return rank, _clip(first, 52), '设备时钟未对准' if '时钟' in first else f'{algo_name}{LEVEL[level][0]}'
+
+    if found:
+        target, worst_level, reason = found[0]
+        first = _first_clause(reason)
+        sep = ' ' if target and target[-1].isascii() and target[-1].isalnum() else ''
+        more = f'{sep}等 {len(found)} 项' if len(found) > 1 else ''
+        if target and target != '本条':
+            detail = _clip(first, 32)
+            text = f'{algo_name}（{target}{more}）：{detail}' if detail else f'{algo_name}（{target}{more}）{LEVEL[worst_level][0]}'
+        else:
+            detail = _clip(first, 40)
+            text = f'{algo_name}：{detail}' if detail else f'{algo_name}{LEVEL[worst_level][0]}'
+        return rank, text, f'{algo_name}{LEVEL[level][0]}'
+
+    if note:
+        return rank, f'{algo_name}：{_clip(note, 38)}', f'{algo_name}{LEVEL[level][0]}'
+    return rank, f'{algo_name}{LEVEL[level][0]}', f'{algo_name}{LEVEL[level][0]}'
+
+
+def _episode_causes(bag, algos, value_algos, names):
+    """Collect sorted [(rank, short_text, category)] across data_quality and task_value."""
+    causes = []
+    for algo in algos:
+        res = bag['algos'].get(algo)
+        if res is not None:
+            entry = _dq_cause(algo, res, names)
+            if entry is not None:
+                causes.append(entry)
+    tv_map = bag.get('task_value') or {}
+    for valgo in value_algos:
+        vinfo = tv_map.get(valgo)
+        if not vinfo:
+            continue
+        vlevel = _TV_LEVEL.get(vinfo.get('decision'), 'failed')
+        if vlevel not in _PROBLEM_RANK:
+            continue
+        vname = names.get(valgo, valgo)
+        vreason = _first_clause(vinfo.get('reason') or '')
+        if vlevel == 'failed':
+            text = f'{vname}未跑完'
+            cat = f'{vname}未跑完'
+        else:
+            text = f'{vname}：{_clip(vreason, 52)}' if vreason else f'{vname}{LEVEL[vlevel][0]}'
+            cat = f'{vname}{LEVEL[vlevel][0]}'
+        causes.append((_PROBLEM_RANK[vlevel], text, cat))
+    causes.sort(key=lambda c: c[0])
+    return causes
+
+
+def _episode_one_liner(bag, causes):
+    """Short plain-language reason for one episode, focusing on the deciding issues."""
+    dec = bag['decision']
+    if dec == 'keep':
+        return '各项检查通过，可直接使用'
+    if dec == 'failed':
+        return '运行失败，请展开下方详情查看日志'
+    if not causes:
+        return DECISION.get(dec, ('', '', '见下方详情'))[2]
+    primary_rank = causes[0][0]
+    primary = [c for c in causes if c[0] == primary_rank]
+    shown = primary[:2] if len(primary) >= 2 else causes[:2]
+    text = '；'.join(c[1] for c in shown)
+    if len(causes) > len(shown):
+        text += f'（等共 {len(causes)} 项）'
+    return text
+
+
+def _episode_brief_html(bag, causes):
+    """Render concise vertical numbered list when an episode has >=2 issues, plain text otherwise."""
+    dec = bag['decision']
+    if dec in ('keep', 'failed') or len(causes) <= 1:
+        return esc(_episode_one_liner(bag, causes))
+    shown = causes[:3]
+    items_html = ''.join(f'<li>{esc(c[1])}</li>' for c in shown)
+    more = f'<div class="muted">其余 {len(causes) - len(shown)} 项见下方详情</div>' if len(causes) > len(shown) else ''
+    return f'<ol class="cause-list">{items_html}</ol>{more}'
+
+
+def _build_summary_html(bags, decisions, episode_causes, has_value):
+    """Top inspector-friendly Summary section (single-episode or batch)."""
+    total = len(bags)
+    if total == 1:
+        b = bags[0]
+        dec = b['decision']
+        word, tone, _ = DECISION.get(dec, (str(dec), 'na', ''))
+        causes = episode_causes[0]
+        one_liner = _episode_one_liner(b, causes)
+        bullets = ''
+        if dec not in ('keep', 'failed') and len(causes) >= 2:
+            lead = {
+                'exclude': f'这条数据建议排除，共发现 {len(causes)} 项问题：',
+                'salvage': f'这条数据可修复后使用，共发现 {len(causes)} 项问题：',
+                'review': f'这条数据需要人工复核，共发现 {len(causes)} 项问题：',
+                'unassessed': f'这条数据尚未完整评估，共发现 {len(causes)} 项问题：',
+            }.get(dec, f'{word}，共发现 {len(causes)} 项问题：')
+            shown = causes[:6]
+            items_html = ''.join(f'<li>{esc(c[1])}</li>' for c in shown)
+            more = f'<p class="muted" style="margin:4px 0 0">其余 {len(causes) - len(shown)} 项见下方详情</p>' if len(causes) > len(shown) else ''
+            bullets = f'<ol class="summary-points">{items_html}</ol>{more}'
+        else:
+            lead = {
+                'keep': '这条数据通过全部检查，可以直接使用。',
+                'exclude': f'这条数据建议排除：{one_liner}。',
+                'salvage': f'这条数据可修复后使用：{one_liner}。',
+                'review': f'这条数据需要人工复核：{one_liner}。',
+                'unassessed': f'这条数据尚未完整评估：{one_liner}。',
+                'failed': '这条数据质检运行失败，请展开下方详情查看日志。',
+            }.get(dec, f'{word}：{one_liner}。')
+        layers = ''
+        if has_value:
+            layers = (
+                '<p class="summary-layers muted">'
+                f'数据质量层：{_decision_chip(b.get("data_quality_decision"))} '
+                f'· 任务价值层：{_decision_chip(b.get("task_value_decision"))}'
+                '</p>'
+            )
+        return (
+            f'<section class="summary-hero tone-{tone}">'
+            f'<div class="summary-head"><span class="chip {tone}">{esc(word)}</span>'
+            f'<span class="summary-ep">{esc(b["name"])}</span></div>'
+            f'<p class="summary-lead">{esc(lead)}</p>'
+            f'{layers}{bullets}'
+            '</section>'
+        )
+
+    if decisions.get('keep') == total:
+        lead = f'共 {total} 条数据，全部通过，可以直接使用。'
+        hero_tone = 'ok'
+    else:
+        parts = [f'{label} {decisions[key]} 条' for key, label in _SUMMARY_ORDER if decisions.get(key)]
+        lead = f'共 {total} 条数据：{"，".join(parts)}。'
+        hero_tone = ('bad' if decisions.get('exclude') or decisions.get('failed')
+                     else 'fix' if decisions.get('salvage')
+                     else 'info' if decisions.get('unassessed')
+                     else 'warn')
+
+    cat_counts = Counter()
+    for b, causes in zip(bags, episode_causes):
+        if b['decision'] == 'keep':
+            continue
+        primary_rank = causes[0][0] if causes else None
+        ep_cats = {c[2] for c in causes if c[0] == primary_rank} if primary_rank is not None else set()
+        for cat in ep_cats:
+            cat_counts[cat] += 1
+    top_issues_html = ''
+    if cat_counts:
+        tags = ''.join(
+            f'<span class="issue-tag">{esc(cat)} <b>{n} 条</b></span>'
+            for cat, n in cat_counts.most_common(5)
+        )
+        top_issues_html = f'<div class="summary-issues"><span class="muted">主要问题：</span>{tags}</div>'
+
+    cards = ''.join(
+        f'<div class="card {DECISION[d][1]}"><strong>{decisions[d]}</strong>{DECISION[d][0]}'
+        f'<small>{DECISION[d][2]}</small></div>'
+        for d in DECISION if decisions[d]
+    )
+    layer_hint = '<p class="muted" style="margin:6px 0 0">以上结论已综合数据质量与任务价值两层并列判定：两层全通过才建议保留，任一层含排除项即建议排除。</p>' if has_value else ''
+    return (
+        f'<section class="summary-hero tone-{hero_tone}">'
+        f'<p class="summary-lead">{esc(lead)}</p>'
+        f'{top_issues_html}'
+        f'<div class="cards">{cards}</div>'
+        f'{layer_hint}'
+        '</section>'
+    )
+
+
+def page(bags, info, *, algorithm_ids=None, title='批量质检报告', extra_names=None):
     rank = list(DECISION)
     bags = sorted(bags, key=lambda b: (rank.index(b['decision']) if b['decision'] in rank else 9, b['name']))
     has_value = any(b.get('task_value') for b in bags)
     value_algos = sorted({a for b in bags for a in (b.get('task_value') or {})}) if has_value else []
     decisions = Counter(b['decision'] for b in bags)
-    cards = ''.join(f'<div class="card {DECISION[d][1]}"><strong>{decisions[d]}</strong>{DECISION[d][0]}'
-                    f'<small>{DECISION[d][2]}</small></div>' for d in DECISION if decisions[d])
     levels = {c['level'] for b in bags for c in b['algos'].values()}
     if has_value:
         levels |= {_TV_LEVEL.get(v.get('decision'), 'failed')
@@ -177,13 +456,36 @@ def page(bags, info, *, algorithm_ids=None, title='批量质检报告'):
     else:
         algos = list(ORDER) + sorted({a for b in bags for a in b['algos']} - set(ORDER))
     names = algorithm_names()
+    if extra_names:
+        for ident, label in extra_names.items():
+            if ident not in names and label:
+                names[ident] = label
     layer_head = '<th>数据质量层</th><th>任务价值层</th>' if has_value else ''
     head = layer_head + ''.join(f'<th>{esc(names.get(a, a))}</th>' for a in algos)
     rows, details, issues = [], [], {a: [] for a in algos}
     value_rows = []
+    brief_rows = []
+    episode_causes = []
+
     for i, b in enumerate(bags):
         word, tone, _ = DECISION.get(b['decision'], (b['decision'], 'na', ''))
         name = f'<a href="#bag{i}">{esc(b["name"])}</a> <span class="chip {tone}">{esc(word)}</span>'
+        causes = _episode_causes(b, algos, value_algos, names)
+        episode_causes.append(causes)
+        one_liner = _episode_one_liner(b, causes)
+        brief_layer = ''
+        if has_value:
+            brief_layer = (
+                f'<td>{_decision_chip(b.get("data_quality_decision"))}</td>'
+                f'<td>{_decision_chip(b.get("task_value_decision"))}</td>'
+            )
+        brief_rows.append(
+            f'<tr><th><a href="#bag{i}">{esc(b["name"])}</a></th>'
+            f'<td><span class="chip {tone}">{esc(word)}</span></td>'
+            f'{brief_layer}'
+            f'<td class="wrap">{_episode_brief_html(b, causes)}</td></tr>'
+        )
+
         tds, lines = [], []
         if has_value:
             dq_dec = b.get('data_quality_decision')
@@ -232,11 +534,17 @@ def page(bags, info, *, algorithm_ids=None, title='批量质检报告'):
             extra += f'<pre>{esc(readable_log(b))}</pre>'
         kept = f'<p class="muted">完整框架输出（含单条报告和视频证据）：{esc(b["kept"])}</p>' if b.get('kept') else ''
         details.append(f'<details id="bag{i}"><summary>{esc(b["name"])} <span class="chip {tone}">{esc(word)}</span> '
-                       f'<span class="muted">{str(b["size_mb"]) + " MB · " if b.get("size_mb") is not None else ""}用时 {b["seconds"]:.0f} 秒</span></summary>'
-                       f'<p class="muted">{esc(b["source"])}</p>{kept}{extra}</details>')
+                       f'<span class="muted">{esc(one_liner)}</span></summary>'
+                       f'<p class="muted">{esc(b["source"])} · '
+                       f'{str(b["size_mb"]) + " MB · " if b.get("size_mb") is not None else ""}用时 {b["seconds"]:.0f} 秒</p>'
+                       f'{kept}{extra}</details>')
+
     sections = []
+    problem_algo_count = 0
     for algo in algos:
         found = issues[algo]
+        if found:
+            problem_algo_count += 1
         tally = Counter(LEVEL[c['level']][0] for _, _, c in found if c['level'] != 'failed')
         summary_parts = [f'{k} {n} 条' for k, n in tally.items()]
         without_verdict = sum(c['level'] == 'failed' for _, _, c in found)
@@ -246,32 +554,97 @@ def page(bags, info, *, algorithm_ids=None, title='批量质检报告'):
         body = ''.join(f'<li><a href="#bag{i}">{esc(b["name"])}</a> {chip(c["level"])} <span class="muted">{esc(short_note(c))}</span><ul>'
                        + ''.join(f'<li><b>{esc(w)}</b> {esc(r)}</li>' for w, v, r in problems(c) if v in PROBLEM) + '</ul></li>'
                        for i, b, c in found)
-        text = guide(algo) if any(item['verdict'] in ('REVIEW', 'SALVAGE', 'EXCLUDE')
-                                  for _, _, result in found for item in result['items']) else ''
+        has_review = any(
+            result.get('level') == 'REVIEW'
+            or any(item.get('verdict') == 'REVIEW' for item in result['items'])
+            for _, _, result in found
+        )
+        text = guide(algo) if has_review else ''
         how = f'<p class="guide">怎么复核：{esc(text)}</p>' if text else ''
         sections.append(f'<details><summary>{esc(names.get(algo, algo))} <span class="muted">{summary}</span></summary>'
                         f'{how}<ul>{body}</ul></details>')
+
     value_section = ''
     if has_value:
         vhead = ''.join(f'<th>{esc(names.get(a, a))}</th>' for a in value_algos)
         value_section = (
-            '<h2>任务价值层一览 <span class="muted">与数据质量层并列判定：两层全通过才建议保留，任一层排除整条排除</span></h2>'
+            '<h3>任务价值层一览 <span class="muted">与数据质量层并列判定：两层全通过才建议保留，任一层排除整条排除</span></h3>'
             f'<div class="scroll"><table><thead><tr><th>数据</th><th>任务价值层</th>{vhead}</tr></thead>'
             f'<tbody>{"".join(value_rows)}</tbody></table></div>'
         )
+
     parallel_note = ('数据质量层与任务价值层并列判定：两层全部通过才建议保留，任一层含排除项整条即为“含建议排除项”。'
                      if has_value else '')
+    summary_html = _build_summary_html(bags, decisions, episode_causes, has_value)
+
+    brief_section = ''
+    if len(bags) > 1:
+        brief_layer_head = '<th>数据质量层</th><th>任务价值层</th>' if has_value else ''
+        brief_section = (
+            '<h2>逐条结论清单 <span class="muted">按严重度排序，点击数据名跳转下方完整详情</span></h2>'
+            f'<div class="brief-wrap"><table class="brief-table"><thead><tr><th>数据</th><th>结论</th>{brief_layer_head}<th>一句话说明</th></tr></thead>'
+            f'<tbody>{"".join(brief_rows)}</tbody></table></div>'
+        )
+
+    matrix_inner = ''
+    if algos or has_value:
+        dq_matrix = (
+            '<div class="scroll"><table><thead><tr><th>数据</th>'
+            f'{head}</tr></thead><tbody>{"".join(rows)}</tbody></table></div>'
+            if algos else ''
+        )
+        matrix_hint = f'共 {len(algos)} 项质量算法' + (f' + {len(value_algos)} 项价值算法' if has_value else '')
+        matrix_inner = (
+            f'<details class="tech-panel"><summary>逐算法检查矩阵 <span class="muted">（{matrix_hint}，点击展开完整表格）</span></summary>'
+            f'{dq_matrix}{value_section}</details>'
+        )
+
+    by_algo_panel = ''
+    if sections:
+        algo_hint = f'{problem_algo_count} 项发现问题' if problem_algo_count else '全部无异常'
+        by_algo_panel = (
+            f'<details class="tech-panel"><summary>按算法汇总问题 <span class="muted">（{algo_hint}）</span></summary>'
+            f'{"".join(sections)}</details>'
+        )
+
+    footer_meta = (
+        '<section class="footer-meta">'
+        f'<div class="box"><b>结论怎么读</b><ul>{legend}</ul>'
+        '<span class="muted">每个算法对每一项（一条手臂、一路相机、一个字段）给出 通过／复核／可救／排除 之一，没法检查的写明原因。'
+        '表格格子显示该算法最差的一项。整条的结论：有“排除”就是“含建议排除项”；否则有“可救”就是“可救”；'
+        f'否则有“复核”就是“建议复核”；其余是“建议保留”。“不适用”不影响结论。{parallel_note}</span></div>'
+        f'<p class="muted" style="margin:10px 0 0">输入：{esc(info["inputs"])} · 用时 {info["seconds"]:.0f} 秒（同时 {info["jobs"]} 条）<br>'
+        f'机器人配置：{esc(info["profile"])}<br>'
+        '每条由框架 <code>edc run</code> 运行所选算法；本页只汇总算法写下的结论和原因，不计算新分数、不做总分。</p>'
+        '</section>'
+    )
+
     return f'''<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>{esc(title)} · {esc(info['robot'])}</title><style>
 body{{margin:0;background:#f3f6f8;color:#192d3d;font:14px/1.6 system-ui,"Microsoft YaHei",sans-serif}}
-main{{max-width:1400px;margin:24px auto;padding:0 16px}}h1{{margin:0 0 4px}}h2{{margin:28px 0 10px;font-size:18px}}
-.muted{{color:#586c7c;font-size:13px}}a{{color:#155f83}}.box{{background:#fff;border-radius:10px;padding:10px 18px}}
-.box ul{{margin:4px 0;padding-left:18px}}.cards{{display:flex;gap:12px;flex-wrap:wrap}}
-.card{{background:#fff;border-radius:10px;padding:12px 16px;border-left:5px solid;min-width:200px;flex:1}}
-.card strong{{font-size:28px;margin-right:8px}}.card small{{display:block;color:#586c7c}}
-.scroll{{overflow-x:auto;background:#fff;border-radius:10px}}table{{border-collapse:collapse;width:100%}}
-td,th{{padding:6px 8px;border-bottom:1px solid #e3eaef;text-align:left;vertical-align:top}}
-.scroll td,.scroll th{{white-space:nowrap}}thead th{{background:#eef3f6;position:sticky;top:0}}tbody th{{font-weight:500}}
+main{{max-width:1400px;margin:24px auto;padding:0 16px}}h1{{margin:0 0 4px}}h2{{margin:24px 0 10px;font-size:17px}}h3{{margin:16px 0 8px;font-size:15px}}
+.muted{{color:#586c7c;font-size:13px}}a{{color:#155f83}}.box{{background:#f9fbfc;border-radius:8px;padding:10px 14px;margin-top:8px}}
+.box ul{{margin:4px 0;padding-left:18px}}
+.summary-hero{{background:#fff;border-radius:12px;padding:16px 20px;margin:14px 0 20px;border-left:6px solid #5b86bd;box-shadow:0 1px 4px rgba(25,45,61,.06)}}
+.summary-hero.tone-ok{{border-left-color:#3b9b5e}}.summary-hero.tone-warn{{border-left-color:#d89b1a}}
+.summary-hero.tone-bad{{border-left-color:#d0524a}}.summary-hero.tone-fix{{border-left-color:#8b5cc4}}
+.summary-hero.tone-info{{border-left-color:#5b86bd}}
+.summary-head{{display:flex;align-items:center;gap:10px;margin-bottom:6px}}
+.summary-ep{{font-weight:600;font-size:15px}}
+.summary-lead{{margin:0;font-size:16px;font-weight:600;color:#142533}}
+.summary-layers{{margin:8px 0 0}}.summary-points{{margin:8px 0 0;padding-left:20px}}.summary-points li{{margin:4px 0;font-size:14px;color:#192d3d}}
+.cause-list{{margin:0;padding-left:18px}}.cause-list li{{margin:2px 0}}
+.summary-issues{{margin:10px 0 12px;display:flex;flex-wrap:wrap;align-items:center;gap:6px}}
+.issue-tag{{display:inline-block;background:#f1f5f8;border:1px solid #d9e2ea;border-radius:6px;padding:2px 8px;font-size:13px}}
+.cards{{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}}
+.card{{background:#f9fbfc;border-radius:8px;padding:10px 14px;border-left:4px solid;min-width:170px;flex:1}}
+.card strong{{font-size:24px;margin-right:8px}}.card small{{display:block;color:#586c7c;font-size:12px}}
+.brief-wrap,.scroll{{overflow-x:auto;background:#fff;border-radius:10px}}
+table{{border-collapse:collapse;width:100%}}
+td,th{{padding:7px 10px;border-bottom:1px solid #e3eaef;text-align:left;vertical-align:top}}
+.scroll td,.scroll th{{white-space:nowrap}}.brief-table td.wrap{{white-space:normal;word-break:break-word}}
+.brief-table th{{white-space:nowrap}}
+thead th{{background:#eef3f6;position:sticky;top:0}}tbody th{{font-weight:500}}
 td small{{display:block;color:#586c7c;font-size:12px}}tr:hover td,tr:hover th{{background:#f7fafc}}
 .chip{{display:inline-block;padding:1px 8px;border-radius:5px;font-size:12px;font-weight:600;cursor:help}}
 .ok{{background:#e3f4ea;color:#1d6b3a;border-color:#3b9b5e}}.warn{{background:#fff2d6;color:#7a5200;border-color:#d89b1a}}
@@ -279,21 +652,19 @@ td small{{display:block;color:#586c7c;font-size:12px}}tr:hover td,tr:hover th{{b
 .na{{background:#eef1f3;color:#66737d;border-color:#aab4bb}}.fix{{background:#f1e8fb;color:#5b2d8a;border-color:#8b5cc4}}
 .guide{{background:#f7f9fb;border-left:3px solid #5b86bd;padding:6px 10px;margin:8px 0;font-size:13px}}
 details{{background:#fff;border-radius:10px;margin:8px 0;padding:10px 16px}}summary{{cursor:pointer;font-weight:600}}
+details.tech-panel{{background:#fff;border:1px solid #e1e8ee}}details.tech-panel>details{{border:1px solid #eef2f5}}
 details ul{{margin:6px 0;padding-left:18px}}details li{{margin:3px 0}}.detail td:first-child{{width:150px;white-space:nowrap}}
 pre{{white-space:pre-wrap;background:#f4f6f8;padding:10px;font-size:12px}}
+.footer-meta{{margin-top:24px;padding-top:8px;border-top:1px solid #dce5ec}}
 </style></head><body><main>
 <h1>{esc(title)} · {esc(info['robot'])}</h1>
-<p class="muted">{esc(info['inputs'])} · {len(bags)} 条 · {esc(info['finished'])} 完成，用时 {info['seconds']:.0f} 秒（同时 {info['jobs']} 条）<br>
-机器人配置 {esc(info['profile'])}<br>
-每条由框架 <code>edc run</code> 运行所选算法；本页只汇总算法写下的结论和原因，不计算新分数、不做总分。</p>
-<div class="box"><b>结论怎么读</b><ul>{legend}</ul>
-<span class="muted">每个算法对每一项（一条手臂、一路相机、一个字段）给出 通过／复核／可救／排除 之一，没法检查的写明原因。
-表格格子显示该算法最差的一项。整条的结论：有“排除”就是“含建议排除项”；否则有“可救”就是“可救”；
-否则有“复核”就是“建议复核”；其余是“建议保留”。“不适用”不影响结论。{parallel_note}</span></div>
-<h2>整体结论</h2><div class="cards">{cards}</div>
-<h2>逐条一览 <span class="muted">点名字看该条详情，鼠标停在格子上看原因</span></h2>
-<div class="scroll"><table><thead><tr><th>数据</th>{head}</tr></thead><tbody>{''.join(rows)}</tbody></table></div>
-{value_section}
-<h2>按算法看问题 <span class="muted">只列排除和复核</span></h2>{''.join(sections)}
-<h2>逐条详情</h2>{''.join(details)}
+<p class="muted">共 {len(bags)} 条 · {esc(info['finished'])} 完成</p>
+{summary_html}
+{brief_section}
+<h2>技术明细 <span class="muted">默认折叠，排查具体算法指标时展开</span></h2>
+{matrix_inner}
+{by_algo_panel}
+<h2>逐条详情 <span class="muted">点击展开每条数据的完整记录</span></h2>
+{''.join(details)}
+{footer_meta}
 </main></body></html>'''

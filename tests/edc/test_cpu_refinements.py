@@ -130,7 +130,7 @@ def test_root_does_not_count_same_source_topics_as_three_sources():
 
 
 def test_unrelated_long_gap_does_not_promote_short_correlated_event():
-    axes = {f'/{name}/samples': gap_axis(.03) for name in ('a', 'b', 'c')}
+    axes = {f'/{name}/samples': gap_axis(.15) for name in ('a', 'b', 'c')}
     axes['/local/samples'] = gap_axis(.676, index=110)
     result = root_assess(axes)
     assert result['root_cause']['is_real_hole']
@@ -139,6 +139,44 @@ def test_unrelated_long_gap_does_not_promote_short_correlated_event():
     assert result['sub_indicators'][1]['score'] == 70  # /local 单独断了 0.676 秒
     assert result['warnings']
     assert result['verdict'] == 'NEEDS_REVIEW'
+
+
+def test_micro_jitter_does_not_produce_correlated_stalls():
+    # 高频主臂（100Hz）常见的 25-40ms 调度微抖动不应聚成伪跨通道停顿；真实 150ms 跨通道空档仍会被检出。
+    jitter_axes = {
+        '/master_left_arm/end_pose': gap_axis(.028, index=40),
+        '/master_right_arm/end_pose': gap_axis(.032, index=40),
+        '/master_left_gripper/joint_states': gap_axis(.035, index=40),
+        '/master_right_gripper/joint_states': gap_axis(.030, index=40),
+    }
+    rc = root_assess(jitter_axes)
+    assert rc['root_cause']['correlated_gaps'] == []
+    assert rc['score'] == 100.0
+    assert rc['verdict'] == 'ACCEPTABLE'
+
+    real_axes = {name: gap_axis(.15, index=40) for name in jitter_axes}
+    rc_real = root_assess(real_axes)
+    assert len(rc_real['root_cause']['correlated_gaps']) == 1
+    assert rc_real['root_cause']['correlated_gaps'][0]['max_gap_ms'] == pytest.approx(150.0, abs=1.0)
+
+
+def test_root_cause_timestamp_scope_matches_source_groups_after_derived_drop():
+    from edc.algorithms.data_quality.algorithms.Root_Cause.algorithm import Algorithm as RootCauseAlgo
+    from edc.algorithms.data_quality.algorithms.Root_Cause import method as root_method
+
+    ep = timing_info({
+        'joint/arm/left/feedback': TopicInfo(
+            'joint/arm/left/feedback', count=100, modality='joint_space',
+            timestamps=(np.arange(100) / 30 + .001).tolist(), time_source='container',
+        ),
+    })
+    report = RootCauseAlgo._root_cause(
+        ep, root_method, shift={}, params={}, drop=('joint/arm/left/feedback',),
+    )
+    included = report['timestamp_scope']['included_topics']
+    source_groups = sorted(report['root_cause']['source_groups'])
+    assert included == source_groups == ['/arm/joint_states', '/head/rgb']
+    assert report['derived_copies_not_scored'] == ['joint/arm/left/feedback']
 
 
 def test_single_channel_gap_is_reviewed_and_named():

@@ -45,13 +45,16 @@ def test_empty_request_does_not_decode():
     assert reader.visited == []
 
 
-@pytest.mark.parametrize('canonical', [False, True])
-def test_episode_frame_access_preserves_source_indices(canonical):
+@pytest.mark.parametrize('wrapper', ['episode', 'canonical', 'si'])
+def test_episode_frame_access_preserves_source_indices(wrapper):
+    from edc.data.ir.units import SIEpisode
     reader = SequentialReader()
     episode = Episode(id='sample', path=Path('sample'), format='episode', profile={})
     episode._reader = reader
-    if canonical:
+    if wrapper == 'canonical':
         episode = CanonicalEpisode(episode)
+    elif wrapper == 'si':
+        episode = SIEpisode(episode)
     frames = episode.frames_at('camera', [2, 5])
     assert set(frames) == {2, 5}
     np.testing.assert_array_equal(frames[5], reader.images[5])

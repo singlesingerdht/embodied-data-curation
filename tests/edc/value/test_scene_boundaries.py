@@ -54,6 +54,13 @@ def test_short_view_keeps_full_reference_scan_and_marks_incomplete(tmp_path, mon
     assert result['provenance'] == json.loads((work / 'provenance.json').read_text())
 
 
+def test_sub_half_second_start_end_gaps_count_as_covered(tmp_path, monkeypatch):
+    result, _, work = invoke_hand(tmp_path, monkeypatch, {'head': list(range(11)), 'wrist': [0.3, *range(1, 10), 9.6]})
+    assert result['verdict'] == 'PASS' and result['assessment_complete']
+    wrist = json.loads((work / 'input-mapping.json').read_text())['views']['wrist']
+    assert wrist['uncovered_intervals_sec'] == [] and wrist['boundary_tolerance_sec'] <= 0.5
+
+
 @pytest.mark.parametrize('answer', [{}, {'hand': 'absent'}, {'hand': 'absent', 'candidates': 'none'},
     {'hand': [], 'candidates': []},
     {'hand': 'present', 'candidates': [{'start': float('nan'), 'end': 1, 'observation': {}}]}])
@@ -124,24 +131,27 @@ def test_unknown_time_retains_mapping_without_inventing_seconds(tmp_path):
     assert frames == {} and not mapping['coverage_complete']
 
 
-@pytest.mark.parametrize('objects,alarm,expected,complete', [
-    ([{'field': 'cup', 'sop_cell': '中上', 'result': '没找到'}], False, 'NEEDS_REVIEW', False),
-    ([{'field': 'cup', 'sop_cell': '中上', 'result': '不判'}], False, 'NEEDS_REVIEW', False),
-    ([], False, 'NEEDS_REVIEW', False),
-    (None, False, 'NEEDS_REVIEW', False),
-    ([{'field': 'cup', 'result': '通过', 'cells_off': 1}], False, 'PASS', True),
-    ([{'field': 'cup', 'sop_cell': '中上', 'actual_cell': '中下', 'result': '报警', 'cells_off': 2},
-      {'field': 'bowl', 'result': '没找到'}], True, 'FAIL', False),
+@pytest.mark.parametrize('entries,expected,complete', [
+    # 只判位置：没找到、不判的物体记进 coverage，不改结论（S08 不做缺失检测）
+    ([{'field': 'cup', 'sop_cell': '中上', 'result': '没找到'}], 'PASS', False),
+    ([{'field': 'cup', 'sop_cell': '中上', 'result': '不判'}], 'PASS', False),
+    ([], 'PASS', False),
+    (None, 'NEEDS_REVIEW', False),
+    ([{'field': 'cup', 'sop_cell': '中上', 'actual_cell': '中上', 'result': '通过', 'cells_off': 0}], 'PASS', True),
+    ([{'field': 'cup', 'sop_cell': '中上', 'actual_cell': '中下', 'result': '位置不符', 'cells_off': 2},
+      {'field': 'bowl', 'sop_cell': '中上', 'result': '没找到'}], 'SALVAGE', False),
 ])
-def test_placement_required_object_coverage(tmp_path, monkeypatch, objects, alarm, expected, complete):
+def test_placement_required_object_coverage(tmp_path, monkeypatch, entries, expected, complete):
     ep = episode(tmp_path, {'head': [0, 1]}); ep.metadata['diversity'] = {'cup': '中上'}
     monkeypatch.setattr(placement, 'save_provenance', lambda *a, **kw: {})
     monkeypatch.setattr(names, 'lookup', lambda *a, **kw: {})
     monkeypatch.setattr(method, 'models', lambda *a: None)
-    monkeypatch.setattr(method, 'check', lambda *a: (objects, alarm))
-    params = resolve_parameters(placement.plugin.spec, {'channel': 'head', 'detector': 'unused', 'segmenter': 'unused'})
-    result = placement.plugin.run(NS(episode=ep, workdir=tmp_path), params)
-    assert result['verdict'] == expected and result['assessment_complete'] is complete
+    monkeypatch.setattr(method, 'draw', lambda *a, **kw: None)
+    monkeypatch.setattr(method, 'check', lambda *a: (None if entries is None else {'notes': []}, entries))
+    params = resolve_parameters(placement.plugin.spec, {'channel': 'head', 'detector': 'unused', 'segmenter': 'unused',
+                                                        'model': 'unused'})
+    s08, s19 = placement.plugin.run(NS(episode=ep, workdir=tmp_path), params)
+    assert s08['sow'] == 'S08' and s08['verdict'] == expected and s08['assessment_complete'] is complete
 
 
 def test_vocabulary_never_writes_installation(tmp_path, monkeypatch):
@@ -229,13 +239,18 @@ def test_parallel_quality_and_task_value_decisions_and_report(tmp_path, monkeypa
     monkeypatch.setattr(placement, 'save_provenance', lambda *a, **kw: {})
     monkeypatch.setattr(names, 'lookup', lambda *a, **kw: {})
     monkeypatch.setattr(method, 'models', lambda *a: None)
-    monkeypatch.setattr(method, 'check', lambda *a: (
-        [{'field': 'cup', 'sop_cell': '中上', 'actual_cell': '中下', 'result': '报警', 'cells_off': 2}], True))
-    p_params = resolve_parameters(placement.plugin.spec, {'channel': 'head', 'detector': 'u', 'segmenter': 'u'})
+    # S08 位置不符 -> 可救（改写 SOP 记录）；S19 符合描述的有 2 个 -> 未通过
+    entries = [{'field': 'cup', 'name': 'cup', 'sop_cell': '中上', 'actual_cell': '中下', 'result': '位置不符',
+                'cells_off': 2, 'matched': 2, 'ambiguous': True}]
+    monkeypatch.setattr(method, 'draw', lambda *a, **kw: None)
+    monkeypatch.setattr(method, 'check', lambda *a: ({'notes': []}, entries))
+    p_params = resolve_parameters(placement.plugin.spec, {'channel': 'head', 'detector': 'u', 'segmenter': 'u',
+                                                          'model': 'u'})
     place_res = placement.plugin.run(NS(episode=ep, workdir=tmp_path), p_params)
-    assert place_res['verdict'] == 'FAIL' and 'edc_item' not in place_res
+    s08, s19 = place_res
+    assert s08['verdict'] == 'SALVAGE' and s08['remedy'] and s19['verdict'] == 'FAIL' and 'edc_item' not in s08
 
-    # Mixed run: data_quality PASS + Hand PASS + Placement FAIL + dataset-level Initial_State_Distribution.
+    # Mixed run: data_quality PASS + Hand PASS + Placement SALVAGE/uniqueness FAIL + dataset-level Initial_State_Distribution.
     output = tmp_path / 'out'
     run_dir = output / '_runs' / 'r1'
     meta = {
@@ -254,7 +269,7 @@ def test_parallel_quality_and_task_value_decisions_and_report(tmp_path, monkeypa
     for aid, obj_type, obj_id, reports_list in [
         ('Structure_Check', 'episode', 'ep1', [{'edc_item': Item('本条', verdict=PASS).__dict__, 'edc_note': '通过'}]),
         ('Hand_Intervention', 'episode', 'ep1', [hand_res]),
-        ('Initial_Placement_Assessment', 'episode', 'ep1', [place_res]),
+        ('Initial_Placement_Assessment', 'episode', 'ep1', place_res),
         ('Initial_State_Distribution', 'dataset', 'ds1', [{'assessment_complete': True, 'distribution': {'score': 50.0, 'total_episodes': 1, 'categories': {}}}]),
     ]:
         d = run_dir / aid; d.mkdir()
@@ -263,7 +278,7 @@ def test_parallel_quality_and_task_value_decisions_and_report(tmp_path, monkeypa
                'result': {'reports': reports_list}, 'reason': '', 'artifacts': []}
         (d / 'records.jsonl').write_text(json.dumps(rec) + '\n')
 
-    # quality.json stays pure data_quality (keep), while parallel decisions.json excludes because Placement failed.
+    # quality.json stays pure data_quality (keep), while parallel decisions.json excludes because S19 failed.
     quality = write_quality(run_dir, ['ep1'])
     assert quality[0]['decision'] == 'keep'
     assert [r['algorithm'] for r in quality[0]['results']] == ['Structure_Check']
@@ -276,8 +291,14 @@ def test_parallel_quality_and_task_value_decisions_and_report(tmp_path, monkeypa
 
     rel = write_run_report(output, run_dir, quality, seconds=1.0, episode_seconds={'ep1': 1.0}, decisions=decisions)
     html = (output / rel).read_text(encoding='utf-8')
-    assert '综合结论（数据质量 × 任务价值并列判定）' in html
+    assert 'summary-hero' in html and '数据质量层：' in html and '任务价值层：' in html
+    assert '数据质量整体结论' not in html
     assert '含建议排除项' in html and '建议保留' in html and '>未评估完<' not in html
+    assert '首帧摆放检查：' in html and '人手干预检测' in html
+    assert '<th>人手干预检测</th>' in html and '<th>首帧摆放检查</th>' in html and '<th>初始状态分布</th>' in html
+    assert 'Initial_Placement_Assessment：' not in html and 'Hand_Intervention：' not in html
+    assert 'Human hand intervention' not in html and 'Initial placement (SOP nine-grid)' not in html
+    assert 'Initial-state spatial distribution' not in html
 
     # edc batch summarize() and page() also surface the parallel combined decision cleanly.
     from edc.reporting.batch import page as batch_page, summarize as batch_summarize
@@ -292,6 +313,9 @@ def test_parallel_quality_and_task_value_decisions_and_report(tmp_path, monkeypa
                             {'robot': 'synthetic', 'inputs': '/synthetic', 'profile': 'robot.yaml',
                              'finished': 'test', 'seconds': 1.0, 'jobs': 1})
     assert '任务价值层一览' in batch_html and '数据质量层' in batch_html and '含建议排除项' in batch_html
+    assert '<th>人手干预检测</th>' in batch_html and '<th>首帧摆放检查</th>' in batch_html
+    assert '<td>人手干预检测</td>' in batch_html and '<td>首帧摆放检查</td>' in batch_html
+    assert 'Human hand intervention' not in batch_html and 'Initial placement (SOP nine-grid)' not in batch_html
 
 
 def test_env_model_dir_and_batch_auto_selection_keep_cpu_default_safe(monkeypatch):
@@ -363,3 +387,5 @@ def test_batch_summarize_supports_task_value_only_run(tmp_path):
                       {'robot': 'synthetic', 'inputs': '/synthetic', 'profile': 'robot.yaml',
                        'finished': 'test', 'seconds': 1.0, 'jobs': 1})
     assert '任务价值层一览' in html and '检测到人手干预' in html
+    assert '<th>人手干预检测</th>' in html and '<td>人手干预检测</td>' in html
+    assert 'Human hand intervention' not in html

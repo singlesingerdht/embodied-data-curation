@@ -208,3 +208,46 @@ def test_historical_mixed_run_can_render_both_categories(tmp_path):
     html = render(output, root, mixed=True)
     assert '质检报告' in html and '任务价值算法结果' in html and '原生分数：42' in html
     assert (run_file.read_bytes(), records.read_bytes()) == original
+
+
+def test_builtin_value_names_render_chinese_even_from_historical_english_run_json(tmp_path):
+    output = tmp_path / 'output'
+    root = output / '_runs/hist'
+    root.mkdir(parents=True)
+    specs = [
+        {'id': 'Initial_State_Distribution', 'version': '1.1.0', 'category': 'task_value',
+         'name': 'Initial-state spatial distribution'},
+        {'id': 'Progress_Stagnation_Attribution', 'version': '1.3.2', 'category': 'task_value',
+         'name': 'Task progress and stagnation attribution'},
+        {'id': 'test__custom_value', 'version': '1.0.0', 'category': 'task_value',
+         'name': '自定义价值算法'},
+    ]
+    metadata = {
+        'schema_version': 'edc_run_v1', 'run_id': 'hist', 'algorithms': specs,
+        'dataset': {'source': '/synthetic', 'episodes': [{'id': 'ep', 'source': '/synthetic/ep'}]},
+        'profile': {'id': 'synthetic'},
+    }
+    run_file = root / 'run.json'
+    run_file.write_text(json.dumps(metadata), encoding='utf-8')
+    original_files = {run_file: run_file.read_bytes()}
+    for spec, scope, reports in [
+        (specs[0], 'dataset', [{'assessment_complete': True, 'distribution': {'score': 25.3, 'total_episodes': 2, 'categories': {}}}]),
+        (specs[1], 'episode', [{'assessment_complete': True, 'evaluation': {'subtask_results': []}}]),
+        (specs[2], 'episode', [{'assessment_complete': True, 'score': 99}]),
+    ]:
+        folder = root / spec['id']
+        folder.mkdir(parents=True)
+        record = {'schema_version': 'edc_record_v1', 'algorithm': {'id': spec['id'], 'version': spec['version']},
+                  'object': {'type': scope, 'id': 'ds' if scope == 'dataset' else 'ep'},
+                  'status': 'completed', 'result': {'reports': reports}, 'reason': '', 'artifacts': []}
+        rec_file = folder / 'records.jsonl'
+        rec_file.write_text(json.dumps(record) + '\n', encoding='utf-8')
+        original_files[rec_file] = rec_file.read_bytes()
+
+    html = render(output, root, mixed=False)
+    assert '<th>初始状态分布</th>' in html and '<th>任务进度归因</th>' in html and '<th>自定义价值算法</th>' in html
+    assert '· 初始状态分布 ' in html and '· 任务进度归因 ' in html and '· 自定义价值算法 ' in html
+    assert 'Initial-state spatial distribution' not in html
+    assert 'Task progress and stagnation attribution' not in html
+    for path, raw in original_files.items():
+        assert path.read_bytes() == raw

@@ -27,7 +27,45 @@ def fingerprint(path):
     if not members:
         raise ValueError(f'Empty resource: {path}')
     return {'path': str(path), 'files': {
-        (p.name if path.is_file() else p.relative_to(path).as_posix()): sha256(p) for p in members}}
+        (p.name if path.is_file() else p.relative_to(path).as_posix()): cached_sha256(p) for p in members}}
+
+
+def cached_sha256(path):
+    # 模型权重每条数据都要记指纹，几 GB 重算一次要十几秒；文件大小和修改时间没变就用算过的结果
+    stat = Path(path).stat()
+    return _sha256_of(str(path), stat.st_size, stat.st_mtime_ns)
+
+
+def _cache_file():
+    root = os.environ.get('XDG_CACHE_HOME') or Path.home() / '.cache'
+    return Path(root) / 'edc' / 'sha256.json'
+
+
+@lru_cache(maxsize=None)
+def _sha256_of(path, size, mtime_ns):
+    # edc batch 每条数据是一个新进程，所以结果也记到磁盘上；读写失败就当没有缓存
+    key, file = f'{path}|{size}|{mtime_ns}', _cache_file()
+    try:
+        known = json.loads(file.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        known = {}
+    if isinstance(known, dict) and isinstance(known.get(key), str):
+        return known[key]
+    digest = sha256(path)
+    try:
+        file.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            known = json.loads(file.read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            known = {}
+        known = known if isinstance(known, dict) else {}
+        known[key] = digest
+        tmp = file.with_name(f'{file.name}.{os.getpid()}.tmp')
+        tmp.write_text(json.dumps(known), encoding='utf-8')
+        os.replace(tmp, file)  # 整个替换，几个进程同时写也不会写坏
+    except OSError:
+        pass
+    return digest
 
 
 def environment():

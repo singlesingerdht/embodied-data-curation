@@ -37,7 +37,7 @@ def task_of(episode, params):
 class HandIntervention:
     spec = AlgorithmSpec(
         id='Hand_Intervention', version='1.0.1', author='EDC', category='task_value', device='cuda',
-        name='Human hand intervention',
+        name='人手干预检测',
         description='多路 RGB：有没有人的手/手臂新进入任务区、碰到或移动任务物体（本地 Qwen3-VL 扫描 + 密帧复核）。',
         parameter_schema={'type': 'object', 'additionalProperties': False, 'required': ['views', 'model'], 'properties': {
             'views': {'type': 'object', 'description': '{视角名: 相机}，视角名会告诉模型，如 head、chest、left_wrist'},

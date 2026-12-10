@@ -1,39 +1,74 @@
-"""首帧摆放：透视九宫格和报警规则（不加载模型）。"""
+"""首帧摆放：九宫格距离和 S08/S19 判定规则（不加载模型：桌面、DINO、Qwen 都用假结果代替）。"""
+import cv2
+import numpy as np
+from PIL import Image
+
 from edc.algorithms.task_value.algorithms.Initial_Placement_Assessment import method
+from edc.algorithms.task_value.algorithms.Initial_Placement_Assessment.algorithm import reports
 
-CORNERS = ((.2, .3), (.8, .3))
-
-
-def test_perspective_grid_cells():
-    matrix = method.make_grid(CORNERS, 1.10, 1.25)
-    assert method.to_cell(matrix, .5, .32) == (1, 0)   # 远边中间 -> 中上
-    assert method.to_cell(matrix, .25, .35) == (0, 0)  # 远边左角附近 -> 左上
-    assert method.to_cell(matrix, .5, 1.0) == (1, 2)   # 画面底部中间 -> 中下
-
-
-def judge(monkeypatch, positions):
-    """positions: {英文名: 框底边中点 (x, y)}；SOP 都要求在中上。"""
-    import numpy as np
-    monkeypatch.setattr(method, 'table_mask', lambda m, img: np.ones((10, 10), bool))
-    monkeypatch.setattr(method, 'far_corners', lambda mask: CORNERS)
-    monkeypatch.setattr(method, 'detect', lambda m, img, names: {
-        n: (.9, [x - .01, y - .05, x + .01, y]) for n, (x, y) in positions.items() if n in names})
-    names = {f'{n}位置': {'en': n, 'flat': False} for n in positions}
-    return method.check(None, None, {k: '中上' for k in names}, names, 1.10, 1.25)
+SIZE = 300
+IMG = Image.new('RGB', (SIZE, SIZE))
+# 整张画面就是桌面：像素 (x, y) -> 桌面坐标 (x/300, y/300)
+GEO = {'matrix': cv2.getPerspectiveTransform(np.float32([[0, 0], [SIZE, 0], [SIZE, SIZE], [0, SIZE]]),
+                                             np.float32([[0, 0], [1, 0], [1, 1], [0, 1]])),
+       'robot': np.zeros((SIZE, SIZE), bool), 'notes': []}
 
 
-def test_two_cells_off_alarms(monkeypatch):
-    objects, alarm = judge(monkeypatch, {'cup': (.5, 1.0)})
-    assert alarm and objects[0]['actual_cell'] == '中下' and objects[0]['result'] == '报警'
+def judge(monkeypatch, found, cells, names, match=(1,)):
+    """found: {英文名: 框底边中点 (x, y) 像素}；cells: {字段名: SOP 格子}；match: 模型认可的候选编号。"""
+    monkeypatch.setattr(method, 'geometry', lambda m, img, near_y, spread: GEO)
+    monkeypatch.setattr(method, 'detect', lambda m, img, words, min_score=.3: {
+        w: [(.9, [x - 10, y - 30, x + 10, y])] for w, (x, y) in found.items() if w in words})
+    ask = lambda prompt, images, max_new_tokens: ({'match': list(match)}, '')
+    geo, entries = method.check(None, ask, IMG, cells, names, 1.10, 1.25, .55, 4)
+    return entries, reports(entries, geo['notes'], 'rgb/head', 0, cells)
 
 
-def test_one_object_one_cell_off_passes_but_two_alarm(monkeypatch):
-    assert not judge(monkeypatch, {'cup': (.25, .35)})[1]
-    assert judge(monkeypatch, {'cup': (.25, .35), 'bowl': (.75, .35)})[1]
+def test_cells_off():
+    assert method.cells_off(.5, .1, '中上') == 0
+    assert round(method.cells_off(.5, .5, '中上'), 2) == .5   # 中中格中心离中上格半格
+    assert round(method.cells_off(.5, .9, '中上'), 2) == 1.7
 
 
-def test_flat_and_duplicate_names_are_not_judged(monkeypatch):
-    monkeypatch.setattr(method, 'table_mask', lambda m, img: None)
+def test_wrong_cell_fails_and_right_cell_passes(monkeypatch):
+    names = {'杯子位置': {'en': 'cup', 'flat': False}}
+    entries, (s08, _) = judge(monkeypatch, {'cup': (150, 270)}, {'杯子位置': '中上'}, names)
+    assert entries[0]['actual_cell'] == '中下' and entries[0]['result'] == '位置不符' and s08['verdict'] == 'SALVAGE'
+    assert '中下' in s08['remedy']
+    entries, (s08, _) = judge(monkeypatch, {'cup': (150, 90)}, {'杯子位置': '中上'}, names)
+    assert entries[0]['result'] == '通过' and s08['verdict'] == 'PASS'
+
+
+def test_unfound_objects_are_not_judged(monkeypatch):
+    """不做缺失检测：DINO 没框到、模型不认的物体都只记「没找到」，S08 仍 PASS。"""
+    names = {'杯子位置': {'en': 'cup', 'flat': False}}
+    entries, (s08, _) = judge(monkeypatch, {}, {'杯子位置': '中上'}, names)
+    assert entries[0]['result'] == '没找到' and s08['verdict'] == 'PASS'
+    entries, (s08, _) = judge(monkeypatch, {'cup': (150, 270)}, {'杯子位置': '中上'}, names, match=())
+    assert entries[0]['result'] == '没找到' and s08['verdict'] == 'PASS'
+
+
+def test_flat_and_duplicate_names_skip_position(monkeypatch):
     names = {'布位置': {'en': 'cloth', 'flat': True}, '碗1位置': {'en': 'bowl', 'flat': False},
              '碗2位置': {'en': 'bowl', 'flat': False}}
-    assert method.check(None, None, {k: '中上' for k in names}, names, 1.1, 1.25) == (None, False)
+    entries, (s08, _) = judge(monkeypatch, {'cloth': (150, 270), 'bowl': (20, 270)},
+                              {k: '中上' for k in names}, names)
+    assert all('cells_off' not in e for e in entries) and s08['verdict'] == 'PASS'
+
+
+def test_two_matched_candidates_make_s19_fail(monkeypatch):
+    monkeypatch.setattr(method, 'geometry', lambda m, img, near_y, spread: GEO)
+    monkeypatch.setattr(method, 'detect', lambda m, img, words, min_score=.3: {
+        'cup': [(.9, [140, 60, 160, 90]), (.8, [40, 60, 60, 90])]})
+    ask = lambda prompt, images, max_new_tokens: ({'match': [1, 2]}, '')
+    cells = {'杯子位置': '中上'}
+    geo, entries = method.check(None, ask, IMG, cells, {'杯子位置': {'en': 'cup', 'flat': False}}, 1.1, 1.25, .55, 4)
+    s08, s19 = reports(entries, geo['notes'], 'rgb/head', 0, cells)
+    assert s08['verdict'] == 'PASS' and s19['verdict'] == 'FAIL'
+
+
+def test_no_table_needs_review(monkeypatch):
+    monkeypatch.setattr(method, 'geometry', lambda m, img, near_y, spread: None)
+    cells = {'杯子位置': '中上'}
+    geo, entries = method.check(None, None, IMG, cells, {'杯子位置': {'en': 'cup', 'flat': False}}, 1.1, 1.25, .55, 4)
+    assert geo is None and reports(entries, [], 'rgb/head', 0, cells)[0]['verdict'] == 'NEEDS_REVIEW'
