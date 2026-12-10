@@ -67,7 +67,7 @@ For `edc batch`, parameters belong under `checks.<algorithm_id>`. For `edc run`,
 <a id="results"></a>
 ## 3. Read the results
 
-HTML provides an overall decision, episode overview, problems by algorithm, and episode details. Locate the affected episode and method, then inspect its reason. Full metrics and evidence are in JSON and outputs retained with `--keep`. See the [Quick Start](../tutorial/QUICKSTART.md#results).
+HTML provides an overall summary (with decision cards and distribution charts), a concise per-episode summary table, collapsed technical panels (full algorithm matrix and problems by algorithm), and episode details. Locate the affected episode and method, then inspect its reason. Full metrics and evidence are in JSON and outputs retained with `--keep`. See the [Quick Start](../tutorial/QUICKSTART.md#results).
 
 Item verdicts are PASS, REVIEW, SALVAGE, or EXCLUDE. Inapplicability and execution failure are distinct from quality judgments.
 

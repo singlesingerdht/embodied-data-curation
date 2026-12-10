@@ -66,27 +66,27 @@
     {
       "role": "task_report_html:cabinet_tape_measure_D-A",
       "path": "docs/_static/experiments/x1pro-cabinet-curation/cabinet_tape_measure_D-A.report.html",
-      "sha256": "4045cb69f90c49bd3db29c3e2f80c850502ac516d3de568ffe66f2fb1c6a323d"
+      "sha256": "2abf4cddf911e127a605e9b3db73a0cca234095086275da6982b1e818f4a7620"
     },
     {
       "role": "task_report_html:cabinet_screwdriver_D-B",
       "path": "docs/_static/experiments/x1pro-cabinet-curation/cabinet_screwdriver_D-B.report.html",
-      "sha256": "c5daed41de70fa719fff35d2f9794d8a45f169bc60269fc2fb4772536521ed11"
+      "sha256": "3a48f14926a4aafc7ba136d1a971701c6c450d95852dce91c1105840db03f006"
     },
     {
       "role": "task_report_html:cabinet_bandage_D-C",
       "path": "docs/_static/experiments/x1pro-cabinet-curation/cabinet_bandage_D-C.report.html",
-      "sha256": "f57d0f8653580354d88f9cd916a104b765e078318f85b689000788921c6b9644"
+      "sha256": "38d614884636179ae0ce61862d78145824316fb098de5bb72b41999956236e3e"
     },
     {
       "role": "task_report_html:cabinet_flashlight_D-A",
       "path": "docs/_static/experiments/x1pro-cabinet-curation/cabinet_flashlight_D-A.report.html",
-      "sha256": "bfde87b9233a935939f33eb3ed5726b4161c050dc3c32ca06df6de21b9dea20f"
+      "sha256": "3df602be8d47bc869f2b5a2db88e847aa79d2957d5e28a9cf4876a7dbe247317"
     },
     {
       "role": "task_report_html:cabinet_parts_box_D-B",
       "path": "docs/_static/experiments/x1pro-cabinet-curation/cabinet_parts_box_D-B.report.html",
-      "sha256": "43491964b96dda0311a920577ea5d674b0d595c91362e06e646e66e3a52c7630"
+      "sha256": "ef86dce2bd5e6064a9fb5247992a56636f7bee25504369fef633dec3224002d8"
     },
     {
       "role": "projection_alignment_summary",
@@ -115,8 +115,8 @@
       },
       "static_path": "docs/_static/experiments/x1pro-cabinet-curation/cabinet_tape_measure_D-A.report.html",
       "relative_href": "cabinet_tape_measure_D-A.report.html",
-      "size_bytes": 1400581,
-      "sha256": "79e9c41907d1a80460693a9c6a2d0780b01d3dfa400673ae7e01f58516ae44e7"
+      "size_bytes": 1824010,
+      "sha256": "2abf4cddf911e127a605e9b3db73a0cca234095086275da6982b1e818f4a7620"
     },
     {
       "task_id": "cabinet_screwdriver_D-B",
@@ -133,8 +133,8 @@
       },
       "static_path": "docs/_static/experiments/x1pro-cabinet-curation/cabinet_screwdriver_D-B.report.html",
       "relative_href": "cabinet_screwdriver_D-B.report.html",
-      "size_bytes": 1971086,
-      "sha256": "a30d6a95836ac9fd71c14a97acd7988a976b2f64c1190a4b82bbe15f642c72f8"
+      "size_bytes": 2520362,
+      "sha256": "3a48f14926a4aafc7ba136d1a971701c6c450d95852dce91c1105840db03f006"
     },
     {
       "task_id": "cabinet_bandage_D-C",
@@ -151,8 +151,8 @@
       },
       "static_path": "docs/_static/experiments/x1pro-cabinet-curation/cabinet_bandage_D-C.report.html",
       "relative_href": "cabinet_bandage_D-C.report.html",
-      "size_bytes": 1318977,
-      "sha256": "203fd6d54a697b4350ef4cba00929365703254b3c299253a67d299766395b5d3"
+      "size_bytes": 1618680,
+      "sha256": "38d614884636179ae0ce61862d78145824316fb098de5bb72b41999956236e3e"
     },
     {
       "task_id": "cabinet_flashlight_D-A",
@@ -169,8 +169,8 @@
       },
       "static_path": "docs/_static/experiments/x1pro-cabinet-curation/cabinet_flashlight_D-A.report.html",
       "relative_href": "cabinet_flashlight_D-A.report.html",
-      "size_bytes": 1256150,
-      "sha256": "4f874b41b20364a64e0953cd7e5962b378beea94b3ff2fbecc9626d52fc851f2"
+      "size_bytes": 1615727,
+      "sha256": "3df602be8d47bc869f2b5a2db88e847aa79d2957d5e28a9cf4876a7dbe247317"
     },
     {
       "task_id": "cabinet_parts_box_D-B",
@@ -187,8 +187,8 @@
       },
       "static_path": "docs/_static/experiments/x1pro-cabinet-curation/cabinet_parts_box_D-B.report.html",
       "relative_href": "cabinet_parts_box_D-B.report.html",
-      "size_bytes": 1059995,
-      "sha256": "1b3b45961904808e1e632c966d2fcbe86f8957e15487903818afa4e536252679"
+      "size_bytes": 1427019,
+      "sha256": "ef86dce2bd5e6064a9fb5247992a56636f7bee25504369fef633dec3224002d8"
     }
   ],
   "edc_task_value_commit": "4b19120ecb57d0afe0fd98c7b59477751d839b3b"

@@ -67,7 +67,7 @@ with edc.open_dataset('/path/to/dataset/episode.mcap', profile=profile) as datas
 <a id="results"></a>
 ## 3. 阅读结果
 
-HTML 提供整体结论、逐条一览、按算法看问题和逐条详情。先定位有问题的轨迹与算法，再看本项原因；需要完整指标和证据时打开 JSON 或使用 `--keep` 保留的输出。真实 MCAP 的参考结果见[快速开始](../tutorial/QUICKSTART.zh-CN.md#results)。
+HTML 提供整体结论（含摘要卡与分布图）、逐条结论清单、默认折叠的技术明细（逐算法检查矩阵、按算法汇总问题）和逐条详情。先定位有问题的轨迹与算法，再看本项原因；需要完整指标和证据时打开 JSON 或使用 `--keep` 保留的输出。真实 MCAP 的参考结果见[快速开始](../tutorial/QUICKSTART.zh-CN.md#results)。
 
 单项判断为通过、复核、可救或排除；没有检查条件和执行失败与质量判断分开。
 
