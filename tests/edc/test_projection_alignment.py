@@ -382,9 +382,10 @@ def test_runner_end_to_end_records_quality_and_html(tmp_path, monkeypatch, left_
     assert '<img ' not in report_html and '<video ' not in report_html
     if expected_decision == 'review':
         assert '偏离手臂 mask' in report_html
-    if expected_decision in {'review', 'exclude'}:
         assert '怎么复核' in report_html
         assert '投影叠加视频' in report_html
+    elif expected_decision == 'exclude':
+        assert '怎么复核' not in report_html
 
 
 def test_export_frames_rejects_dimension_mismatch(tmp_path):

@@ -46,8 +46,8 @@ def test_shared_evidence_stays_in_json_without_new_html_sections():
     html = render(results)
     assert '记录与采集时间差' not in html and '差值范围' not in html
     assert '+480 ms' not in html and '已检查明细' not in html
-    assert html.count('<details') == 10  # Nine algorithm groups and one episode.
-    assert html.count('<h2>') == 4
+    assert html.count('<details') == 12  # Two tech panels, nine algorithm groups, and one episode.
+    assert html.count('<h2>') == 3
     assert '<b>结论怎么读</b>' in html
     assert '未完成评估' not in html and '没跑完' not in html and '未判定' not in html
     assert [r.to_dict() for r in results] == before

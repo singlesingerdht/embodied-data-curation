@@ -137,8 +137,21 @@ def instances(episode, supplied, mode):
         if mode == 'rgb' and (channel.modality != 'rgb' or not channel.image_available):
             continue
         # Raw numeric arrays with no declared owner must not silently become shared inputs.
+        # In non-numeric modes (timing/dedup), a raw source referenced by an explicit
+        # non-arm derived view (such as YAML `other:` entries) is a declared shared source.
+        declared_shared_source = (
+            mode != 'numeric'
+            and not channel.selection
+            and any(
+                source == name
+                for view_name, view in episode.channels.items()
+                if view_name != name and not channel_arm(profile, view_name, view)
+                for source, _ in source_fields(view.selection)
+            )
+        )
         explicit_shared = (channel.robot_part in profile.get('parts', {}) or
-            channel.modality not in {'other', 'joint_space', 'pose'} or bool(channel.selection))
+            channel.modality not in {'other', 'joint_space', 'pose'} or bool(channel.selection) or
+            declared_shared_source)
         if channel.value_available and channel.fields and not owners and not explicit_shared:
             unowned.append(name)
             excluded.append({'channel': name, 'status': 'not_checked', 'reason': 'missing_part_ownership'})

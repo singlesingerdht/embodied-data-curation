@@ -111,3 +111,38 @@ def test_selecting_one_dedup_channel_does_not_mark_other_valid_channel_missing()
     result=plugin('Dedup_Check').run(SimpleNamespace(episode=ep),{'channel':'left'})
     assert len(result)==1 and result[0]['input_channel']=='left'
     assert result[0]['unavailable_inputs']==[]
+
+
+def test_period_ms_handles_duplicate_timestamps_without_zeroing_alignment():
+    from edc.algorithms.data_quality.algorithms.Check_Timestamp.method import assess as ts_assess, period_ms
+
+    # Duplicate timestamps (dt == 0) still yield median positive period; backward or all-zero return None.
+    assert period_ms([0.0, 0.02, 0.02, 0.04, 0.06]) == pytest.approx(20.0)
+    assert period_ms([0.0, 0.02, 0.01, 0.04]) is None
+    assert period_ms([1.0, 1.0, 1.0]) is None
+
+    # Target stream with duplicate timestamps keeps alignment score while cadence drops to 0.
+    ref_ts = [100.0 + i * (1.0 / 30.0) for i in range(150)]
+    head_ts = [100.0 + i * 0.02 for i in range(250)]
+    head_ts[50] = head_ts[49]
+    head_ts[100] = head_ts[99]
+    arm_ts = [100.0 + i * 0.01 for i in range(500)]
+    report = ts_assess(
+        {'/camera_head/rgb': ref_ts, '/head/joint_states': head_ts, '/left_arm/joint_states': arm_ts},
+        cameras={'/camera_head/rgb'},
+        fmt='mcap',
+    )
+    head_sub = next(s for s in report['sub_indicators'] if s['name'] == '/head/joint_states')
+    assert head_sub['score'] > 60.0 and head_sub['score'] < 75.0
+    assert 'period_unavailable' not in (head_sub.get('raw_value') or '')
+    assert any('存在重复时间戳' in r for r in report['reasons'])
+
+    # Reference camera with duplicate timestamps is still rejected (cannot serve as alignment baseline).
+    bad_ref = list(ref_ts)
+    bad_ref[10] = bad_ref[9]
+    bad_report = ts_assess(
+        {'/camera_head/rgb': bad_ref, '/left_arm/joint_states': arm_ts},
+        cameras={'/camera_head/rgb'},
+        fmt='mcap',
+    )
+    assert bad_report['score'] == 0.0 and bad_report['passed'] is False

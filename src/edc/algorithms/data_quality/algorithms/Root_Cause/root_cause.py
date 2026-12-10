@@ -11,6 +11,8 @@ from typing import Dict, List, Any, Optional
 GAP_MIN_MS = 20.0
 CORR_WINDOW_MS = 100.0
 CORR_MIN_FAMILIES = 3
+CORR_LONG_PEER_MIN_MS = 200.0    # 长断档（>=500ms）聚类时，同组参与通道至少需同量级断档（避免被普通抖动凑单吞掉）
+CORR_LONG_PEER_RATIO = 0.25
 PERIOD_MIN_GAPS = 8
 PERIOD_CV_MAX = 0.35
 REAL_STALL_MIN_GAP_S = 0.5       # 兼容名称；单次长间隔门槛，不证明采集丢失
@@ -170,8 +172,21 @@ def _find_correlated_gaps(ts_map: Dict[str, List[float]], families=None) -> List
                                  "gap_s": float(ts[i + 1] - ts[i]), "duration_ms": round(d, 2)})
     if not all_gaps:
         return []
-    all_sorted = sorted(all_gaps, key=lambda x: x["time"])
+    all_sorted = sorted(all_gaps, key=lambda x: (x["time"], x["topic"]))
     events = []
+    long_min_ms = REAL_STALL_MIN_GAP_S * 1000.0
+
+    def _emit_cluster(members: List[dict]) -> None:
+        fams = sorted({g["family"] for g in members})
+        if len(fams) >= CORR_MIN_FAMILIES:
+            events.append({
+                "time": round(members[0]["time"], 3),
+                "duration_ms": round(members[-1]["time"] - members[0]["time"], 3) * 1000,
+                "families": fams,
+                "max_gap_ms": max(g['duration_ms'] for g in members),
+                "gaps": members,
+            })
+
     i = 0
     while i < len(all_sorted):
         cluster = [all_sorted[i]]
@@ -179,15 +194,19 @@ def _find_correlated_gaps(ts_map: Dict[str, List[float]], families=None) -> List
         while j < len(all_sorted) and all_sorted[j]["time"] - cluster[0]["time"] < CORR_WINDOW_MS / 1000.0:
             cluster.append(all_sorted[j])
             j += 1
-        cluster_families = set(g["family"] for g in cluster)
-        if len(cluster_families) >= CORR_MIN_FAMILIES:
-            events.append({
-                "time": round(cluster[0]["time"], 3),
-                "duration_ms": round(cluster[-1]["time"] - cluster[0]["time"], 3) * 1000,
-                "families": sorted(cluster_families),
-                "max_gap_ms": max(g['duration_ms'] for g in cluster),
-                "gaps": cluster,
-            })
+        max_d = max(g["duration_ms"] for g in cluster)
+        if max_d >= long_min_ms:
+            # 长断档（>=500ms）不能被普通 20-30ms 调度微抖动“凑单”吞进跨通道事件：
+            # 只有同量级断档本身覆盖 >=3 类来源时才成跨通道长停顿，否则长断档留给 single_gaps。
+            peer_min_ms = min(long_min_ms, max(CORR_LONG_PEER_MIN_MS, CORR_LONG_PEER_RATIO * max_d))
+            long_members = [g for g in cluster if g["duration_ms"] >= peer_min_ms]
+            short_members = [g for g in cluster if g["duration_ms"] < peer_min_ms]
+            if len({g["family"] for g in long_members}) >= CORR_MIN_FAMILIES:
+                _emit_cluster(long_members)
+            elif len({g["family"] for g in short_members}) >= CORR_MIN_FAMILIES:
+                _emit_cluster(short_members)
+        else:
+            _emit_cluster(cluster)
         i = j
     return events
 

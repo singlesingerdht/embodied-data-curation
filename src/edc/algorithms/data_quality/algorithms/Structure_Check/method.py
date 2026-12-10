@@ -1,11 +1,37 @@
 """模块: 结构完整性，框架通过 assess 调用（algorithm.py）。"""
-import json
 from edc.algorithms.data_quality.shared.attribution import format_report
 from edc.algorithms.data_quality.shared.quality_reporter import to_grade, normalize_weights
 from edc.algorithms.data_quality.algorithms.Structure_Check.structure_check import check_structure
 
 S_DEFAULTS = {"文件存在": 0.20, "文件可读": 0.20, "格式支持": 0.15,
               "通道完整性": 0.20, "相机配对": 0.15, "相机对称": 0.10}
+
+_CAMERA_STATUS_LABELS = {
+    "missing": "缺少",
+    "empty": "无数据",
+    "modality_mismatch": "模态不匹配",
+    "unmapped": "未映射",
+}
+
+
+def _camera_config_summary(cs: dict) -> str:
+    if not cs.get("evaluated"):
+        return cs.get("reason") or "未配置相机要求"
+    checks = cs.get("checks") or []
+    if not checks:
+        return cs.get("reason") or "无必需相机要求"
+    bad = [c for c in checks if c.get("status") != "present"]
+    if not bad:
+        return f"已检查 {len(checks)} 项相机配置，全部正常"
+    parts = []
+    for status, label in _CAMERA_STATUS_LABELS.items():
+        names = [
+            f"{c['sensor_id']}({c['modality']})" if c.get("modality") and c.get("modality") != "rgb" else c["sensor_id"]
+            for c in bad if c.get("status") == status
+        ]
+        if names:
+            parts.append(f"{label}：{'、'.join(names)}")
+    return "；".join(parts) if parts else f"异常 {len(bad)} 项"
 
 
 def _severity_to_score(sev: str) -> float:
@@ -53,9 +79,7 @@ def assess(path: str, topics: dict = None, required_topics: list = None,
         atoms.append(("相机配对", "pass", "无图像 topic, 跳过"))
 
     cs = result.get("camera_configuration", {})
-    atoms.append(("相机对称", cs.get("severity", "not_evaluated"),
-                  json.dumps(cs.get("checks", []), ensure_ascii=False) if cs.get("evaluated")
-                  else cs.get("reason", "未配置相机要求")))
+    atoms.append(("相机对称", cs.get("severity", "not_evaluated"), _camera_config_summary(cs)))
 
     s_any_zero = False
     for name, sev, raw_val in atoms:

@@ -182,7 +182,7 @@ def test_cli_records_combined_findings_and_discoverable_evidence(tmp_path):
     assert [r['algorithm'] for r in quality[0]['results']] == ['Video_Integrity']
     html = (output / entry['report']).read_text()
     assert '视频完整性' in html and '镜头污渍' in html
-    assert 'View_Coverage' not in html and html.count('<details') == 2
+    assert 'View_Coverage' not in html and html.count('<details') == 4
     assert not list(output.rglob('*.mp4'))
     assert hashlib.sha256(source.read_bytes()).hexdigest() == before
 

@@ -56,9 +56,12 @@ def period_ms(timestamps: list[float]) -> float | None:
     if len(timestamps) < 2:
         return None
     deltas = [current - previous for previous, current in zip(timestamps, timestamps[1:])]
-    if any(delta <= 0 for delta in deltas):
+    if any(delta < 0 for delta in deltas):
         return None
-    return median(deltas) * 1000.0
+    positive = [delta for delta in deltas if delta > 0]
+    if not positive:
+        return None
+    return median(positive) * 1000.0
 
 
 def window_iou(reference: list[float], target: list[float]) -> float:
@@ -317,6 +320,8 @@ def attribution_for_topic(kind: str, metrics: dict[str, Any], args: argparse.Nam
         labels.append("\u52a8\u4f5c\u6d41\u5c40\u90e8\u4e2d\u65ad")
     if kind == "camera" and metrics["long_gap_ratio"] > args.long_gap_ratio_warning:
         labels.append("\u76f8\u673a\u6d41\u6389\u5e27")
+    if metrics.get("duplicate_count", 0) > 0:
+        labels.append("\u5b58\u5728\u91cd\u590d\u65f6\u95f4\u6233")
     if not labels:
         labels.append("\u6b63\u5e38")
     return labels
@@ -429,6 +434,8 @@ def score_topic(reference: RawStream, target: RawStream, args: argparse.Namespac
             f"\u6f02\u79fb\u901f\u7387\u4e3a {drift['drift_rate_ms_per_min']:+.3f} ms/min，"
             f"\u603b\u6f02\u79fb\u65f6\u95f4\u4e3a {drift['drift_span_ms']:+.3f} ms"
         )
+    if dt.get("duplicate_count", 0) > 0:
+        reasons.append(f"存在重复时间戳 {dt['duplicate_count']} 次（节奏分记 0）")
     if dt.get("dt_cv", 0) > args.dt_cv_no_penalty:
         reasons.append(f"target dt CV \u4e3a {dt['dt_cv']:.1%}")
     if dt.get("long_gap_ratio", 0) > args.long_gap_ratio_warning:

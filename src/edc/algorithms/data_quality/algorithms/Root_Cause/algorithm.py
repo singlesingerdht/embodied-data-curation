@@ -51,17 +51,21 @@ class Algorithm(BuiltinAlgorithm):
         ts_map, excluded, unavailable = recorded_timelines(ep, shift)
         if unavailable:
             return make_ir_report('根因分析', 'root_cause', unavailable)
-        scope = {'included_topics': sorted(ts_map),
-                 'time_sources': {n: getattr(ep.raw(n), 'time_source', 'unknown') for n in ts_map}}
         if not ts_map:
+            scope = {'included_topics': [], 'time_sources': {}}
             report = make_ir_report('根因分析', 'root_cause', IRNotProvided('至少两路非 metadata 时间轴', ep.format))
             report.update(excluded_topics=excluded, timestamp_scope=scope)
             return report
         # 拆出或推算的通道和源话题是同一条时间轴，只算源话题，免得一次断档被数成几个来源
         kept = {n: t for n, t in ts_map.items() if n not in drop}
+        dropped = sorted(n for n in ts_map if n in drop) if len(kept) >= 2 else []
         ts_map = kept if len(kept) >= 2 else ts_map
+        scope = {'included_topics': sorted(ts_map),
+                 'time_sources': {n: getattr(ep.raw(n), 'time_source', 'unknown') for n in ts_map}}
         families = {n: g for n, g in (params.get('families') or {}).items() if n in ts_map} or None
         full = module.assess(ts_map, weights=params.get('weights'), families=families)
         full.update(excluded_topics=excluded, timestamp_scope=scope,
                     source_groups_input='configured' if families else 'method default (topic namespace)')
+        if dropped:
+            full['derived_copies_not_scored'] = dropped
         return full

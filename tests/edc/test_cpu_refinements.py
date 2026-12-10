@@ -141,6 +141,42 @@ def test_unrelated_long_gap_does_not_promote_short_correlated_event():
     assert result['verdict'] == 'NEEDS_REVIEW'
 
 
+def test_solo_long_gap_not_swallowed_by_short_correlated_gaps():
+    # 一路相机单路黑屏 1.5s，恰好同 100ms 窗口内另两路传感器有 30ms 微抖动：
+    # 长断档不应被短抖动凑单吞进跨通道事件，必须保留在 single_gaps 中被点名。
+    axes = {
+        '/cam/image': gap_axis(1.5, index=50),
+        '/arm_a/samples': gap_axis(.03, index=50),
+        '/arm_b/samples': gap_axis(.03, index=50),
+        '/arm_c/samples': (np.arange(150) * .01).tolist(),
+    }
+    rc = root_assess(axes)
+    assert rc['root_cause']['correlated_gaps'] == []
+    assert '/cam/image' in rc['root_cause']['single_gaps']
+    assert rc['sub_indicators'][0]['score'] == 100
+    assert rc['sub_indicators'][1]['score'] == 70
+    assert rc['verdict'] == 'NEEDS_REVIEW'
+
+
+def test_root_cause_timestamp_scope_matches_source_groups_after_derived_drop():
+    from edc.algorithms.data_quality.algorithms.Root_Cause.algorithm import Algorithm as RootCauseAlgo
+    from edc.algorithms.data_quality.algorithms.Root_Cause import method as root_method
+
+    ep = timing_info({
+        'joint/arm/left/feedback': TopicInfo(
+            'joint/arm/left/feedback', count=100, modality='joint_space',
+            timestamps=(np.arange(100) / 30 + .001).tolist(), time_source='container',
+        ),
+    })
+    report = RootCauseAlgo._root_cause(
+        ep, root_method, shift={}, params={}, drop=('joint/arm/left/feedback',),
+    )
+    included = report['timestamp_scope']['included_topics']
+    source_groups = sorted(report['root_cause']['source_groups'])
+    assert included == source_groups == ['/arm/joint_states', '/head/rgb']
+    assert report['derived_copies_not_scored'] == ['joint/arm/left/feedback']
+
+
 def test_single_channel_gap_is_reviewed_and_named():
     # 只有一路（如头部相机）断 1 秒、其他路正常：不是整机卡顿，判复核并写明哪一路、第几秒
     axes = {f'/{name}/samples': (np.arange(150) * .01).tolist() for name in ('a', 'b', 'c')}
