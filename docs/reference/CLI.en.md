@@ -25,18 +25,27 @@ Commands and common options are listed below. The installed `edc <command> --hel
 
 ```bash
 edc batch <inputs...> (--robot <yaml> | --profile <yaml>) \
-  [--jobs <N>] [--output <report.html>] [--keep <directory>] [--tmp <directory>]
+  [--jobs <N> | --gpus <0,1,...> [--per-gpu <N>]] [--algorithm <id> ...] [--output <report.html>] [--keep <directory>] [--tmp <directory>]
 ```
 
 | Option | Description |
 |---|---|
 | `--robot` / `--profile` | Robot configuration; exactly one is required |
-| `--jobs` | Number of concurrent episodes; default 16, recommended 1 for a first run |
+| `--jobs` | Concurrent episodes; default 16 for CPU checks, 1 when configured GPU checks run; mutually exclusive with `--gpus` |
+| `--gpus` | Comma-separated CUDA device identifiers; one resident process per device by default, with model caches reused between episodes |
+| `--per-gpu` | Resident processes per device; requires `--gpus` when changed from the default 1; each process loads its own models |
+| `--algorithm` | Run only these algorithms; repeatable and supported with both CPU and GPU workers |
 | `--output` | Report file; generated from robot name and time when omitted |
 | `--keep` | Save complete outputs and evidence for each episode; the directory must be new |
 | `--tmp` | Temporary directory; defaults to the system temporary directory |
 
-`batch` does not accept `--algorithm`; use `edc run` to run a subset of algorithms.
+Without `--algorithm`, batch selects the default CPU quality checks and configured episode-level task-value checks whose model paths are available as non-placeholder settings. `EDC_MODEL_DIR` can resolve model paths in robot configuration. `--gpus` changes scheduling, not algorithm selection or report decisions. A worker exits after 200 episodes and is replaced; a crashed worker fails its current episode, then a new worker handles subsequent episodes. Logs are saved under `--keep`, `--tmp`, or the system temporary directory.
+
+```bash
+edc batch <inputs...> --robot <yaml> --algorithm Hand_Intervention --gpus 0,1 --keep <new-output-directory>
+```
+
+Only models cached inside the resident process are reused; algorithms configured with a separate model interpreter keep their own execution lifecycle.
 
 ### `edc run`
 
@@ -71,6 +80,8 @@ edc workflow run <workflow.yaml> --output <directory> [--resume]
 
 | Variable | Purpose |
 |---|---|
+| `EDC_MODEL_DIR` | Model root used to resolve placeholders in robot algorithm settings |
+| `XDG_CACHE_HOME` | Optional cache root; model fingerprint records use `edc/model-hashes-v1` below it (default `~/.cache`) |
 | `EDC_PLUGINS` | Plugin folders to run directly, separated by the platform path separator (`:` on Linux/macOS); affects only the current command |
 
 Example:

@@ -1,4 +1,5 @@
 """Prepare RGB samples using EDC's declared frame and clock mappings."""
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 
 import cv2
@@ -15,6 +16,27 @@ def _boundary_tolerance_sec(times, fps):
         return 0.0
     dt = float(np.median(np.diff(times)))
     return min(MAX_BOUNDARY_TOLERANCE_SEC, max(1.0 / fps, 1.25 * dt))
+
+
+def read_view(episode, label, channel, selected, times, origin):
+    """一路相机：顺序解码，取 selected 里的帧缩到 180 像素高，返回 [(秒, 图)]。"""
+    rows = []
+    with closing(episode.iter_frames(channel)) as iterator:
+        for frame in iterator:
+            i = frame['index']
+            if i not in selected:
+                continue
+            image = np.asarray(frame['image'])
+            if image.dtype.kind == 'f' and np.isfinite(image).all() and image.min() >= 0 and image.max() <= 1:
+                image = np.rint(image * 255).astype(np.uint8)
+            if image.dtype != np.uint8 or image.ndim != 3 or image.shape[2] != 3:
+                raise ValueError(f'{label}/{i}: expected RGB uint8 or normalized RGB floats')
+            h, w = image.shape[:2]
+            rows.append((float(times[i] - origin), cv2.resize(image, (max(1, round(w * 180 / h)), 180),
+                                                             interpolation=cv2.INTER_AREA)))
+    if len(rows) != len(selected):
+        raise ValueError(f'{label}: prepared source frames disappeared')
+    return rows
 
 
 def prepare(episode, views, fps, *, upstream=None):
@@ -48,7 +70,7 @@ def prepare(episode, views, fps, *, upstream=None):
                 limitations.append(f'{label} 缺少到参考视角的完整时间或逐帧映射')
                 continue
             axes[label] = times
-    frames = {}
+    frames, jobs = {}, {}
     if axes:
         origin = min(times[0] for times in axes.values())
         end = max(times[-1] for times in axes.values())
@@ -72,24 +94,11 @@ def prepare(episode, views, fps, *, upstream=None):
                     selected.append(i)
                     last = bucket
             row['sampled_frame_indices'] = selected
-            selected = set(selected)
-            rows = []
-            with closing(episode.iter_frames(row['channel'])) as iterator:
-                for frame in iterator:
-                    i = frame['index']
-                    if i not in selected:
-                        continue
-                    image = np.asarray(frame['image'])
-                    if image.dtype.kind == 'f' and np.isfinite(image).all() and image.min() >= 0 and image.max() <= 1:
-                        image = np.rint(image * 255).astype(np.uint8)
-                    if image.dtype != np.uint8 or image.ndim != 3 or image.shape[2] != 3:
-                        raise ValueError(f'{label}/{i}: expected RGB uint8 or normalized RGB floats')
-                    h, w = image.shape[:2]
-                    rows.append((float(times[i] - origin), cv2.resize(image, (max(1, round(w * 180 / h)), 180),
-                                                                     interpolation=cv2.INTER_AREA)))
-            if len(rows) != len(selected):
-                raise ValueError(f'{label}: prepared source frames disappeared')
-            frames[label] = rows
+            jobs[label] = (row['channel'], set(selected), times)
+        # 几路相机各自顺序解码、彼此独立，放到线程里并行（解码在 C 里会释放 GIL）
+        with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
+            done = {label: pool.submit(read_view, episode, label, *job, origin) for label, job in jobs.items()}
+        frames = {label: done[label].result() for label in jobs}
         manifest.update(event_time_basis=basis, event_time_origin=float(origin),
                         requested_interval_sec=[0.0, float(end - origin)])
     manifest['limitations'] = limitations

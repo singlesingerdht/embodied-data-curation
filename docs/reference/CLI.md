@@ -25,18 +25,27 @@
 
 ```bash
 edc batch <输入...> (--robot <yaml> | --profile <yaml>) \
-  [--jobs <N>] [--output <报告.html>] [--keep <目录>] [--tmp <目录>]
+  [--jobs <N> | --gpus <0,1,...> [--per-gpu <N>]] [--algorithm <算法ID> ...] [--output <报告.html>] [--keep <目录>] [--tmp <目录>]
 ```
 
 | 选项 | 说明 |
 |---|---|
 | `--robot` / `--profile` | 机器人配置；二选一，必填 |
-| `--jobs` | 同时运行的轨迹数，默认 16；首次使用建议 1 |
+| `--jobs` | 同时运行的轨迹数；CPU 检查默认 16，启用配置中的 GPU 检查时默认 1；与 `--gpus` 互斥 |
+| `--gpus` | 逗号分隔的 CUDA 设备标识，默认每卡一个常驻进程，跨轨迹复用进程内模型缓存 |
+| `--per-gpu` | 每卡常驻进程数，默认 1；修改此值需同时指定 `--gpus`，每个进程独立加载模型 |
+| `--algorithm` | 只运行指定算法，可重复；CPU 和 GPU 批处理均支持 |
 | `--output` | 报告文件；省略时按机器人名与时间生成 |
 | `--keep` | 保存每条轨迹的完整输出与证据；目录须新建 |
 | `--tmp` | 临时目录，默认使用系统临时目录 |
 
-`batch` 不能使用 `--algorithm`；需要只跑部分算法时改用 `edc run`。
+未指定 `--algorithm` 时，批处理运行默认 CPU 质检，以及配置中模型路径已填写、不是占位符的轨迹级任务价值检查。可通过 `EDC_MODEL_DIR` 解析机器人配置中的模型路径。`--gpus` 只改变调度方式，保留算法选择与报告判定规则。常驻进程每处理 200 条轨迹回收重建；进程崩溃时当前轨迹记失败，下一条由新进程处理。日志保存在 `--keep`、`--tmp` 或系统临时目录下。
+
+```bash
+edc batch <输入...> --robot <yaml> --algorithm Hand_Intervention --gpus 0,1 --keep <新的输出目录>
+```
+
+模型复用限于常驻进程内的缓存；配置独立模型解释器的算法仍按其自身流程启动模型进程。
 
 ### `edc run`
 
@@ -71,6 +80,8 @@ edc workflow run <工作流.yaml> --output <目录> [--resume]
 
 | 变量 | 作用 |
 |---|---|
+| `EDC_MODEL_DIR` | 解析机器人算法配置中模型路径占位符的根目录 |
+| `XDG_CACHE_HOME` | 可选缓存根目录；模型指纹记录位于其下的 `edc/model-hashes-v1`，默认根目录为 `~/.cache` |
 | `EDC_PLUGINS` | 直接运行的插件文件夹列表，多个用平台路径分隔符（Linux／macOS 为 `:`）隔开；只影响当前命令 |
 
 示例：
