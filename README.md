@@ -1,5 +1,7 @@
 # Embodied Data Curation Framework
 
+> **Experimental branch — `leju-kuavo`.** This branch is used for robot data adaptation, algorithm validation, and runtime performance experiments. Features, parameters, and output formats may change. For release code and usage, see [`main`](https://github.com/singlesingerdht/embodied-data-curation/tree/main) and the published versions. Validated general improvements are integrated into `main` through separate pull requests.
+
 **EDC = Embodied Data Curation**. A data curation framework for robot data users and algorithm developers.
 
 [简体中文](README.zh-CN.md) · [EDC · Embodied Data Curation](https://singlesingerdht.github.io/embodied-data-curation/index.en.html) · [Demo Dataset (Hugging Face)](https://huggingface.co/datasets/denght/edc-x1pro-cabinet-quality-demo) · [Quick Start](https://singlesingerdht.github.io/embodied-data-curation/tutorial/QUICKSTART.html) · [Data and Robot Configuration](https://singlesingerdht.github.io/embodied-data-curation/how-to/DATA_AND_ROBOT.html) · [Data Quality](https://singlesingerdht.github.io/embodied-data-curation/reference/ALGORITHMS.html) · [Algorithm Plugins](https://singlesingerdht.github.io/embodied-data-curation/how-to/ALGORITHM_PLUGIN.html)

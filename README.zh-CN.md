@@ -1,5 +1,7 @@
 # Embodied Data Curation Framework · 具身数据整理框架
 
+> **实验分支｜`leju-kuavo`。** 本分支用于机器人数据适配、算法验证及运行性能实验，部分功能、参数和结果格式仍在调整。正式代码与使用说明请参考 [`main`](https://github.com/singlesingerdht/embodied-data-curation/tree/main) 及已发布版本。通过验证的通用改进通过独立 PR 合入主线。
+
 **EDC = Embodied Data Curation**。面向具身数据使用者与算法开发者的数据整理框架。
 
 [English](README.md) · [EDC · 具身数据整理框架](https://singlesingerdht.github.io/embodied-data-curation/index.html) · [公开演示数据集（Hugging Face）](https://huggingface.co/datasets/denght/edc-x1pro-cabinet-quality-demo) · [快速开始](https://singlesingerdht.github.io/embodied-data-curation/tutorial/QUICKSTART.zh-CN.html) · [数据与机器人配置](https://singlesingerdht.github.io/embodied-data-curation/how-to/DATA_AND_ROBOT.zh-CN.html) · [Data Quality（数据质量）](https://singlesingerdht.github.io/embodied-data-curation/reference/ALGORITHMS.zh-CN.html) · [算法扩展](https://singlesingerdht.github.io/embodied-data-curation/how-to/ALGORITHM_PLUGIN.zh-CN.html)
