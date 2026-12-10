@@ -5,6 +5,8 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
+import time
 from functools import lru_cache
 
 from edc.algorithms.channel_names import resolve_channel
@@ -27,7 +29,63 @@ def fingerprint(path):
     if not members:
         raise ValueError(f'Empty resource: {path}')
     return {'path': str(path), 'files': {
-        (p.name if path.is_file() else p.relative_to(path).as_posix()): sha256(p) for p in members}}
+        (p.name if path.is_file() else p.relative_to(path).as_posix()): cached_sha256(p) for p in members}}
+
+
+def _file_identity(path):
+    stat = path.stat()
+    return (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+
+
+def _cacheable(identity):
+    # Filesystems may round ctime/mtime: rewrites within one clock tick can
+    # retain the same metadata. Hash recently modified resources directly.
+    return time.time_ns() - max(identity[-2:]) >= 2_000_000_000
+
+
+def cached_sha256(path):
+    """Reuse model hashes only while file identity and modification metadata match.
+
+    Cache entries are independent atomic files, so concurrent batch workers do
+    not overwrite one another's entries. Source-code hashes still use sha256.
+    """
+    path = Path(path).resolve()
+    identity = _file_identity(path)
+    if not _cacheable(identity):
+        digest = sha256(path)
+        if _file_identity(path) != identity:
+            raise ValueError(f'Resource changed while hashing: {path}')
+        return digest
+    key = hashlib.sha256(json.dumps([str(path), *identity]).encode()).hexdigest()
+    root = Path(os.environ.get('XDG_CACHE_HOME') or Path.home() / '.cache')
+    cache = root / 'edc' / 'model-hashes-v1' / (key + '.json')
+    try:
+        entry = json.loads(cache.read_text(encoding='utf-8'))
+        digest = entry.get('sha256') if isinstance(entry, dict) else None
+        if (entry.get('key') == key and isinstance(digest, str) and len(digest) == 64
+                and all(c in '0123456789abcdef' for c in digest) and _file_identity(path) == identity):
+            return digest
+    except (OSError, ValueError, AttributeError):
+        pass
+    digest = sha256(path)
+    if _file_identity(path) != identity:
+        raise ValueError(f'Resource changed while hashing: {path}')
+    temporary = None
+    try:
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=cache.parent, delete=False) as stream:
+            temporary = Path(stream.name)
+            json.dump({'key': key, 'sha256': digest}, stream)
+        os.replace(temporary, cache)
+    except OSError:
+        pass  # A read-only cache must not prevent recording the actual hash.
+    finally:
+        if temporary is not None:
+            try:
+                temporary.unlink(missing_ok=True)
+            except OSError:
+                pass
+    return digest
 
 
 def environment():

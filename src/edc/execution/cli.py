@@ -63,6 +63,9 @@ def main(argv=None):
     group.add_argument('--robot', help='机器人 yaml 的路径，如 configs/robots/x1pro.yaml')
     group.add_argument('--profile', help='Robot yaml path')
     p.add_argument('--jobs', type=int, help='Episodes run at the same time (default: 16; 1 when GPU checks run)')
+    p.add_argument('--gpus', type=lambda s: [g.strip() for g in s.split(',')],
+                   help='Comma-separated CUDA devices for resident batch workers, e.g. 0,1')
+    p.add_argument('--per-gpu', type=int, default=1, help='Resident workers per GPU (default: 1)')
     p.add_argument('--algorithm', action='append', help='Only these algorithms')
     p.add_argument('--output', help='Report file (default: <robot>_report_<time>.html)')
     p.add_argument('--keep', help='Keep the full run output of every episode under this new folder')
@@ -131,7 +134,7 @@ def main(argv=None):
             from edc.execution.batch import run_batch
             result = run_batch(args.inputs, profile=args.profile, robot=args.robot,
                                jobs=args.jobs, output=args.output, keep=args.keep, tmp=args.tmp,
-                               algorithm_ids=args.algorithm)
+                               algorithm_ids=args.algorithm, gpus=args.gpus, per_gpu=args.per_gpu)
             return 1 if result['failed'] else 0
         elif args.command == 'algorithms':
             from edc.algorithms.registry import algorithms

@@ -124,6 +124,37 @@ def test_unknown_time_retains_mapping_without_inventing_seconds(tmp_path):
     assert frames == {} and not mapping['coverage_complete']
 
 
+def test_parallel_view_decode_preserves_pixels_and_times(tmp_path, monkeypatch):
+    from threading import Barrier
+    from edc.algorithms.task_value.algorithms.Hand_Intervention import inputs
+    ep = episode(tmp_path, {'head': [100, 101, 102], 'wrist': [100, 101, 102]})
+    expected, expected_mapping = inputs.prepare(ep, {'head': 'head', 'wrist': 'wrist'}, 4)
+    barrier, original = Barrier(2), inputs.read_view
+    def parallel(*args):
+        barrier.wait(timeout=5)
+        return original(*args)
+    monkeypatch.setattr(inputs, 'read_view', parallel)
+    actual, mapping = inputs.prepare(ep, {'head': 'head', 'wrist': 'wrist'}, 4)
+    assert mapping == expected_mapping
+    for view in expected:
+        for (before_t, before_pixels), (after_t, after_pixels) in zip(expected[view], actual[view]):
+            assert before_t == after_t
+            np.testing.assert_array_equal(before_pixels, after_pixels)
+
+
+def test_parallel_view_failure_is_not_silently_dropped(tmp_path, monkeypatch):
+    from edc.algorithms.task_value.algorithms.Hand_Intervention import inputs
+    ep = episode(tmp_path, {'head': [100, 101], 'wrist': [100, 101]})
+    original = inputs.read_view
+    def fail_wrist(episode, label, *args):
+        if label == 'wrist':
+            raise ValueError('wrist frame corrupted')
+        return original(episode, label, *args)
+    monkeypatch.setattr(inputs, 'read_view', fail_wrist)
+    with pytest.raises(ValueError, match='wrist frame corrupted'):
+        inputs.prepare(ep, {'head': 'head', 'wrist': 'wrist'}, 4)
+
+
 @pytest.mark.parametrize('objects,alarm,expected,complete', [
     ([{'field': 'cup', 'sop_cell': '中上', 'result': '没找到'}], False, 'NEEDS_REVIEW', False),
     ([{'field': 'cup', 'sop_cell': '中上', 'result': '不判'}], False, 'NEEDS_REVIEW', False),
