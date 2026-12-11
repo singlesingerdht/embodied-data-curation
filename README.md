@@ -31,6 +31,7 @@ See [From Quality Checks to Autonomous Data Curation](https://singlesingerdht.gi
 
 ## What's New
 
+- **[2026/12]** Published the [EDC Embodied Data Collection QC Standard (V0.1, Chinese)](EDC质检标准.md): per-episode checks, verdict rules and on-site actions for data collection.
 - **[2026/12]** Added optional GPU data-quality check [`Projection_Alignment`](docs/reference/ALGORITHMS.md#projection-alignment).
 - **[2026/12]** Published the [Quanta X1 Pro 5-Task Cabinet Retrieval Curation Experiment](docs/experiments/X1PRO_CABINET_CURATION.md) with an [online interactive report hub](https://singlesingerdht.github.io/embodied-data-curation/experiments/X1PRO_CABINET_CURATION.html), covering Data Quality, Task Value, Policy Value, and real-robot validation.
 - **[2026/12]** Published the public [EDC X1 Pro Cabinet Retrieval Demo Dataset](https://huggingface.co/datasets/denght/edc-x1pro-cabinet-quality-demo) on Hugging Face with ready-to-run quality check examples.

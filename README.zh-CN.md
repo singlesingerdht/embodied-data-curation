@@ -31,6 +31,7 @@
 
 ## 最新动态
 
+- **[2026/12]** 发布 [EDC 具身数据采集质检标准（V0.1）](EDC质检标准.md)，规定采集现场逐条质检的检查项、判定规则与处置要求。
 - **[2026/12]** 新增可选 GPU 数据质量算法[位姿投影对齐 `Projection_Alignment`](docs/reference/ALGORITHMS.zh-CN.md#projection-alignment)。
 - **[2026/12]** 发布 [Quanta X1 Pro 桌面五任务开柜取物筛选实验](docs/experiments/X1PRO_CABINET_CURATION.zh-CN.md)，提供[在线可视化总览与三层交互式报告](https://singlesingerdht.github.io/embodied-data-curation/experiments/X1PRO_CABINET_CURATION.zh-CN.html)，涵盖数据质量、任务价值与策略价值评估及真机验证结果。
 - **[2026/12]** 在 Hugging Face 公开发布 [EDC X1 Pro 桌面开柜取物演示数据集](https://huggingface.co/datasets/denght/edc-x1pro-cabinet-quality-demo)，附带可直接运行的质检脚本与示例报告。
