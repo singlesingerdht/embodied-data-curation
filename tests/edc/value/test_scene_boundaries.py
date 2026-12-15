@@ -78,9 +78,11 @@ def test_independent_clocks_are_not_fused(tmp_path, monkeypatch):
     assert json.loads((work / 'input-mapping.json').read_text())['views']['wrist']['pairing_basis'] == 'unavailable'
 
 
-def test_missing_requested_view_is_incomplete(tmp_path, monkeypatch):
+def test_missing_requested_view_is_only_noted(tmp_path, monkeypatch):
+    """缺相机由结构完整性检查负责；人手干预只记下缺了哪路，用其余相机照常判。"""
     result, _, _ = invoke_hand(tmp_path, monkeypatch, {'head': [0, 1]}, requested={'head': 'head', 'wrist': 'absent'})
-    assert result['missing_views'] == ['wrist'] and not result['assessment_complete']
+    assert result['missing_views'] == ['wrist'] and result['assessment_complete']
+    assert result['verdict'] == 'PASS' and 'wrist' in result['reason']
 
 
 def test_different_rates_complete_and_source_times_preserved(tmp_path, monkeypatch):

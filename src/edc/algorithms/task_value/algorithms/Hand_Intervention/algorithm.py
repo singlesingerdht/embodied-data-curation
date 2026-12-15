@@ -74,8 +74,7 @@ class HandIntervention:
         ask = partial(ask, params['model'])
         frames, mapping = prepare(episode, views, max(params['scan_fps'], params['review_fps']),
                                   upstream=getattr(context, 'upstream', None))
-        mapping['missing_views'] = missing
-        mapping['coverage_complete'] = mapping['coverage_complete'] and not missing
+        mapping['missing_views'] = missing  # 缺相机由质量检测的结构完整性报出，这里只记一笔、不影响结论
         write_json(work / 'input-mapping.json', mapping)
         responses = []
         def record(row):
@@ -98,7 +97,7 @@ class HandIntervention:
         say = {'confirmed': '人手接触或移动了物体', 'needs_review': '疑似人手入镜'}
         reason = '；'.join(f"{e['start']:.1f}-{e['end']:.1f}s {say[e['verdict']]}" for e in shown)
         if missing:
-            reason = '；'.join(filter(None, [reason, '这条数据没有 ' + '、'.join(missing) + ' 相机，用其余相机检查']))
+            reason = '；'.join(filter(None, [reason, '这条数据没有 ' + '、'.join(missing) + ' 相机（缺相机由结构完整性检查），用其余相机检查']))
         if failures:
             reason = '；'.join(filter(None, [reason, f'{len(failures)} 个窗口模型没答出有效结果，需要人看']))
         complete = (mapping['coverage_complete'] and not failures
