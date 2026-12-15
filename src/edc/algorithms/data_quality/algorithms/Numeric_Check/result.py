@@ -6,6 +6,21 @@ GUIDE = '在回放工具里跳到所列时刻（北京时间）看手臂。速�
 
 
 def explain(report, labels):
+    if report.get('adapter_check') == 'whole_arm_idle':
+        info = report.get('whole_arm_idle') or {}
+        violations = info.get('violations') or []
+        if not violations:
+            return ''
+        pos_label = {'mid': '任务中途', 'start': '开头', 'end': '结尾', 'edge': '首尾'}
+        arm_word = '双臂与夹爪' if (info.get('arms_checked') or 0) >= 2 else '机械臂与夹爪'
+        shown = '；'.join(
+            f"{clock_time(v['start_time_s'])} 起（{pos_label.get(v.get('position'), '任务中途')}）"
+            f"连续静止 {v['duration_s']:.1f} 秒（超过 {v['limit_s']:g} 秒上限）"
+            for v in violations[:3]
+        )
+        more = f'（另有 {len(violations) - 3} 段）' if len(violations) > 3 else ''
+        return f'全臂长时静止：{shown}{more}，{arm_word}在此期间均未明显运动'
+
     def events(kind):
         return [e for c in report.get('review_candidates') or [] for e in c.get('events') or [] if e.get('type') == kind]
 
@@ -50,6 +65,9 @@ def explain(report, labels):
 
 def target(report, labels):
     """“通道 字段”，通道有中文名时用中文名；没有字段的报告按通用规则。"""
+    if report.get('adapter_check') == 'whole_arm_idle':
+        arms = (report.get('whole_arm_idle') or {}).get('arms_checked') or 0
+        return '双臂长时静止' if arms >= 2 else '机械臂长时静止'
     channel, field = report.get('input_channel', ''), report.get('input_field')
     if field:
         return f'{labels[channel]} {field}' if channel in labels else f'{channel}.{field}'

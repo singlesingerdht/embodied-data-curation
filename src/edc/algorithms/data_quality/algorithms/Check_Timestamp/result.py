@@ -1,7 +1,7 @@
 """时间戳对齐：把本算法的报告翻成统一检查项 Item（edc.algorithms.base）；各算法共用的规则在 data_quality/shared/verdicts.py。"""
 import re
 
-from edc.algorithms.data_quality.shared.verdicts import clock_time, texts
+from edc.algorithms.data_quality.shared.verdicts import SIDE, clock_time, texts
 from .method import DEFAULT_PASS_THRESHOLD as _PASS, DEFAULT_REVIEW_THRESHOLD as _REVIEW
 
 
@@ -11,14 +11,42 @@ GUIDE = f'每一路单独打分，整条结论看各路的平均分（头部相�
 def explain(report, labels):
     jumps = (report.get('pause_boundary_jumps') or {}).get('jumps') or []
     if jumps:
-        listed = '；'.join(
-            f"{clock_time(j['start_time'])}处相机空档（{j['gap_ms']:.0f} 毫秒）前后画面显著变化"
-            f"（{labels.get(j.get('camera'), j.get('camera', ''))}，变化像素占比 {j.get('frac', 0):.2f}）"
-            for j in jumps[:3])
+        parts = []
+        has_image = False
+        has_pose = False
+        for j in jumps[:3]:
+            is_pose = j.get('kind') == 'pose' or ('delta_cm' in j and 'frac' not in j)
+            if is_pose:
+                has_pose = True
+                side_text = SIDE.get(j.get('side'), '') or labels.get(j.get('channel'), j.get('channel', ''))
+                parts.append(
+                    f"{clock_time(j['start_time'])}处相机空档（{j['gap_ms']:.0f} 毫秒）期间"
+                    f"{side_text}末端位移 {j.get('delta_cm', 0):.1f} 厘米"
+                )
+            else:
+                has_image = True
+                parts.append(
+                    f"{clock_time(j['start_time'])}处相机空档（{j['gap_ms']:.0f} 毫秒）前后画面显著变化"
+                    f"（{labels.get(j.get('camera'), j.get('camera', ''))}，变化像素占比 {j.get('frac', 0):.2f}）"
+                )
+        for j in jumps[3:]:
+            if j.get('kind') == 'pose' or ('delta_cm' in j and 'frac' not in j):
+                has_pose = True
+            else:
+                has_image = True
+        listed = '；'.join(parts)
         more = f'，共 {len(jumps)} 处' if len(jumps) > 3 else ''
-        thr = report['pause_boundary_jumps'].get('threshold_frac') or 0.26
-        return (f'子任务切换跳帧：{listed}{more}。超过 {thr:.2f} 判定阈值，'
-                '空档期间画面没录上、前后画面突然跳一下，判不合格')
+        pbj = report['pause_boundary_jumps']
+        thr_frac = pbj.get('threshold_frac') or 0.26
+        thr_cm = (pbj.get('threshold_m') or 0.03) * 100.0
+        if has_pose and has_image:
+            thr_text = f'超过 {thr_cm:g} 厘米末端位移或 {thr_frac:.2f} 画面变化判定阈值'
+        elif has_pose:
+            thr_text = f'超过 {thr_cm:g} 厘米末端位移阈值'
+        else:
+            thr_text = f'超过 {thr_frac:.2f} 判定阈值'
+        return (f'子任务切换跳帧：{listed}{more}。{thr_text}，'
+                '空档期间机械臂运动或画面没录上、前后画面突然跳一下，判不合格')
     over = report.get('over_limit_gaps') or []
     if over:
         tp = report.get('threshold_profile') or {}
@@ -146,7 +174,15 @@ def note(reports, items, labels, common):
     jumps = next((r['pause_boundary_jumps']['jumps'] for r in reports
                   if (r.get('pause_boundary_jumps') or {}).get('jumps')), None)
     if jumps:
-        return '；'.join(filter(None, [f'子任务切换跳帧 {len(jumps)} 处', common]))
+        # 同一时刻图像与末端位移双路同时命中时，按 0.5s 聚类计为同一处跳帧事件。
+        times = sorted(float(j.get('start_time', 0.0)) for j in jumps)
+        events = 1
+        anchor = times[0]
+        for t in times[1:]:
+            if t - anchor > 0.5:
+                events += 1
+                anchor = t
+        return '；'.join(filter(None, [f'子任务切换跳帧 {events} 处', common]))
     over_rep = next((r for r in reports if r.get('over_limit_gaps')), None)
     if over_rep:
         over = over_rep['over_limit_gaps']

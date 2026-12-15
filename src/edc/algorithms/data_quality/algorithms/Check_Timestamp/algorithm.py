@@ -81,6 +81,59 @@ class timestamp_scoring:
             setattr(self.module, name, value)
 
 
+def _feedback_pose_streams(ep, shift=None):
+    """提取所有可用的反馈末端位姿通道（换算为米，并与 ts_map 使用同一时钟平移），供跳帧双保险检查使用。"""
+    import numpy as np
+    unit_scale = {'m': 1.0, 'meter': 1.0, 'meters': 1.0, 'mm': 0.001, 'cm': 0.01}
+    shift = shift or {}
+    candidates = []
+    for name, c in ep.channels.items():
+        if c.modality != 'pose' or not c.value_available:
+            continue
+        if c.fields is None or 'position' not in c.fields:
+            continue
+        if c.timestamps is None or len(c.timestamps) < 2:
+            continue
+        if c.time_source not in {'acquisition', 'container'}:
+            continue
+        try:
+            spec = c.field_spec('position') or {}
+        except Exception:
+            spec = {}
+        kind = spec.get('source_kind') or getattr(c, 'source_kind', None) or 'unknown'
+        if kind == 'command':
+            continue
+        candidates.append((name, c, kind, spec))
+    feedback = [item for item in candidates if item[2] == 'feedback']
+    chosen = feedback or candidates
+    streams = {}
+    for name, c, _, spec in chosen:
+        unit = spec.get('unit') or getattr(c, 'unit', None)
+        scale = unit_scale.get(str(unit).lower()) if unit else None
+        if scale is None:
+            continue
+        try:
+            positions = np.asarray(ep.read_signal(name, 'position'), dtype=float)
+        except Exception:
+            continue
+        if positions.ndim != 2 or positions.shape[1] != 3 or len(positions) != len(c.timestamps):
+            continue
+        offset = 0.0
+        raw_ch = ep.raw(name) if hasattr(ep, 'raw') else None
+        for key in (name, (c.selection or {}).get('channel'),
+                    getattr(raw_ch, 'source', None), getattr(c, 'source', None)):
+            if key and key in shift:
+                offset = float(shift[key])
+                break
+        ts_shifted = [float(t) + offset for t in c.timestamps]
+        streams[name] = {
+            'side': getattr(c, 'side', 'unknown'),
+            'timestamps': ts_shifted,
+            'positions_m': positions * scale,
+        }
+    return streams
+
+
 def alignment(ep, module, shift=None, drop=(), diagnosis=None, **params):
     """跨路对齐：取各路时间轴（先平移时钟、去掉派生副本）交给 method.assess，再记下哪些通道参与、哪些没参与。"""
     ts_map, excluded, unavailable = recorded_timelines(ep, shift, drop)
@@ -88,6 +141,7 @@ def alignment(ep, module, shift=None, drop=(), diagnosis=None, **params):
         from edc.data.readers.base import make_ir_report
         return make_ir_report('时间戳对齐质量', 'check_timestamp', unavailable)
     cameras = {n for n in ts_map if getattr(ep.raw(n), 'modality', None) in {'image', 'rgb'}}
+    pose_streams = _feedback_pose_streams(ep, shift)
     meta = getattr(ep, 'metadata', None) or {}
     raw_windows = meta.get('declared_pause_windows') if 'declared_pause_windows' in meta else meta.get('subtask_switches')
     declared_pause_windows = align_declared_pause_windows(raw_windows, diagnosis)
@@ -96,7 +150,8 @@ def alignment(ep, module, shift=None, drop=(), diagnosis=None, **params):
         params['max_pause_ms'] = float(max_pause_s) * 1000.0
     result = module.assess(ts_map, cameras, ep.format, available_summary(ep),
                            frames_at=getattr(ep, "frames_at", None),
-                           declared_pause_windows=declared_pause_windows, **params)
+                           declared_pause_windows=declared_pause_windows,
+                           pose_streams=pose_streams, **params)
     result['excluded_topics'] = excluded
     if excluded:
         result.setdefault('reasons', []).append(
@@ -117,7 +172,7 @@ class Algorithm(BuiltinAlgorithm):
     parameters = {'shared_row_max_gap_s': {'type': 'number', 'exclusiveMinimum': 0,
         'description': '所有通道共用一条行时间（导出时已逐帧对齐）时，相邻两行最多相隔多少秒；超过算空档、进复核。不填按中位行间隔的 3 倍'},
         'pause_jump_threshold_m': {'type': 'number', 'exclusiveMinimum': 0, 'default': 0.03,
-            'description': '已弃用的末端位移阈值；兼容读取，图像检查使用 pause_jump_image_frac'},
+            'description': '相机空档前后机械臂末端物理位移阈值（米，默认 0.03 米），与画面像素差阈值构成 OR 联合判据'},
         'pause_jump_image_frac': {'type': 'number', 'exclusiveMinimum': 0, 'maximum': 1, 'default': 0.26,
             'description': '相机空档前后两帧在 160×120 灰度图中差值超过 25 的像素占比；超过此阈值判画面跳变'},
         'max_pause_s': {'type': 'number', 'exclusiveMinimum': 0, 'default': 3.0,

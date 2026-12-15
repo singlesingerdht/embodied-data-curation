@@ -251,6 +251,10 @@ def _dq_cause(algo, result, names):
         clean_t = re.sub(r'\s+[a-z_]+$', '', target or '').strip() or target
         more = f'等 {len(found)} 项' if len(found) > 1 else ''
         prefix = f'{clean_t}{more}' if clean_t and clean_t != '本条' else algo_name
+        if '全臂长时静止' in reason or '长时静止' in reason:
+            sec_vals = [float(x) for x in re.findall(r'连续静止\s*([\d.]+)\s*秒', reason)]
+            dur = f'（最长 {max(sec_vals):.1f} 秒）' if sec_vals else ''
+            return rank, f'{prefix}{dur}', '长时静止'
         if '动过之后数值连续不变' in reason:
             ms_vals = [float(x) for x in re.findall(r'([\d.]+)\s*毫秒', reason)]
             dur = f'（最长 {max(ms_vals) / 1000:.1f} 秒）' if ms_vals else ''

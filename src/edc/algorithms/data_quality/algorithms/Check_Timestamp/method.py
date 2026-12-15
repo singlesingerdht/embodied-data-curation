@@ -355,6 +355,7 @@ def _pause_boundary_image_jumps(cameras, frames_at,
             compared += 1
             if frac > threshold_frac:
                 result["jumps"].append({
+                    "kind": "image",
                     "camera": name, "start_time": float(ts[i]), "end_time": float(ts[i + 1]),
                     "gap_ms": float(dts[i] * 1000.0), "frac": round(frac, 3), "mad": round(mad, 1),
                 })
@@ -368,15 +369,135 @@ def _pause_boundary_image_jumps(cameras, frames_at,
 
 
 
+def _pause_boundary_pose_stream_jumps(cameras,
+                                      ts_map: dict[str, list[float]],
+                                      pose_streams: dict[str, dict[str, Any]] | None,
+                                      threshold_m: float | None = None,
+                                      align_tol_s: float = 0.15) -> dict[str, Any]:
+    """相机空档前后反馈末端物理位移跳帧检查（与纯图像像素差构成 OR 双保险）。
+
+    直接扫描非深度相机的空档（> max(2×中位帧隔, 0.2s)），不依赖多通道停顿窗口；
+    对每个空档 [ca, cb] 与每路反馈末端位置（米，已应用与 ts_map 相同的时钟平移），
+    量取空档两端的欧氏位移 ||p(cb) - p(ca)||，超过 threshold_m 判跳帧。
+    同一手臂在 0.5s 内的多相机同步空档合并去重，只保留最大位移的一条记录。
+    """
+    import numpy as np
+
+    if threshold_m is None:
+        threshold_m = DEFAULT_PAUSE_JUMP_THRESHOLD_M
+    result: dict[str, Any] = {
+        "status": "checked",
+        "threshold_m": float(threshold_m),
+        "channels": [],
+        "jumps": [],
+        "unchecked_channels": [],
+    }
+    if not pose_streams:
+        return {**result, "status": "unchecked", "reason": "无可用反馈末端位置通道，未检查末端位移跳帧"}
+
+    cam_gaps: list[tuple[str, float, float]] = []
+    for cname in sorted(cameras):
+        if cname not in ts_map or len(ts_map[cname]) < 2 or "depth" in cname.lower():
+            continue
+        ts = np.asarray(ts_map[cname], dtype=float)
+        dts = np.diff(ts)
+        positive = dts[dts > 0]
+        if not len(positive):
+            continue
+        med = float(np.median(positive))
+        thr = max(2.0 * med, 0.2)
+        for i in np.where(dts > thr)[0]:
+            cam_gaps.append((cname, float(ts[int(i)]), float(ts[int(i) + 1])))
+
+    for name in sorted(pose_streams):
+        stream = pose_streams[name] or {}
+        raw_ts = stream.get("timestamps")
+        raw_pos = stream.get("positions_m")
+        if raw_ts is None or raw_pos is None:
+            continue
+        ts_arr = np.asarray(raw_ts, dtype=float)
+        pos_arr = np.asarray(raw_pos, dtype=float)
+        if ts_arr.ndim != 1 or len(ts_arr) < 2 or pos_arr.ndim != 2 or pos_arr.shape[1] != 3 or len(pos_arr) != len(ts_arr):
+            continue
+        result["channels"].append(name)
+        if not cam_gaps:
+            continue
+        side = stream.get("side", "unknown")
+        candidates: list[dict[str, Any]] = []
+        for cname, ca, cb in cam_gaps:
+            i = int(np.searchsorted(ts_arr, ca, side="right")) - 1
+            j = int(np.searchsorted(ts_arr, cb, side="left"))
+            if i < 0 or j >= len(ts_arr) or j <= i:
+                continue
+            if abs(float(ts_arr[i]) - ca) > align_tol_s or abs(float(ts_arr[j]) - cb) > align_tol_s:
+                continue
+            p, q = pos_arr[i], pos_arr[j]
+            if not (np.isfinite(p).all() and np.isfinite(q).all()):
+                continue
+            delta_m = float(np.linalg.norm(q - p))
+            if delta_m > threshold_m:
+                candidates.append({
+                    "kind": "pose",
+                    "channel": name,
+                    "side": side,
+                    "camera": cname,
+                    "start_time": ca,
+                    "end_time": cb,
+                    "gap_ms": round((cb - ca) * 1000.0, 1),
+                    "delta_m": round(delta_m, 4),
+                    "delta_cm": round(delta_m * 100.0, 2),
+                })
+        # 跨多相机同事件去重：同一手臂在 0.5s 内的同步空档合并为一条（保留最大 delta_m）
+        candidates.sort(key=lambda item: item["start_time"])
+        deduped: list[dict[str, Any]] = []
+        for cand in candidates:
+            if deduped and abs(cand["start_time"] - deduped[-1]["start_time"]) <= 0.5:
+                if (cand["delta_m"], cand["gap_ms"]) > (deduped[-1]["delta_m"], deduped[-1]["gap_ms"]):
+                    deduped[-1] = cand
+            else:
+                deduped.append(cand)
+        result["jumps"].extend(deduped)
+
+    result["jumps"].sort(key=lambda item: (item["start_time"], item["channel"]))
+    if not result["channels"]:
+        result["status"] = "unchecked"
+        result["reason"] = "无可用反馈末端位置通道，未检查末端位移跳帧"
+    return result
+
+
 def _pause_image_jump_reasons(boundary: dict[str, Any]) -> list[str]:
     jumps = boundary.get("jumps") or []
     if not jumps:
         return []
-    thr = boundary.get("threshold_frac", DEFAULT_PAUSE_JUMP_IMAGE_FRAC)
-    parts = [f"{j['start_time']:.3f}s 处相机空档 {j['gap_ms']:.0f} 毫秒前后画面显著变化"
-             f"（{j['camera']}，变化像素占比 {j['frac']:.2f}）" for j in jumps]
-    return [f"子任务切换跳帧：{'；'.join(parts)}。超过 {thr:.2f} 判定阈值，"
-            "空档期间画面未被记录、前后画面跳变，判不合格"]
+    thr_frac = boundary.get("threshold_frac", DEFAULT_PAUSE_JUMP_IMAGE_FRAC)
+    thr_cm = boundary.get("threshold_m", DEFAULT_PAUSE_JUMP_THRESHOLD_M) * 100.0
+    side_label = {"left": "左臂", "right": "右臂", "main": "主臂"}
+    parts = []
+    has_image = False
+    has_pose = False
+    for j in jumps:
+        is_pose = j.get("kind") == "pose" or ("delta_cm" in j and "frac" not in j)
+        if is_pose:
+            has_pose = True
+            label = side_label.get(j.get("side"), "")
+            parts.append(
+                f"{j['start_time']:.3f}s 处相机空档 {j['gap_ms']:.0f} 毫秒期间"
+                f"{label}末端位移 {j['delta_cm']:.1f} 厘米（{j['channel']}）"
+            )
+        else:
+            has_image = True
+            parts.append(
+                f"{j['start_time']:.3f}s 处相机空档 {j['gap_ms']:.0f} 毫秒前后画面显著变化"
+                f"（{j['camera']}，变化像素占比 {j['frac']:.2f}）"
+            )
+    if has_pose and has_image:
+        thr_text = f"超过 {thr_cm:g} 厘米末端位移或 {thr_frac:.2f} 画面变化判定阈值"
+    elif has_pose:
+        thr_text = f"超过 {thr_cm:g} 厘米末端位移判定阈值"
+    else:
+        thr_text = f"超过 {thr_frac:.2f} 判定阈值"
+    return [f"子任务切换跳帧：{'；'.join(parts)}。{thr_text}，"
+            "空档期间机械臂运动或画面未被记录、前后画面跳变，判不合格"]
 
 
 def _pause_image_unchecked_reasons(boundary: dict[str, Any]) -> list[str]:
@@ -1019,12 +1140,16 @@ def assess(ts_map: dict, cameras, fmt: str = '', available: str = '', weights: d
            pause_jump_threshold_m: float = None,
            declared_pause_windows: list[dict[str, Any]] | None = None,
            subtask_switches: list[dict[str, Any]] | None = None,
-           max_pause_ms: float = DEFAULT_HARD_MAX_GAP_MS) -> dict:
+           max_pause_ms: float = DEFAULT_HARD_MAX_GAP_MS,
+           pose_streams: dict[str, dict[str, Any]] | None = None) -> dict:
     """各路时间轴 {topic: [秒]}（已去掉生成的时间和 metadata 通道）→ 时间戳对齐报告。
     cameras：哪些 topic 是相机（参考从相机里选）；fmt、available：不能评估时写进说明的数据格式和可用内容。"""
     if pause_jump_image_frac is not None:
         if not math.isfinite(pause_jump_image_frac) or not 0 < pause_jump_image_frac <= 1:
             raise ValueError('pause_jump_image_frac must be in (0, 1]')
+    if pause_jump_threshold_m is not None:
+        if not math.isfinite(pause_jump_threshold_m) or pause_jump_threshold_m <= 0:
+            raise ValueError('pause_jump_threshold_m must be a positive finite number')
     if not math.isfinite(max_pause_ms) or max_pause_ms <= 0:
         raise ValueError('max_pause_ms must be a positive finite number')
     args = argparse.Namespace(
@@ -1070,15 +1195,44 @@ def assess(ts_map: dict, cameras, fmt: str = '', available: str = '', weights: d
     exceeded_windows = pause_info["exceeded_windows"]
     over_limit_gaps = find_over_limit_gaps(ts_map, max_gap_ms=max_pause_ms)
     try:
-        boundary_jumps = _pause_boundary_image_jumps(
+        image_jumps = _pause_boundary_image_jumps(
             cameras, frames_at, ts_map, threshold_frac=pause_jump_image_frac)
     except Exception as exc:
-        boundary_jumps = {
+        image_jumps = {
             "status": "unchecked",
             "threshold_frac": pause_jump_image_frac if pause_jump_image_frac is not None
             else DEFAULT_PAUSE_JUMP_IMAGE_FRAC,
             "cameras": [], "jumps": [], "unchecked_channels": [],
             "reason": f"画面跳帧检查不可用，已跳过：{exc}"}
+
+    eff_threshold_m = (float(pause_jump_threshold_m) if pause_jump_threshold_m is not None
+                       else DEFAULT_PAUSE_JUMP_THRESHOLD_M)
+    pose_jumps_res = None
+    if pose_streams:
+        try:
+            pose_jumps_res = _pause_boundary_pose_stream_jumps(
+                cameras, ts_map, pose_streams, threshold_m=eff_threshold_m)
+        except Exception as exc:
+            pose_jumps_res = {
+                "status": "unchecked",
+                "threshold_m": eff_threshold_m,
+                "channels": [], "jumps": [], "unchecked_channels": [],
+                "reason": f"末端位移跳帧检查不可用，已跳过：{exc}"}
+
+    img_list = list(image_jumps.get("jumps") or [])
+    pose_list = list((pose_jumps_res or {}).get("jumps") or [])
+    combined_jumps = sorted(img_list + pose_list, key=lambda item: item.get("start_time", 0.0))
+    boundary_jumps = {
+        **image_jumps,
+        "threshold_m": eff_threshold_m,
+        "pose_channels": list((pose_jumps_res or {}).get("channels") or []),
+        "image_jumps": img_list,
+        "pose_jumps": pose_list,
+        "jumps": combined_jumps,
+    }
+    if combined_jumps or (pose_jumps_res or {}).get("status") == "checked":
+        if image_jumps.get("status") != "checked" and combined_jumps:
+            boundary_jumps["status"] = "checked"
 
     reference_row, broken = score_reference(reference, args, pause_windows)
     if broken:
