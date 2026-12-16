@@ -1,11 +1,11 @@
 """首帧道具：SOP 写的物体放没放在指定九宫格（S08），桌上符合描述的是不是只有一个（S19）。
 
 1. 物体名：SOP 字段名 -> 英文类别名，并标出扁平/大件物体（names.py）
-2. 桌面：table、tablecloth、desk 各检测一次，框都用 SAM2 抠出来合在一起，再在两臂之间撒几个点补全（拼了几块布的桌面）；
+2. 桌面：table、tablecloth、desk 各找一次，框都用 SAM3 抠出来合在一起，再在两臂之间撒几个点补全（拼了几块布的桌面）；
    机械臂只认从画面左、右、下边缘伸进来的部分。桌面扣掉机械臂后拟合远边和左右侧边，交点得到远处两个角；
    只看到一边时另一边按画面中线对称推；近边在画面外，侧边延长到 near_y；四个角透视后均分 3×3
-3. 候选：Grounding DINO 按英文类别名找框，底边中点在桌面外的不要；一个框大半在另一个框里的算同一个物体
-4. 复核：所有候选裁下来一次问 Qwen3-VL 哪些是 SOP 描述的那个东西（类别对上就算，被挡住一部分也算）
+3. 候选：SAM3 按英文类别名找框，底边中点在桌面外的不要；一个框大半在另一个框里的算同一个物体
+4. 复核：所有候选裁下来一次问 Qwen 视觉模型哪些是 SOP 描述的那个东西（类别对上就算，被挡住一部分也算）
 5. S08：取符合描述且分数最高的候选，框底边中点（物体与桌面接触处）离 SOP 格子超过 max_off 格就报警；
    扁平/大件物体、SOP 里重名的物体不判位置；找不到的物体不判（不做缺失检测：挡住、叫法不同时模型认不准，误报太多）
 6. S19：符合描述的候选（重叠的框算一个）有 2 个及以上，就是目标不唯一
@@ -23,7 +23,7 @@ CELL_ALIAS = {'正左': '左中', '正右': '右中'}  # SOP 里的非九宫格�
 ROBOT_WORDS = ['robot arm', 'robotic gripper']
 ROBOT_OVERLAP = .3   # 候选框里超过这个比例是机械臂，记一笔（还是交给模型判断，物体可能正拿在夹爪里）
 TABLE_MARGIN = .04   # 底边中点在桌面外这么多（桌面宽/深的比例）以内还算在桌上
-TABLE_WORDS = ['table', 'tablecloth', 'desk']  # 桌布和桌子颜色不同时，DINO 常只框到其中一块
+TABLE_WORDS = ['table', 'tablecloth', 'desk']  # 桌布和桌子颜色不同时，一个词常只找到其中一块
 POINTS = [(x, y) for x in (.35, .5, .65) for y in (.6, .8)]  # 两臂之间、画面下方（占画面宽、高的比例），一定在操作台上
 
 VERIFY = """下面每张图是一个候选，红框里是候选物体。哪些是 SOP 描述的「{obj}」（英文类别 {en}）？
@@ -33,46 +33,64 @@ VERIFY = """下面每张图是一个候选，红框里是候选物体。哪些�
 
 
 @lru_cache(maxsize=1)
-def models(detector, segmenter, segmenter_config):
-    """Grounding DINO（按文字找物体）+ SAM2（抠桌面、机械臂），同一进程只加载一次。"""
-    from sam2.build_sam import build_sam2
-    from sam2.sam2_image_predictor import SAM2ImagePredictor
-    from transformers import AutoModelForZeroShotObjectDetection, AutoProcessor
-    processor = AutoProcessor.from_pretrained(detector, local_files_only=True)
-    gdino = AutoModelForZeroShotObjectDetection.from_pretrained(detector, local_files_only=True).to('cuda')
-    return processor, gdino, SAM2ImagePredictor(build_sam2(segmenter_config, segmenter, device='cuda'))
-
-
-_PIXELS = {}  # 同一张首帧要检测好几次，图像预处理（缩放、归一化，CPU 上约 70 毫秒）只做一次
-
-
-def detect(m, img, names, min_score=.3):
-    """{英文名: [(置信度, [x1, y1, x2, y2] 像素)]}，每个名字按分数从高到低。"""
+def models(checkpoint, device='cpu', threads=0):
+    """SAM3（按文字找物体、按点和框抠图），同一进程只加载一次。
+    device 是 cpu 时 threads 限制本进程的计算线程数（0 不限），几个进程同时跑时互不抢核。"""
     import torch
-    processor, gdino, _ = m
-    w, h = img.size
-    if _PIXELS.get('img') is not img:
-        _PIXELS.clear()
-        _PIXELS.update(img=img, inputs=processor.image_processor(images=img, return_tensors='pt').to('cuda'))
-    text = processor.tokenizer('. '.join(names) + '.', return_tensors='pt').to('cuda')
-    inputs = {**_PIXELS['inputs'], **text}
-    with torch.no_grad():
-        outputs = gdino(**inputs)
-    res = processor.post_process_grounded_object_detection(
-        outputs, text['input_ids'], threshold=min_score, text_threshold=min_score, target_sizes=[(h, w)])[0]
-    found = {}
-    for box, label, score in zip(res['boxes'].tolist(), res['text_labels'], res['scores'].tolist()):
-        if label in names:
-            found.setdefault(label, []).append((score, box))
-    return {k: sorted(v, reverse=True) for k, v in found.items()}
+    if device == 'cpu' and threads:
+        torch.set_num_threads(threads)
+    return Sam3(checkpoint, device)
+
+
+class Sam3:
+    """SAM3：按文字找物体（detect），也能按点、框抠图（predict），共用同一份图像编码。
+    一张图只编码一次，之后每换一个物体名、每个点或框只跑很小的解码部分。"""
+
+    def __init__(self, checkpoint, device):
+        import torch
+        from sam3.model.sam3_image_processor import Sam3Processor
+        from sam3.model_builder import build_sam3_image_model
+        from edc.algorithms.task_value.sam3_runtime import loading
+        self.torch, self.device, self.encoded, self.state = torch, device, None, None
+        with loading(torch, device):
+            self.model = build_sam3_image_model(device=device, checkpoint_path=checkpoint, load_from_HF=False,
+                                                compile=False, enable_inst_interactivity=True)
+            self.processor = Sam3Processor(self.model, device=device)
+
+    def _inference(self):
+        from edc.algorithms.task_value.sam3_runtime import inference
+        return inference(self.torch, self.device)
+
+    def set_image(self, img):
+        if self.encoded is not img:
+            with self._inference():
+                self.state = self.processor.set_image(img)
+            self.encoded = img
+
+    def detect(self, img, names, min_score):
+        self.set_image(img)
+        found = {}
+        for name in names:  # 每个名字单独问
+            with self._inference():
+                self.processor.reset_all_prompts(self.state)
+                self.processor.set_confidence_threshold(min_score)
+                state = self.processor.set_text_prompt(name, self.state)
+            rows = zip(state['scores'].float().cpu().tolist(), state['boxes'].float().cpu().tolist())
+            found[name] = sorted(((round(score, 4), box) for score, box in rows), reverse=True)
+        return {k: v for k, v in found.items() if v}
+
+    def predict(self, **prompt):
+        with self._inference():
+            masks, scores, logits = self.model.predict_inst(self.state, **prompt)
+        return np.asarray(masks) > 0, scores, logits
 
 
 def segment(m, shape, boxes):
-    """几个框各抠一个 mask 再合起来；调用前先 m[2].set_image，整张图只编码一次（SAM2 最耗时的是图像编码）。"""
+    """几个框各抠一个 mask 再合起来；调用前先 m.set_image，整张图只编码一次。"""
     out = np.zeros(shape, bool)
     for box in boxes:
-        masks, _, _ = m[2].predict(box=np.array(box), multimask_output=False)
-        out |= masks[0].astype(bool)
+        masks, _, _ = m.predict(box=np.array(box), multimask_output=False)
+        out |= masks[0]
     return out
 
 
@@ -102,15 +120,13 @@ def geometry(m, img, near_y, spread):
     """桌面几何：{'corners': [远左, 远右, 近右, 近左] 像素, 'matrix': 画面->拉正桌面, 'robot': 机械臂 mask, 'notes': [...]}。
     找不到桌子返回 None。"""
     w, h = img.size
-    arr = np.array(img)
-    # 每个词单独检测：几个词放进一句话时 DINO 会互相抢框，桌子常被漏掉
-    tables = [box for k in TABLE_WORDS for _, box in detect(m, img, [k], .2).get(k, [])]
+    tables = [box for k in TABLE_WORDS for _, box in m.detect(img, [k], .2).get(k, [])]
     if not tables:
         return None
     # 操作台 = 所有桌子/桌布框抠出来合在一起，再加上两臂之间那一点抠出的一块（桌面拼了几块布时各块都算上）
-    m[2].set_image(arr)
-    robot = segment(m, (h, w), [box for boxes in detect(m, img, ROBOT_WORDS).values() for _, box in boxes])
-    # 机械臂从画面左、右、下边缘伸进来；不碰边缘的孤立一块多半是被 DINO 误认成机械臂的物体（炒锅、锅铲、花形垫子）
+    m.set_image(img)
+    robot = segment(m, (h, w), [box for boxes in m.detect(img, ROBOT_WORDS, .3).values() for _, box in boxes])
+    # 机械臂从画面左、右、下边缘伸进来；不碰边缘的孤立一块多半是被误认成机械臂的物体（炒锅、锅铲、花形垫子）
     n, labels = cv2.connectedComponents(robot.astype(np.uint8))
     edge = set(labels[:, 0]) | set(labels[:, -1]) | set(labels[-1])
     robot = np.isin(labels, [i for i in range(1, n) if i in edge])
@@ -122,8 +138,8 @@ def geometry(m, img, near_y, spread):
         x, y = int(x * w), int(y * h)
         if robot[y, x]:
             continue
-        masks, _, _ = m[2].predict(point_coords=np.array([[x, y]]), point_labels=np.array([1]), multimask_output=True)
-        masks = [k.astype(bool) for k in masks if k.mean() < .7 and not k[:int(.1 * h)].mean() > .3]  # 不要连着墙的
+        masks, _, _ = m.predict(point_coords=np.array([[x, y]]), point_labels=np.array([1]), multimask_output=True)
+        masks = [k for k in masks if k.mean() < .7 and not k[:int(.1 * h)].mean() > .3]  # 不要连着墙的
         if masks:
             surface |= max(masks, key=lambda k: k.sum()) & inside
     surface &= ~robot
@@ -229,7 +245,7 @@ def crop_with_box(img, box):
 
 
 def same_object(a, b):
-    """两个框是不是同一个物体：小框的大半落在大框里（DINO 常对同一块布、同一个托盘给出整体和局部两个框）。"""
+    """两个框是不是同一个物体：小框的大半落在大框里（同一块布、同一个托盘常有整体和局部两个框）。"""
     x1, y1, x2, y2 = max(a[0], b[0]), max(a[1], b[1]), min(a[2], b[2]), min(a[3], b[3])
     inter = max(0, x2 - x1) * max(0, y2 - y1)
     area = lambda r: (r[2] - r[0]) * (r[3] - r[1])
@@ -239,7 +255,7 @@ def same_object(a, b):
 def candidates(m, ask, img, geo, field, en, max_candidates):
     """这个 SOP 物体的候选：[{'box', 'score', 'uv', 'status': 符合/不是该物体/桌外/没复核, 'on_robot'}]，同一物体的框只留分数高的。"""
     found = []
-    for score, box in detect(m, img, [en], .15).get(en, []):  # 阈值放低，勺子、搅拌棒这类细长物体分数常不到 .25，多出来的交给 Qwen 筛
+    for score, box in m.detect(img, [en], .15).get(en, []):  # 阈值放低，勺子、搅拌棒这类细长物体分数常不到 .25，多出来的交给 Qwen 筛
         if any(same_object(box, c['box']) for c in found):
             continue
         x1, y1, x2, y2 = box
@@ -296,7 +312,7 @@ def check(m, ask, img, diversity, names, near_y, spread, max_off, max_candidates
         e['matched'] = len(matched)
         if not matched:
             # 不判有没有：被挡住、叫法对不上时模型认不出，判缺失误报太多，只记一笔。
-            # 也不拿和机械臂重叠的 DINO 框凑数：试过，这类框多半是夹爪本身，误报 16 -> 25
+            # 也不拿和机械臂重叠的框凑数：试过，这类框多半是夹爪本身，误报 16 -> 25
             e['result'] = '没找到'
             continue
         best = matched[0]

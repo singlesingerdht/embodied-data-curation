@@ -1,6 +1,6 @@
 """SOP 物体字段名 -> 英文类别名 + 是否扁平/大件。
 
-随包词表只读；新字段名问本地 Qwen3-VL，答案保存在本次运行目录。
+随包词表只读；新字段名问 Qwen 视觉模型（接口或本地），答案保存在本次运行目录。
 """
 import json
 import os
@@ -29,7 +29,7 @@ def lookup(keys, model=None, *, cache_path=None):
         cache = {**learned, **cache}  # Published vocabulary takes precedence.
     missing = [k for k in dict.fromkeys(keys) if k not in cache]
     if missing and model:
-        from edc.algorithms.task_value.local_vlm import ask
+        from edc.algorithms.task_value.vlm import ask
         for i in range(0, len(missing), BATCH):
             batch = missing[i:i + BATCH]
             answer, _ = ask(model, PROMPT.format(keys='\n'.join(batch)), max_new_tokens=2048)

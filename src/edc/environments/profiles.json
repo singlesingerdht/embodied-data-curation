@@ -66,20 +66,25 @@
             "av>=14,<17",
             "h5py>=3.8,<4",
             "mcap>=1.1",
-            "rosbags>=0.10"
+            "rosbags>=0.10",
+            "timm>=1.0.17,<2",
+            "ftfy==6.1.1",
+            "einops>=0.8,<1",
+            "pycocotools>=2,<3",
+            "psutil>=5",
+            "setuptools>=70,<81"
           ],
           "imports": [
-            "sam2.build_sam",
+            "sam3.model_builder",
             "h5py",
             "transformers.models.qwen3_vl",
-            "transformers.models.grounding_dino",
             "mcap",
             "rosbags"
           ],
           "sources": [
-            "sam2"
+            "sam3"
           ],
-          "limitation": "Local Qwen3-VL, Grounding DINO and SAM2 weights are explicit run inputs; the two algorithms share one Qwen3-VL load per process."
+          "limitation": "SAM3 weights are an explicit run input and run on CPU by default; Qwen is called through an OpenAI-compatible API by default, and a local Qwen3-VL directory is loaded once per process when given instead."
         }
       }
     },

@@ -2,13 +2,25 @@
 
 [English](SCENE_MODELS.md) · [任务价值算法](../reference/VALUE_ALGORITHMS.zh-CN.md)
 
-这两项算法直接在执行 `edc` 的环境内加载模型。先准备独立的 `scene` 环境，再用它的 `bin/edc` 运行。下述路径均为**占位示例**，需要替换；真实数据由使用者提供，模型不随框架分发。
+这两项算法直接在执行 `edc` 的环境内运行。先准备独立的 `scene` 环境，再用它的 `bin/edc` 运行。下述路径均为**占位示例**，需要替换；真实数据由使用者提供，模型不随框架分发。
+
+## 默认不用 GPU
+
+两项检查默认都只用 CPU：
+
+- **Qwen 视觉模型走 OpenAI 兼容接口**：配置里写 `model: api:模型名`，如 `api:qwen4-35b-a3b`。人手干预用它看拼图，首帧摆放用它复核候选物体、翻译新的 SOP 物体名。图片会发给接口服务方；人手干预的拼图被内容审核拦下时，按时间切成上下两半各问一次。想改用本地模型时，把 `model` 写成 Qwen3-VL 模型目录，这时需要 GPU。
+- **首帧摆放用 SAM3 找物体、抠图**：配置项 `sam3` 填 `sam3.pt` 路径。SAM3 按文字找桌面、机械臂和物体，也按点和框抠图，默认在 CPU 上跑（`device: cpu`，每个进程 `cpu_threads: 8` 个线程）。
+
+运行前设置接口地址和密钥：
+
+```bash
+export OPENAI_BASE_URL=https://你的服务地址/compatible-mode/v1
+export OPENAI_API_KEY=你的密钥   # 不要写进配置文件或仓库
+```
 
 ## 1. 安装环境
 
-需要 Linux x86_64、Python 3.12、可用 NVIDIA GPU 及兼容 Torch 2.8.0 的驱动。显存需求随模型、视角数和图片尺寸变化；
-
-在干净的 EDC 源码目录构建 wheel；不要复用其他版本留下的 `build/` 目录：
+需要 Linux x86_64 和 Python 3.12。在干净的 EDC 源码目录构建 wheel；不要复用其他版本留下的 `build/` 目录：
 
 ```bash
 python3.12 -m venv /path/to/envs/edc-tools
@@ -17,58 +29,42 @@ python3.12 -m venv /path/to/envs/edc-tools
 /path/to/envs/edc-tools/bin/python -m pip install /path/to/edc-dist/embodied_data_curation-0.3.0a2-py3-none-any.whl
 ```
 
-从 [SAM2 官方源码](https://github.com/facebookresearch/sam2)构建固定修订的 wheel。`SAM2_BUILD_CUDA=0` 跳过可选 CUDA 扩展编译，模型仍使用 GPU；此方法不启用该扩展的孔洞／碎片后处理。
+从 [SAM3 官方源码](https://github.com/facebookresearch/sam3)构建固定修订的 wheel，再创建 `scene` 环境。初始状态分布用的是同一份 SAM3 wheel，`--with scene --with initial-state` 可以共用一个环境：
 
 ```bash
-git clone https://github.com/facebookresearch/sam2.git /path/to/sam2-source
-git -C /path/to/sam2-source checkout 2b90b9f5ceec907a1c18123530e92e794ad901a4
-SAM2_BUILD_CUDA=0 /path/to/envs/edc-tools/bin/python -m pip wheel \
-  --no-deps --no-build-isolation /path/to/sam2-source --wheel-dir /path/to/source-wheels
+git clone https://github.com/facebookresearch/sam3.git /path/to/sam3-source
+git -C /path/to/sam3-source checkout 8f0b7f4d4e7eda2ed606ebde6702c93359ad01da
+/path/to/envs/edc-tools/bin/python -m pip wheel --no-deps /path/to/sam3-source --wheel-dir /path/to/source-wheels
 
 /path/to/envs/edc-tools/bin/edc env create vision --with scene \
   --python /path/to/python3.12 --venv /path/to/envs/scene \
   --edc-wheel /path/to/edc-dist/embodied_data_curation-0.3.0a2-py3-none-any.whl \
-  --source sam2=/path/to/source-wheels/sam_2-1.0-py3-none-any.whl
+  --source sam3=/path/to/source-wheels/sam3-0.1.0-py3-none-any.whl
 /path/to/envs/scene/bin/edc env check --venv /path/to/envs/scene --imports
 ```
 
-`sam2` 是组件名，上游发行包名为 `SAM-2`。环境固定 Torch 2.8.0、Transformers 4.57.1，并安装 MCAP、HDF5 和视频读取依赖。其他输入格式需准备相应依赖，见[格式支持范围](../reference/DATA_AND_ROBOTS.zh-CN.md)。环境检查核对依赖版本和导入状态。
+环境固定 Torch 2.8.0、Transformers 4.57.1，并安装 MCAP、HDF5 和视频读取依赖。其他输入格式需准备相应依赖，见[格式支持范围](../reference/DATA_AND_ROBOTS.zh-CN.md)。环境检查核对依赖版本和导入状态。
 
-## 2. 下载模型
+## 2. 下载 SAM3 权重
 
-来源分别为 [Grounding DINO Tiny](https://huggingface.co/IDEA-Research/grounding-dino-tiny)、[SAM2.1 Hiera Small](https://huggingface.co/facebook/sam2.1-hiera-small)和 [Qwen3-VL-4B-Instruct](https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct)。示例固定修订，按各模型的许可和访问条款获取。SAM2 使用原生 `sam2.1_hiera_small.pt`，不能用 `model.safetensors` 替代。
+先在 [facebook/sam3 模型页](https://huggingface.co/facebook/sam3)获得访问权限并接受适用条款，再登录下载。此实现使用原生 `sam3.pt`，不能用 Transformers 的 `model.safetensors` 替代：
 
 ```bash
 # 可选镜像；不使用镜像时省略下一行。
 export HF_ENDPOINT=https://hf-mirror.com
-export HF_HOME=/path/to/cache/huggingface
+/path/to/envs/scene/bin/hf auth login
 /path/to/envs/scene/bin/python - <<'PYTHON'
-from huggingface_hub import snapshot_download, hf_hub_download
-snapshot_download(
-    'IDEA-Research/grounding-dino-tiny',
-    revision='a2bb814dd30d776dcf7e30523b00659f4f141c71',
-    local_dir='/path/to/models/grounding-dino-tiny',
-    allow_patterns=['*.json', '*.txt', '*.safetensors'],
-)
-hf_hub_download(
-    'facebook/sam2.1-hiera-small', 'sam2.1_hiera_small.pt',
-    revision='ee5bba1d82bb8749febdf90f45e84b687142ba03',
-    local_dir='/path/to/models',
-)
-snapshot_download(
-    'Qwen/Qwen3-VL-4B-Instruct',
-    revision='ebb281ec70b05090aa6165b016eac8ec08e71b17',
-    local_dir='/path/to/models/Qwen3-VL-4B-Instruct',
-    allow_patterns=['*.json', '*.txt', '*.safetensors'],
-)
+from huggingface_hub import hf_hub_download
+hf_hub_download('facebook/sam3', 'sam3.pt', revision='3c879f39826c281e95690f02c7821c4de09afae7',
+                local_dir='/path/to/models')
 PYTHON
 ```
 
-人手干预只使用 Qwen3-VL。首帧摆放使用 DINO + SAM2 + Qwen3-VL（复核候选物体、翻译新的 SOP 物体名）。示例使用本地 Qwen3-VL-4B-Instruct。下载完成后，将模型目录填写到配置中。
+`sam3.pt` 的 SHA-256 为 `9999e2341ceef5e136daa386eecb55cb414446a00ac2b55eb2dfd2f7c3cf8c9e`。Qwen 走接口时不用下载 Qwen 权重；改用本地模型时，另外下载 [Qwen3-VL-4B-Instruct](https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct)（修订 `ebb281ec70b05090aa6165b016eac8ec08e71b17`），把目录填到 `model`。
 
 ## 3. 准备输入与调用
 
-复制适用于数据的机器人配置，例如 [X1 Pro MCAP 配置](../../configs/robots/x1pro_mcap.yaml)，替换模型路径，并核对相机通道、单位和时间声明。`edc channels` 可列出实际输入；多视角使用共同 clock 或明确时间映射。
+复制适用于数据的机器人配置，例如 [X1 Pro MCAP 配置](../../configs/robots/x1pro_mcap.yaml)，替换 SAM3 权重路径（或设置 `EDC_MODEL_DIR`），并核对相机通道、单位和时间声明。`edc channels` 可列出实际输入；多视角使用共同 clock 或明确时间映射。
 
 ```bash
 /path/to/envs/scene/bin/edc channels /path/to/episode.mcap
@@ -105,12 +101,11 @@ cameras:
 checks:
   Initial_Placement_Assessment:
     channel: faceImg
-    detector: /path/to/models/grounding-dino-tiny
-    segmenter: /path/to/models/sam2.1_hiera_small.pt
-    model: /path/to/models/Qwen3-VL-4B-Instruct
+    sam3: /path/to/models/sam3.pt
+    model: api:qwen4-35b-a3b
 ```
 
-此为结构示例，物体和格子需填写真实 SOP；没有 SOP 不能执行摆放检查。人手干预需在 `checks.Hand_Intervention.task` 写任务说明，或由 MCAP 的 `/instruction_data` 提供。实际参数见[首帧摆放](../reference/VALUE_ALGORITHMS.zh-CN.md#initial-placement)与[人手干预](../reference/VALUE_ALGORITHMS.zh-CN.md#hand-intervention)。
+此为结构示例，物体和格子需填写真实 SOP。没有 SOP，或 SOP 里一个物体位置都没写时，首帧摆放报缺少输入、不参与整条数据的判定。人手干预需在 `checks.Hand_Intervention.task` 写任务说明，或由 MCAP 的 `/instruction_data` 提供。实际参数见[首帧摆放](../reference/VALUE_ALGORITHMS.zh-CN.md#initial-placement)与[人手干预](../reference/VALUE_ALGORITHMS.zh-CN.md#hand-intervention)。
 
 ## 4. 查看结果
 

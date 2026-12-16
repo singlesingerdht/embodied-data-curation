@@ -10,7 +10,7 @@
 
 ### 安装环境和下载 SAM3
 
-以下命令在框架源码目录执行，所有 `/path/to/...` 都需要替换为自己的绝对路径。主环境需要 Python 3.10 或以上，模型环境需要 Linux x86_64、Python 3.12 和可用的 NVIDIA GPU。先构建同一个 EDC wheel，供主环境与模型进程安装：
+以下命令在框架源码目录执行，所有 `/path/to/...` 都需要替换为自己的绝对路径。主环境需要 Python 3.10 或以上，模型环境需要 Linux x86_64 和 Python 3.12，默认用 CPU。先构建同一个 EDC wheel，供主环境与模型进程安装：
 
 ```bash
 python -m pip install build
@@ -52,7 +52,7 @@ PYTHON
 
 需要 Hugging Face Mirror 时，在下载终端先设置 `export HF_ENDPOINT=https://hf-mirror.com`；模型权限要求仍然适用。已有完整本地权重可直接复用。所选 `sam3.pt` 的 SHA-256 为 `9999e2341ceef5e136daa386eecb55cb414446a00ac2b55eb2dfd2f7c3cf8c9e`，可以用 `sha256sum /path/to/models/sam3/sam3.pt` 核对。
 
-使用 CUDA 执行 SAM3；上游部分版本的 CPU 路径仍会创建 CUDA 张量。可选空间几何另外需要真实标定；二维运行不需要深度。
+SAM3 默认在 CPU 上跑（`device: cpu`）；上游源码里写死在 CUDA 上创建的张量，EDC 在加载和推理时改到 CPU，不修改 SAM3 安装包。有 GPU 时可写 `device: cuda`。可选空间几何另外需要真实标定；二维运行不需要深度。
 
 ### 输入与参数
 
@@ -71,7 +71,7 @@ checks:
         prompt: cup
         confidence_threshold: 0.5
     python: /path/to/sam3-env/bin/python
-    device: cuda
+    device: cpu
     frame_index: 0
     grid_size: 8
 ```
@@ -145,7 +145,7 @@ objects:
     confidence_threshold: 0.5
 frame_index: 0
 grid_size: 8
-device: cuda
+device: cpu
 ~~~
 
 `comparison_space` 指定可比较的相机／场景分组。每类评分为 `100 × normalized_entropy × valid_episode_ratio`，总分为类别平均；有效比例的分母包含全部所选轨迹。结果保存检测、网格概率、熵、热力图、源帧、selector 和读取／处理错误。

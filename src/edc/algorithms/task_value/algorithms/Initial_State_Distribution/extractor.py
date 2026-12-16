@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import math
-from contextlib import nullcontext
 from typing import Any
 
 import numpy as np
@@ -77,13 +76,15 @@ class Sam3InitialStateExtractor:
         self.device = device
         self.config = config
         self.nms_iou = float(config["nms_iou"])
-        self.model = build_sam3_image_model(
-            device=device,
-            checkpoint_path=checkpoint,
-            load_from_HF=False,
-            compile=False,
-        )
-        self.processor = Sam3Processor(self.model, device=device)
+        from edc.algorithms.task_value.sam3_runtime import loading
+        with loading(torch, device):  # 没有 GPU 时绕开 SAM3 源码里写死的 cuda
+            self.model = build_sam3_image_model(
+                device=device,
+                checkpoint_path=checkpoint,
+                load_from_HF=False,
+                compile=False,
+            )
+            self.processor = Sam3Processor(self.model, device=device)
 
     def _instances_from_state(self, state: dict[str, Any]) -> list[dict[str, Any]]:
         from torchvision.ops import nms
@@ -138,12 +139,8 @@ class Sam3InitialStateExtractor:
         return instances
 
     def extract_image(self, image: Image.Image) -> dict[str, Any]:
-        autocast = (
-            self.torch.autocast(device_type="cuda", dtype=self.torch.bfloat16)
-            if self.device == "cuda"
-            else nullcontext()
-        )
-        with self.torch.inference_mode(), autocast:
+        from edc.algorithms.task_value.sam3_runtime import inference
+        with inference(self.torch, self.device):
             state = self.processor.set_image(image)
             categories: dict[str, Any] = {}
             for obj in self.config["objects"]:

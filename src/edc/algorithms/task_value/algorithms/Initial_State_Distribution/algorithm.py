@@ -89,7 +89,7 @@ class InitialStateDistribution:
         id='Initial_State_Distribution', version='1.1.0',
         name='初始状态分布', author='EDC local integration',
         description='Per-category SAM3 detections and image-grid entropy over an explicit dataset.',
-        category='task_value', granularity='dataset', device='optional_cuda',
+        category='task_value', granularity='dataset', device='cpu',
         parameter_schema={'type': 'object', 'additionalProperties': False,
             'required': ['channel', 'checkpoint', 'comparison_space', 'objects'], 'properties': {
                 'python': {'type': 'string', 'description': 'Optional isolated worker interpreter'},
@@ -99,7 +99,7 @@ class InitialStateDistribution:
                 'comparison_space': {'type': 'string', 'description':
                     'Explicit user-confirmed camera/scene grouping; no automatic cross-camera comparison'},
                 'spatial': {'type': 'object', 'description': 'Optional calibrated per-episode registered depth inputs'},
-                'device': {'type': 'string', 'enum': ['cuda', 'cpu'], 'default': 'cuda'},
+                'device': {'type': 'string', 'enum': ['cuda', 'cpu'], 'default': 'cpu'},  # 每条只看首帧，CPU 够用
                 'frame_index': {'type': 'integer', 'minimum': 0, 'default': 0},
                 'grid_size': {'type': 'integer', 'minimum': 2, 'maximum': 256, 'default': 8},
                 'nms_iou': {'type': 'number', 'minimum': 0, 'maximum': 1, 'default': .7},

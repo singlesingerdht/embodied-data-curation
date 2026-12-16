@@ -4,7 +4,7 @@
 robot:
   name: x1pro_mcap
   confirmed_by: zhangjiayan
-  signature: cab1d8c8e6b551b5
+  signature: 746600bd13f12b44
 
 # ROS 消息自带 header 时间；仅声明可选的分段/停顿标记话题（无有效标记或仅 drop 时自动走兜底路径）
 data:
@@ -58,8 +58,8 @@ cameras:
 other:
   - {source: /left_arm/joint_states, field: effort, label: 左臂关节力矩, unit: unknown}
   - {source: /right_arm/joint_states, field: effort, label: 右臂关节力矩, unit: unknown}
-  - {source: /head/joint_states, field: position, label: 头部关节, unit: unknown}
-  - {source: /lift/joint_states, field: position, label: 升降机构, unit: unknown}
+# 头部关节（/head/joint_states）、升降机构（/lift/joint_states）不列：2026-12 新采的数据里有一部分没有这两个话题，
+# 列在这里会让整条数据打不开（声明的通道必须存在），而它们只用来查 NaN/无穷大
 
 # 价值算法参数；未设置 EDC_MODEL_DIR 时保持占位路径，edc batch 默认仅跑 9 项 CPU 数据质量算法。
 # 设置环境变量 EDC_MODEL_DIR=<模型目录> 后，edc batch 自动并列运行这两项并合并判定（也可直接改写为本机路径）。
@@ -67,9 +67,8 @@ other:
 checks:
   Initial_Placement_Assessment:
     channel: rgb/head
-    detector: ${EDC_MODEL_DIR:-/path/to/models}/grounding-dino-tiny
-    segmenter: ${EDC_MODEL_DIR:-/path/to/models}/sam2.1_hiera_small.pt
-    model: ${EDC_MODEL_DIR:-/path/to/models}/Qwen3-VL-4B-Instruct
+    sam3: ${EDC_MODEL_DIR:-/path/to/models}/sam3.pt   # SAM3 按文字找物体并抠图，CPU 上跑；运行环境要装 sam3
+    model: ${EDC_VLM_MODEL:-api:qwen4-35b-a3b}  # 走 OpenAI 兼容接口，需设 OPENAI_BASE_URL、OPENAI_API_KEY
   Hand_Intervention:
     views: {head: rgb/head, chest: rgb/chest, left_wrist: rgb/wrist/left, right_wrist: rgb/wrist/right}
-    model: ${EDC_MODEL_DIR:-/path/to/models}/Qwen3-VL-4B-Instruct
+    model: ${EDC_VLM_MODEL:-api:qwen4-35b-a3b}  # 走 OpenAI 兼容接口，需设 OPENAI_BASE_URL、OPENAI_API_KEY

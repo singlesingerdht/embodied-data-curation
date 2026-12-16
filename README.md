@@ -68,7 +68,7 @@ Select any of the four methods with `edc run --algorithm <ID>`. Each guide cover
 
 | Algorithm | Inputs and outputs | Requirements |
 |---|---|---|
-| [Initial placement assessment](src/edc/algorithms/task_value/algorithms/Initial_Placement_Assessment/README.md) | First RGB frame and SOP nine-grid placement → per-object SOP cell, observed cell and alarm | Local Grounding DINO + SAM2; SOP read from an MCAP topic or dataset metadata |
+| [Initial placement assessment](src/edc/algorithms/task_value/algorithms/Initial_Placement_Assessment/README.md) | First RGB frame and SOP nine-grid placement → per-object SOP cell, observed cell and alarm | SAM3 (CPU) + Qwen API; SOP read from an MCAP topic or dataset metadata |
 | [Initial-state distribution](src/edc/algorithms/task_value/algorithms/Initial_State_Distribution/README.md) | Initial RGB frames, object prompts, SAM3 → detections, grids, entropy, valid ratios and heatmaps | Explicit camera/scene grouping; optional depth does not change 2D scores |
 | [Progress attribution](src/edc/algorithms/task_value/algorithms/Progress_Stagnation_Attribution/README.md) | Three image/video views, subtasks, GRM and physical feedback → progress curves, regression/stagnation attribution and evidence | GRM, three-view time mappings, calibrated gripper/load/end-effector feedback; optional review video |
 | [Hand intervention detection](src/edc/algorithms/task_value/algorithms/Hand_Intervention/README.md) | Multi-view RGB and task text → intervals where a human hand enters, touches or moves objects, confirmed/needs-review verdicts and evidence sheets | Local Qwen3-VL and multi-view time mappings |
@@ -135,34 +135,21 @@ Place a real X1 Pro dual-arm MCAP recording matching [`x1pro_mcap.yaml`](configs
 
 **3. Download scene value models (optional)**
 
-After setting up the `scene` environment per the [model setup guide](docs/how-to/SCENE_MODELS.md), set `EDC_MODEL_DIR` and download the weights locally (`sam2.1_hiera_small.pt` must be the native `.pt` file, not `model.safetensors`):
+After setting up the `scene` environment per the [model setup guide](docs/how-to/SCENE_MODELS.md), set `EDC_MODEL_DIR` and download the SAM3 weights (request access at [facebook/sam3](https://huggingface.co/facebook/sam3) first; use the native `sam3.pt`, not `model.safetensors`). Qwen is called through an OpenAI-compatible API by default, so no Qwen weights are needed; set the endpoint and key:
 
 ```bash
 export EDC_MODEL_DIR=/path/to/models
-# Optional mirror; omit this line if downloading directly from Hugging Face
+export OPENAI_BASE_URL=https://your-endpoint/compatible-mode/v1
+export OPENAI_API_KEY=your-key   # never put it in a config file or the repository
+# Optional mirror; omit this line to use Hugging Face directly
 export HF_ENDPOINT=https://hf-mirror.com
+hf auth login
 python - <<'PYTHON'
 import os
-from huggingface_hub import snapshot_download, hf_hub_download
+from huggingface_hub import hf_hub_download
 
-model_dir = os.environ['EDC_MODEL_DIR']
-snapshot_download(
-    'IDEA-Research/grounding-dino-tiny',
-    revision='a2bb814dd30d776dcf7e30523b00659f4f141c71',
-    local_dir=f'{model_dir}/grounding-dino-tiny',
-    allow_patterns=['*.json', '*.txt', '*.safetensors'],
-)
-hf_hub_download(
-    'facebook/sam2.1-hiera-small', 'sam2.1_hiera_small.pt',
-    revision='ee5bba1d82bb8749febdf90f45e84b687142ba03',
-    local_dir=model_dir,
-)
-snapshot_download(
-    'Qwen/Qwen3-VL-4B-Instruct',
-    revision='ebb281ec70b05090aa6165b016eac8ec08e71b17',
-    local_dir=f'{model_dir}/Qwen3-VL-4B-Instruct',
-    allow_patterns=['*.json', '*.txt', '*.safetensors'],
-)
+hf_hub_download('facebook/sam3', 'sam3.pt', revision='3c879f39826c281e95690f02c7821c4de09afae7',
+                local_dir=os.environ['EDC_MODEL_DIR'])
 PYTHON
 ```
 
@@ -174,7 +161,7 @@ PYTHON
 # Run data quality + scene task value checks in parallel
 EDC_MODEL_DIR=/path/to/models /path/to/envs/scene/bin/edc batch /path/to/dataset/episode.mcap \
   --robot configs/robots/x1pro_mcap.yaml \
-  --output /path/to/results/report.html --jobs 1
+  --output /path/to/results/report.html
 ```
 
 Open `/path/to/results/report.html` in a browser; `report.json` is saved alongside it. The report lists each check’s judgment, reasons and evidence. [Quick Start](https://singlesingerdht.github.io/embodied-data-curation/tutorial/QUICKSTART.html)

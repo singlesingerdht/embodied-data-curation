@@ -68,7 +68,7 @@
 
 | 算法 | 输入与输出 | 运行要求 |
 |---|---|---|
-| [首帧摆放检查](src/edc/algorithms/task_value/algorithms/Initial_Placement_Assessment/README.zh-CN.md) | 首帧 RGB 与 SOP 九宫格摆放要求 → 每个物体的 SOP 格子、实际格子与是否报警 | 本地 Grounding DINO + SAM2；SOP 从 MCAP 话题或数据集 metadata 读取 |
+| [首帧摆放检查](src/edc/algorithms/task_value/algorithms/Initial_Placement_Assessment/README.zh-CN.md) | 首帧 RGB 与 SOP 九宫格摆放要求 → 每个物体的 SOP 格子、实际格子与是否报警 | SAM3（CPU）+ Qwen 接口；SOP 从 MCAP 话题或数据集 metadata 读取 |
 | [初始状态分布](src/edc/algorithms/task_value/algorithms/Initial_State_Distribution/README.zh-CN.md) | 初始 RGB 帧、目标类别、SAM3 → 检测、网格分布、熵、有效比例与热力图 | 明确相机／场景分组；深度可选，不参与二维评分 |
 | [任务进度归因](src/edc/algorithms/task_value/algorithms/Progress_Stagnation_Attribution/README.zh-CN.md) | 三视角图片／视频、子任务、GRM 与物理反馈 → 进度曲线、回退／停滞归因与证据 | GRM、三视角时间映射、夹爪／负载／末端反馈与标定；复核视频可选 |
 | [人手干预检测](src/edc/algorithms/task_value/algorithms/Hand_Intervention/README.zh-CN.md) | 多路 RGB 与任务说明 → 人手入镜、接触或移动物体的时间段、确认／需复核结论与证据拼图 | 本地 Qwen3-VL、多视角时间映射 |
@@ -135,34 +135,21 @@ pip install '.[formats]'
 
 **3. 下载场景价值模型（可选）**
 
-按[模型准备指南](docs/how-to/SCENE_MODELS.zh-CN.md)准备好 `scene` 环境后，先指定模型目录 `EDC_MODEL_DIR` 并下载权重（`sam2.1_hiera_small.pt` 须使用原生 `.pt`，不能用 `model.safetensors` 替代）：
+按[模型准备指南](docs/how-to/SCENE_MODELS.zh-CN.md)准备好 `scene` 环境后，先指定模型目录 `EDC_MODEL_DIR` 并下载 SAM3 权重（需先在 [facebook/sam3](https://huggingface.co/facebook/sam3) 获得访问权限；须使用原生 `sam3.pt`，不能用 `model.safetensors` 替代）。Qwen 默认走 OpenAI 兼容接口，不用下载权重，设置接口地址和密钥即可：
 
 ```bash
 export EDC_MODEL_DIR=/path/to/models
+export OPENAI_BASE_URL=https://你的服务地址/compatible-mode/v1
+export OPENAI_API_KEY=你的密钥   # 不要写进配置文件或仓库
 # 按需启用镜像；不使用镜像时省略下一行
 export HF_ENDPOINT=https://hf-mirror.com
+hf auth login
 python - <<'PYTHON'
 import os
-from huggingface_hub import snapshot_download, hf_hub_download
+from huggingface_hub import hf_hub_download
 
-model_dir = os.environ['EDC_MODEL_DIR']
-snapshot_download(
-    'IDEA-Research/grounding-dino-tiny',
-    revision='a2bb814dd30d776dcf7e30523b00659f4f141c71',
-    local_dir=f'{model_dir}/grounding-dino-tiny',
-    allow_patterns=['*.json', '*.txt', '*.safetensors'],
-)
-hf_hub_download(
-    'facebook/sam2.1-hiera-small', 'sam2.1_hiera_small.pt',
-    revision='ee5bba1d82bb8749febdf90f45e84b687142ba03',
-    local_dir=model_dir,
-)
-snapshot_download(
-    'Qwen/Qwen3-VL-4B-Instruct',
-    revision='ebb281ec70b05090aa6165b016eac8ec08e71b17',
-    local_dir=f'{model_dir}/Qwen3-VL-4B-Instruct',
-    allow_patterns=['*.json', '*.txt', '*.safetensors'],
-)
+hf_hub_download('facebook/sam3', 'sam3.pt', revision='3c879f39826c281e95690f02c7821c4de09afae7',
+                local_dir=os.environ['EDC_MODEL_DIR'])
 PYTHON
 ```
 
@@ -174,7 +161,7 @@ PYTHON
 # 同时并列运行数据质量 + 场景价值算法
 EDC_MODEL_DIR=/path/to/models /path/to/envs/scene/bin/edc batch /path/to/dataset/episode.mcap \
   --robot configs/robots/x1pro_mcap.yaml \
-  --output /path/to/results/report.html --jobs 1
+  --output /path/to/results/report.html
 ```
 
 用浏览器打开 `/path/to/results/report.html`；同目录保存 `report.json`。报告列出各项检查的判定、理由和证据。[快速开始](https://singlesingerdht.github.io/embodied-data-curation/tutorial/QUICKSTART.zh-CN.html)

@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from edc.algorithms.contracts import resolve_parameters
-from edc.algorithms.task_value import local_vlm
+from edc.algorithms.task_value import vlm
 from edc.algorithms.task_value.algorithms.Hand_Intervention import algorithm as hand
 from edc.algorithms.task_value.algorithms.Hand_Intervention.inputs import prepare
 from edc.algorithms.task_value.algorithms.Initial_Placement_Assessment import algorithm as placement, method, names
@@ -38,7 +38,7 @@ def invoke_hand(tmp_path, monkeypatch, timelines, answer=None, *, clocks=None, r
         calls.append(args)
         response = {'hand': 'absent', 'candidates': []} if answer is None else answer
         return response, json.dumps(response)
-    monkeypatch.setattr(local_vlm, 'ask', ask)
+    monkeypatch.setattr(vlm, 'ask', ask)
     params = resolve_parameters(hand.plugin.spec, {'model': str(model), 'views': requested or {k: k for k in timelines}, 'task': 'test'})
     result = hand.plugin.run(NS(episode=ep, workdir=work), params)
     return result, calls, work
@@ -150,16 +150,32 @@ def test_placement_required_object_coverage(tmp_path, monkeypatch, entries, expe
     monkeypatch.setattr(method, 'models', lambda *a: None)
     monkeypatch.setattr(method, 'draw', lambda *a, **kw: None)
     monkeypatch.setattr(method, 'check', lambda *a: (None if entries is None else {'notes': []}, entries))
-    params = resolve_parameters(placement.plugin.spec, {'channel': 'head', 'detector': 'unused', 'segmenter': 'unused',
-                                                        'model': 'unused'})
+    params = resolve_parameters(placement.plugin.spec, {'channel': 'head', 'sam3': 'unused', 'model': 'unused'})
     s08, s19 = placement.plugin.run(NS(episode=ep, workdir=tmp_path), params)
     assert s08['sow'] == 'S08' and s08['verdict'] == expected and s08['assessment_complete'] is complete
+
+
+@pytest.mark.parametrize('diversity, runnable', [
+    ({'Change': ['物品摆放位置'], 'Version': '0'}, False),  # 新采集数据：只有改动说明，没写任何物体位置
+    ({'Change': [], 'Version': '0', 'cup': '中上'}, True),
+])
+def test_placement_needs_object_positions_in_sop(tmp_path, monkeypatch, diversity, runnable):
+    """SOP 里一个物体位置都没有时什么都查不了，要报缺输入，不能判 PASS。"""
+    ep = episode(tmp_path, {'head': [0, 1]}); ep.metadata['diversity'] = diversity
+    (tmp_path / 'sam3.pt').write_text('synthetic')
+    monkeypatch.setattr(vlm, 'unavailable', lambda model: None)
+    monkeypatch.setattr(placement, 'find_spec', lambda name: object())  # 测试环境不一定装了 sam3
+    params = resolve_parameters(placement.plugin.spec, {'channel': 'head', 'sam3': str(tmp_path / 'sam3.pt'), 'model': 'api:q'})
+    status, reason = placement.plugin.preflight(ep, params)
+    assert (status == 'runnable') is runnable
+    if not runnable:
+        assert status == 'missing_input' and '没有物体位置' in reason
 
 
 def test_vocabulary_never_writes_installation(tmp_path, monkeypatch):
     vocabulary = tmp_path / 'installed.json'; vocabulary.write_text('{}'); vocabulary.chmod(0o444)
     monkeypatch.setattr(names, 'CACHE', vocabulary)
-    monkeypatch.setattr(local_vlm, 'ask', lambda *a, **kw: ({'cup': {'en': 'cup', 'flat': False}}, ''))
+    monkeypatch.setattr(vlm, 'ask', lambda *a, **kw: ({'cup': {'en': 'cup', 'flat': False}}, ''))
     cache = tmp_path / 'run-names.json'
     assert names.lookup(['cup'], 'fake', cache_path=cache)['cup']['en'] == 'cup'
     assert vocabulary.read_text() == '{}' and json.loads(cache.read_text())['cup']['en'] == 'cup'
@@ -171,10 +187,10 @@ def test_provenance_failure_stops_before_model_initialization(tmp_path, monkeypa
     def fail(*a, **kw):
         raise OSError('cannot save provenance')
     monkeypatch.setattr(module, 'save_provenance', fail)
-    monkeypatch.setattr(local_vlm, 'ask', lambda *a, **kw: pytest.fail('model started'))
+    monkeypatch.setattr(vlm, 'ask', lambda *a, **kw: pytest.fail('model started'))
     monkeypatch.setattr(method, 'models', lambda *a: pytest.fail('model started'))
     with pytest.raises(OSError, match='cannot save provenance'):
-        plugin.run(NS(episode=None, workdir=tmp_path), {'model': 'unused'})
+        plugin.run(NS(episode=None, workdir=tmp_path), {'model': 'unused', 'sam3': 'unused'})
 
 
 def test_review_failure_keeps_prior_evidence(tmp_path, monkeypatch):
@@ -183,7 +199,7 @@ def test_review_failure_keeps_prior_evidence(tmp_path, monkeypatch):
     (model / 'resource').write_text('synthetic')
     work = tmp_path / 'run'; work.mkdir()
     reviews = 0
-    def ask(_model, prompt, images):
+    def ask(_model, prompt, images, **_):
         nonlocal reviews
         if 'final judge' in prompt:
             reviews += 1
@@ -194,7 +210,7 @@ def test_review_failure_keeps_prior_evidence(tmp_path, monkeypatch):
             start = 1 if 'Interval: 0.0-' in prompt else 16
             answer = {'hand': 'present', 'candidates': [{'start': start, 'end': start+1, 'observation': {}}]}
         return answer, json.dumps(answer)
-    monkeypatch.setattr(local_vlm, 'ask', ask)
+    monkeypatch.setattr(vlm, 'ask', ask)
     params = resolve_parameters(hand.plugin.spec, {'views': {'head': 'head'}, 'model': str(model), 'task': 'test'})
     with pytest.raises(RuntimeError, match='second review'):
         hand.plugin.run(NS(episode=ep, workdir=work), params)
@@ -246,8 +262,7 @@ def test_parallel_quality_and_task_value_decisions_and_report(tmp_path, monkeypa
                 'cells_off': 2, 'matched': 2, 'ambiguous': True}]
     monkeypatch.setattr(method, 'draw', lambda *a, **kw: None)
     monkeypatch.setattr(method, 'check', lambda *a: ({'notes': []}, entries))
-    p_params = resolve_parameters(placement.plugin.spec, {'channel': 'head', 'detector': 'u', 'segmenter': 'u',
-                                                          'model': 'u'})
+    p_params = resolve_parameters(placement.plugin.spec, {'channel': 'head', 'sam3': 'u', 'model': 'u'})
     place_res = placement.plugin.run(NS(episode=ep, workdir=tmp_path), p_params)
     s08, s19 = place_res
     assert s08['verdict'] == 'SALVAGE' and s08['remedy'] and s19['verdict'] == 'FAIL' and 'edc_item' not in s08
@@ -330,8 +345,7 @@ def test_env_model_dir_and_batch_auto_selection_keep_cpu_default_safe(monkeypatc
         'checks': {
             'Initial_Placement_Assessment': {
                 'channel': 'rgb/head',
-                'detector': '/path/to/models/grounding-dino-tiny',
-                'segmenter': '/path/to/models/sam2.1_hiera_small.pt',
+                'sam3': '/path/to/models/sam3.pt',
                 'model': '/path/to/models/Qwen3-VL-4B-Instruct',
             },
             'Hand_Intervention': {
@@ -346,18 +360,19 @@ def test_env_model_dir_and_batch_auto_selection_keep_cpu_default_safe(monkeypatc
     monkeypatch.delenv('EDC_MODEL_DIR', raising=False)
     monkeypatch.delenv('CUSTOM_VLM', raising=False)
     _, params_cpu, _ = compile_card(card)
-    assert params_cpu['Initial_Placement_Assessment']['detector'] == '/path/to/models/grounding-dino-tiny'
+    assert params_cpu['Initial_Placement_Assessment']['sam3'] == '/path/to/models/sam3.pt'
     assert _default_batch_algorithms(params_cpu) is None
 
     # With EDC_MODEL_DIR: /path/to/models/ resolves without changing card signature, and batch auto-includes both checks.
+    # 两项都默认 CPU（Qwen 走接口、SAM3 在 CPU 上），batch 按 CPU 并发跑，不再要求 GPU。
     monkeypatch.setenv('EDC_MODEL_DIR', '/mnt/models/')
     assert card_digest(card) == digest_before
     _, params_gpu, _ = compile_card(card)
-    assert params_gpu['Initial_Placement_Assessment']['detector'] == '/mnt/models/grounding-dino-tiny'
+    assert params_gpu['Initial_Placement_Assessment']['sam3'] == '/mnt/models/sam3.pt'
     assert params_gpu['Hand_Intervention']['model'] == '/mnt/models/Qwen3-VL-4B-Instruct'
     selected = _default_batch_algorithms(params_gpu)
     assert 'Initial_Placement_Assessment' in selected and 'Hand_Intervention' in selected
-    assert 'Structure_Check' in selected and _uses_gpu(selected)
+    assert 'Structure_Check' in selected and not _uses_gpu(selected)
 
     # Explicit checks.skip excludes a configured task_value algorithm from batch auto-selection.
     card_skip = {**card, 'checks': {**card['checks'], 'skip': ['Hand_Intervention']}}

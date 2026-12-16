@@ -126,17 +126,21 @@ def test_openpi_patches_only_worker_and_preserves_before_after_hashes(tmp_path, 
     assert (source/'modeling_siglip.py').read_text() == 'replacement'
 
 
-def test_scene_uses_sam2_source_wheel_without_vllm():
+def test_scene_uses_sam3_source_wheel_without_vllm():
     scene=manager.plan('vision',['scene'])
     assert scene['algorithms']==['Hand_Intervention','Initial_Placement_Assessment']
-    assert set(scene['sources_required'])=={'sam2'}
+    assert set(scene['sources_required'])=={'sam3'}
     assert 'transformers==4.57.1' in scene['requirements']
     assert not any(requirement.startswith('vllm') for requirement in scene['requirements'])
-    assert {'sam2.build_sam', 'transformers.models.qwen3_vl'} <= set(scene['imports'])
+    assert {'sam3.model_builder', 'transformers.models.qwen3_vl'} <= set(scene['imports'])
+    assert not any(name.startswith('sam2') or 'grounding_dino' in name for name in scene['imports'])
+    # 首帧摆放和初始状态分布共用一份 SAM3 源码 wheel
+    both=manager.plan('vision',['scene','initial-state'])
+    assert both['sources_required']==['sam3'] and len(both['requirements'])==len(set(both['requirements']))
 
 def test_scene_installs_actual_source_wheel_name(tmp_path, monkeypatch):
     edc_wheel = tmp_path / 'embodied_data_curation-0.0-py3-none-any.whl'
-    sam_wheel = tmp_path / 'sam_2-1.0-py3-none-any.whl'
+    sam_wheel = tmp_path / 'sam3-0.1.0-py3-none-any.whl'
     edc_wheel.write_bytes(b'fixture'); sam_wheel.write_bytes(b'fixture')
     monkeypatch.setattr(manager, '_verify_edc_wheel', lambda _: None)
     monkeypatch.setattr(manager, 'check', lambda *a, **kw: {'ok': True})
@@ -149,7 +153,7 @@ def test_scene_installs_actual_source_wheel_name(tmp_path, monkeypatch):
         return '{}' if 'snapshot' in args else ''
     monkeypatch.setattr(manager, '_run', run)
     result = manager.create('vision', ['scene'], target=tmp_path/'env', python='python',
-                            edc_wheel=edc_wheel, sources=[f'sam2={sam_wheel}'])
+                            edc_wheel=edc_wheel, sources=[f'sam3={sam_wheel}'])
     assert result['status'] == 'installation_checked'
     assert sam_wheel.as_uri() in installs[-1]
-    assert not any(x.startswith('sam2 @') for x in installs[-1])
+    assert not any(x.startswith('sam3 @') for x in installs[-1])

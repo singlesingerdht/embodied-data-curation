@@ -17,10 +17,10 @@ Prepare the selected algorithm’s environment and weights using [model environm
 
 | Method | Separate requirements |
 |---|---|
-| Initial placement | Torch, Transformers, SAM2, local Grounding DINO and SAM2 weights; Qwen3-VL translates new SOP object names |
+| Initial placement | Torch, SAM3, local SAM3 weights (CPU by default); a Qwen vision-language model confirms candidates and translates new SOP object names, through an OpenAI-compatible API by default |
 | Initial distribution | SAM3, Torch, TorchVision, Pillow, local SAM3 |
 | GRM | Torch, Transformers, vLLM, OpenCV, MoviePy, Matplotlib, local GRM; google-genai for automatic segmentation |
-| Hand intervention | Torch, Transformers, local Qwen3-VL (shared with initial placement, loaded once per run) |
+| Hand intervention | A Qwen vision-language model, through an OpenAI-compatible API by default; or local Qwen3-VL weights (shared with initial placement, loaded once per run) |
 
 Each algorithm’s `SOURCE.json` records method origins, file hashes and license status. Model and data use follows their respective source licenses.
 
@@ -48,7 +48,7 @@ Algorithm ID: `Initial_State_Distribution`.
 
 ### Install the worker and download SAM3
 
-Run these commands from the framework source directory, replacing every `/path/to/...` with an absolute local path. The main environment needs Python 3.10 or later; the worker needs Linux x86_64, Python 3.12 and an available NVIDIA GPU. Build one EDC wheel for both environments:
+Run these commands from the framework source directory, replacing every `/path/to/...` with an absolute local path. The main environment needs Python 3.10 or later; the worker needs Linux x86_64 and Python 3.12 and runs on CPU by default. Build one EDC wheel for both environments:
 
 ```bash
 python -m pip install build
@@ -109,7 +109,7 @@ checks:
         prompt: cup
         confidence_threshold: 0.5
     python: /path/to/sam3-env/bin/python
-    device: cuda
+    device: cpu
     frame_index: 0
     grid_size: 8
 ```
@@ -180,7 +180,7 @@ objects:
     confidence_threshold: 0.5
 frame_index: 0
 grid_size: 8
-device: cuda
+device: cpu
 ~~~
 
 `comparison_space` identifies comparable camera/scene groups. Each category scores `100 × normalized_entropy × valid_episode_ratio`; the total is the category mean. The valid-ratio denominator includes all selected episodes. Results retain detections, grid probabilities, entropy, heatmaps, source frames, selectors and read/processing errors.
@@ -385,20 +385,18 @@ EDC records execution status, native results and evidence manifests in `edc_reco
 
 Algorithm ID: `Initial_Placement_Assessment`.
 
-Checks whether the objects named in the SOP sit in their SOP nine-grid cells in the first frame (S08) and whether the object matching each description is unique (S19). Grounding DINO is run for table, tablecloth and desk, SAM2 segments and merges them, and point prompts between the arms fill the rest; the far and side edges are fitted (a hidden side is mirrored about the image centre), near_y supplies the off-screen near edge and the rectified table is split 3×3. DINO candidates are confirmed by Qwen3-VL in one call; the matched box's bottom centre more than max_off (default 0.55) cells from the SOP cell gives SALVAGE (rewrite the SOP placement record to the observed cells), otherwise PASS; no table found gives NEEDS_REVIEW. There is no absence check: objects not found are not judged. Flat/large objects and duplicate names are not position-judged. Two or more matched candidates give an S19 FAIL.
+Checks whether the objects named in the SOP sit in their SOP nine-grid cells in the first frame (S08) and whether the object matching each description is unique (S19). SAM3 finds and segments table, tablecloth and desk and merges them, and point prompts between the arms fill the rest; the far and side edges are fitted (a hidden side is mirrored about the image centre), near_y supplies the off-screen near edge and the rectified table is split 3×3. SAM3 candidates are confirmed by the Qwen model in one call; the matched box's bottom centre more than max_off (default 0.55) cells from the SOP cell gives SALVAGE (rewrite the SOP placement record to the observed cells), otherwise PASS; no table found gives NEEDS_REVIEW. There is no absence check: objects not found are not judged. Flat/large objects and duplicate names are not position-judged. Two or more matched candidates give an S19 FAIL.
 
 SOP requirements come from dataset metadata `diversity`, else from `sop_topic` (default `/diversity_data`) in the source MCAP. The packaged `object_names.json` is read-only; new translations are saved in the run’s `object-names.json`. See the [algorithm README](../../src/edc/algorithms/task_value/algorithms/Initial_Placement_Assessment/README.md) for parameters, outputs and limitations.
 
-Add these `checks` to a robot YAML already adapted to your data, replacing model paths and camera names while retaining channel and time declarations. Follow the [scene model guide](../how-to/SCENE_MODELS.md) for installation and weight downloads. This method runs in the environment executing `edc`, which needs the matching EDC version, SAM2, Torch, Transformers and image-reading dependencies.
+Add these `checks` to a robot YAML already adapted to your data, replacing model paths and camera names while retaining channel and time declarations. Follow the [scene model guide](../how-to/SCENE_MODELS.md) for installation and weight downloads. This method runs in the environment executing `edc`, which needs the matching EDC version, SAM3, Torch and image-reading dependencies.
 
 ```yaml
 checks:
   Initial_Placement_Assessment:
     channel: rgb/head
-    detector: /path/to/models/grounding-dino-tiny
-    segmenter: /path/to/models/sam2.1_hiera_small.pt
-    segmenter_config: configs/sam2.1/sam2.1_hiera_s.yaml
-    model: /path/to/models/Qwen3-VL  # Used to translate new SOP object names
+    sam3: /path/to/models/sam3.pt
+    model: api:qwen4-35b-a3b  # Confirms candidates and translates new SOP object names; set OPENAI_BASE_URL and OPENAI_API_KEY
     sop_topic: /diversity_data
     near_y: 1.10
     spread: 1.25
@@ -418,7 +416,7 @@ Follow `catalog.json` to the episode's `result.json` and `initial_frame.jpg`. Re
 
 Algorithm ID: `Hand_Intervention`.
 
-Checks whether a human hand/arm newly enters the task workspace, or touches or moves a task object, in any configured view. Twelve-second windows of per-view contact sheets go to a local Qwen3-VL for candidates; merged candidates are reviewed with denser frames as confirmed, needs_review or rejected. Any confirmed event gives FAIL; only needs-review events, or a window without a valid model answer, give NEEDS_REVIEW. No depth, intrinsics or arm calibration is needed.
+Checks whether a human hand/arm newly enters the task workspace, or touches or moves a task object, in any configured view. Twelve-second windows of per-view contact sheets go to a Qwen vision-language model (an OpenAI-compatible API by default) for candidates; merged candidates are reviewed with denser frames as confirmed, needs_review or rejected. Any confirmed event gives FAIL; only needs-review events, or a window without a valid model answer, give NEEDS_REVIEW. No depth, intrinsics or arm calibration is needed.
 
 This method checks human hand intervention only; it does not assess collisions, spills or falling lids. See the [algorithm README](../../src/edc/algorithms/task_value/algorithms/Hand_Intervention/README.md) for parameters, outputs and limitations.
 
@@ -428,7 +426,7 @@ Use an EDC environment with the `scene` model dependencies installed, and config
 checks:
   Hand_Intervention:
     views: {head: rgb/head, left_wrist: rgb/wrist/left, right_wrist: rgb/wrist/right}
-    model: /path/to/models/Qwen3-VL
+    model: api:qwen4-35b-a3b  # Set OPENAI_BASE_URL and OPENAI_API_KEY; or a local Qwen3-VL directory
     task: Place the cup in its designated position  # Omit to read task_topic
     task_topic: /instruction_data
     window_seconds: 12

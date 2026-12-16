@@ -10,12 +10,12 @@ The OpenPI profile supports separately supplied valuation plugins. Built-in Shap
 
 | Profile | Components | Core versions | Scope |
 |---|---|---|---|
-| `vision` | `progress`, `initial-state`, `scene`, individually or together | Python 3.12, Torch 2.8.0, TorchVision 0.23.0, Transformers 4.57.1, NumPy 1.26.4 | GRM adds vLLM 0.11.0; `scene` (initial placement, hand intervention) uses a SAM2 source wheel |
+| `vision` | `progress`, `initial-state`, `scene`, individually or together | Python 3.12, Torch 2.8.0, TorchVision 0.23.0, Transformers 4.57.1, NumPy 1.26.4 | GRM adds vLLM 0.11.0; `scene` (initial placement, hand intervention) uses the SAM3 source wheel shared with `initial-state` |
 | `openpi` | `shapley` | Python 3.12, Torch 2.7.1, Transformers 4.53.2, JAX 0.5.3, Flax 0.10.2 | Supply OpenPI, openpi-client and LeRobot wheels; apply that OpenPI's bundled Transformers replacements |
 
 The `scene` component serves both initial placement and hand intervention, which share one local Qwen3-VL. Model paths go under `checks` in the robot yaml; see the [value algorithm guide](VALUE_ALGORITHMS.md#initial-placement).
 
-These profiles target Linux x86_64. Download weights using each algorithm’s guide. Use an NVIDIA GPU for SAM3; some upstream builders allocate CUDA tensors during position-encoding initialization.
+These profiles target Linux x86_64. Download weights using each algorithm’s guide. SAM3 runs on CPU by default: upstream builders allocate CUDA tensors during position-encoding initialization, and EDC moves them to the CPU while loading and inferring, without modifying the SAM3 package. GRM still needs an NVIDIA GPU.
 
 Native SAM3 requires NumPy below 2. The vision recipe constrains OpenCV to 4.11 to avoid bringing in a NumPy 2 requirement. OpenPI cannot be mixed with the vision components: its model depends on a particular modified Transformers release.
 
@@ -80,6 +80,6 @@ Initial distribution and progress attribution support a separate process selecte
 
 Execution separately verifies matching caller/worker method sources and saves model/configuration provenance before model initialization. GRM respects checkpoint-declared output-head sharing without patching global Transformers classes. The known incompatible vLLM 0.11 / Transformers 5 combination fails dependency checks.
 
-Initial placement and hand intervention use `--with scene` with a SAM2 source wheel; download Grounding DINO, SAM2 and Qwen3-VL weights separately.
+Initial placement and hand intervention use `--with scene` with a SAM3 source wheel; download the SAM3 weights separately, which run on CPU by default. Qwen is called through an OpenAI-compatible API by default, so no Qwen weights are needed.
 
 For complete placement and hand-intervention setup, downloads and invocation, follow the [scene model guide](../how-to/SCENE_MODELS.md).

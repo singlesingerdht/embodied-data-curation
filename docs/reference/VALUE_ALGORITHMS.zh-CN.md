@@ -17,10 +17,10 @@
 
 | 方法 | 另行准备的依赖 |
 |---|---|
-| 首帧摆放检查 | Torch、Transformers、SAM2，本地 Grounding DINO 和 SAM2 权重；遇到新的 SOP 物体名时用 Qwen3-VL 翻译 |
+| 首帧摆放检查 | Torch、SAM3，本地 SAM3 权重（默认 CPU）；Qwen 视觉模型复核候选、翻译新的 SOP 物体名，默认走 OpenAI 兼容接口 |
 | 初始分布 | SAM3、Torch、TorchVision、Pillow，本地 SAM3 权重 |
 | GRM | Torch、Transformers、vLLM、OpenCV、MoviePy、Matplotlib、本地 GRM；自动分段另需 google-genai |
-| 人手干预 | Torch、Transformers，本地 Qwen3-VL 权重（和首帧摆放共用，同一次运行只加载一次） |
+| 人手干预 | Qwen 视觉模型，默认走 OpenAI 兼容接口；也可用本地 Qwen3-VL 权重（和首帧摆放共用，同一次运行只加载一次） |
 
 各算法的 `SOURCE.json` 记录方法来源、文件校验值及许可状态；模型和数据按各自来源的许可使用。
 
@@ -48,7 +48,7 @@ with edc.open_dataset('/path/to/dataset', profile=profile) as dataset:
 
 ### 安装环境和下载 SAM3
 
-以下命令在框架源码目录执行，所有 `/path/to/...` 都需要替换为自己的绝对路径。主环境需要 Python 3.10 或以上，模型环境需要 Linux x86_64、Python 3.12 和可用的 NVIDIA GPU。先构建同一个 EDC wheel，供主环境与模型进程安装：
+以下命令在框架源码目录执行，所有 `/path/to/...` 都需要替换为自己的绝对路径。主环境需要 Python 3.10 或以上，模型环境需要 Linux x86_64 和 Python 3.12，默认用 CPU。先构建同一个 EDC wheel，供主环境与模型进程安装：
 
 ```bash
 python -m pip install build
@@ -109,7 +109,7 @@ checks:
         prompt: cup
         confidence_threshold: 0.5
     python: /path/to/sam3-env/bin/python
-    device: cuda
+    device: cpu
     frame_index: 0
     grid_size: 8
 ```
@@ -182,7 +182,7 @@ objects:
     confidence_threshold: 0.5
 frame_index: 0
 grid_size: 8
-device: cuda
+device: cpu
 ~~~
 
 `comparison_space` 指定可比较的相机／场景分组。每类评分为 `100 × normalized_entropy × valid_episode_ratio`，总分为类别平均；有效比例的分母包含全部所选轨迹。结果保存检测、网格概率、熵、热力图、源帧、selector 和读取／处理错误。
@@ -387,20 +387,18 @@ EDC 用 `edc_record_v1` 保存运行状态、原生结果和证据清单，`cata
 
 调用 ID：`Initial_Placement_Assessment`。
 
-检查首帧里 SOP 写的物体是否放在 SOP 指定的桌面九宫格（S08），以及符合描述的物体是否唯一（S19）。Grounding DINO 用 table、tablecloth、desk 分别找桌子，SAM2 抠出后合并，再在两臂之间撒点补全；拟合远边和侧边（一边被挡住时按画面中线对称），用 near_y 补上画面外的近边，透视后均分 3×3。DINO 找候选物体，Qwen3-VL 一次复核所有候选；认可的候选框底边中点离 SOP 格子超过 max_off（默认 0.55）格判可救（SALVAGE），按首帧实际位置改写 SOP 摆放记录即可使用，否则通过；首帧里找不到桌子判需复核。不做缺失检测，没找到的物体不判；扁平／大件物体和同名物体不判位置。符合描述的候选有 2 个及以上时 S19 判未通过。
+检查首帧里 SOP 写的物体是否放在 SOP 指定的桌面九宫格（S08），以及符合描述的物体是否唯一（S19）。SAM3 用 table、tablecloth、desk 分别找桌子并抠出后合并，再在两臂之间撒点补全；拟合远边和侧边（一边被挡住时按画面中线对称），用 near_y 补上画面外的近边，透视后均分 3×3。SAM3 找候选物体，Qwen 视觉模型一次复核所有候选；认可的候选框底边中点离 SOP 格子超过 max_off（默认 0.55）格判可救（SALVAGE），按首帧实际位置改写 SOP 摆放记录即可使用，否则通过；首帧里找不到桌子判需复核。不做缺失检测，没找到的物体不判；扁平／大件物体和同名物体不判位置。符合描述的候选有 2 个及以上时 S19 判未通过。
 
 SOP 要求优先取数据集 metadata 的 `diversity`，否则读源 MCAP 里的 `sop_topic`（默认 `/diversity_data`）。随包词表 `object_names.json` 只读；新物体名翻译保存在本次运行的 `object-names.json`。参数、输出和使用边界见[算法说明](../../src/edc/algorithms/task_value/algorithms/Initial_Placement_Assessment/README.zh-CN.md)。
 
-在已适配数据的机器人 YAML 中加入以下 `checks`，替换模型路径和相机名，保留原通道与时间声明。安装与权重下载见[场景模型运行指南](../how-to/SCENE_MODELS.zh-CN.md)；本算法在执行 `edc` 的环境中运行，需在该环境安装相同版本的 EDC、SAM2、Torch、Transformers 和图片读取依赖。
+在已适配数据的机器人 YAML 中加入以下 `checks`，替换模型路径和相机名，保留原通道与时间声明。安装与权重下载见[场景模型运行指南](../how-to/SCENE_MODELS.zh-CN.md)；本算法在执行 `edc` 的环境中运行，需在该环境安装相同版本的 EDC、SAM3、Torch 和图片读取依赖。
 
 ```yaml
 checks:
   Initial_Placement_Assessment:
     channel: rgb/head
-    detector: /path/to/models/grounding-dino-tiny
-    segmenter: /path/to/models/sam2.1_hiera_small.pt
-    segmenter_config: configs/sam2.1/sam2.1_hiera_s.yaml
-    model: /path/to/models/Qwen3-VL  # 翻译新的 SOP 物体名时使用
+    sam3: /path/to/models/sam3.pt
+    model: api:qwen4-35b-a3b  # 复核候选、翻译新的 SOP 物体名；需设 OPENAI_BASE_URL、OPENAI_API_KEY
     sop_topic: /diversity_data
     near_y: 1.10
     spread: 1.25
@@ -413,24 +411,24 @@ edc run /path/to/episode.mcap \
   --output /path/to/results/initial-placement
 ```
 
-通过 `catalog.json` 查找该轨迹的 `result.json` 和 `initial_frame.jpg`。结果包含 `verdict`、`reason`、`assessment_complete`、`sop_diversity`，以及已检测并参与比较的物体的 `sop_cell`、`actual_cell`、`cells_off`、`score`、`box`。`score` 是目标检测置信度，位置偏差用 `cells_off` 表示。未找到桌面、要求检查的物体未检出、被跳过或位置规则不支持时，评估未完成；已确认的位置不符仍判可救。`coverage` 列出已检查与未完成的物体。缺少 SOP 时报告缺输入。换机位或桌面后应核对 `near_y`、`spread`，并查看哪些物体未参与判定。
+通过 `catalog.json` 查找该轨迹的 `result.json` 和 `initial_frame.jpg`。结果包含 `verdict`、`reason`、`assessment_complete`、`sop_diversity`，以及已检测并参与比较的物体的 `sop_cell`、`actual_cell`、`cells_off`、`score`、`box`。`score` 是目标检测置信度，位置偏差用 `cells_off` 表示。未找到桌面、要求检查的物体未检出、被跳过或位置规则不支持时，评估未完成；已确认的位置不符仍判可救。`coverage` 列出已检查与未完成的物体。缺少 SOP，或 SOP 里一个物体位置都没写时，报告缺输入，不参与整条数据的判定。换机位或桌面后应核对 `near_y`、`spread`，并查看哪些物体未参与判定。
 
 <a id="hand-intervention"></a>
 ## 人手干预检测
 
 调用 ID：`Hand_Intervention`。
 
-检查多路相机里有没有人的手／手臂新进入任务区，或碰到、移动任务物体。12 秒一个窗口把每路相机抽帧拼图，交给本地 Qwen3-VL 列候选；相近候选合并后再用更密的帧复核为确认／需复核／排除。有确认判未通过（FAIL），只有需复核或某窗口模型没答出有效结果判需复核。不需要深度、内参和手臂标定。
+检查多路相机里有没有人的手／手臂新进入任务区，或碰到、移动任务物体。12 秒一个窗口把每路相机抽帧拼图，交给 Qwen 视觉模型（默认走 OpenAI 兼容接口）列候选；相近候选合并后再用更密的帧复核为确认／需复核／排除。有确认判未通过（FAIL），只有需复核或某窗口模型没答出有效结果判需复核。不需要深度、内参和手臂标定。
 
 本方法只检查人手干预，不检查碰撞、洒漏或盖子跌落。参数、输出和使用边界见[算法说明](../../src/edc/algorithms/task_value/algorithms/Hand_Intervention/README.zh-CN.md)。
 
-使用已安装 `scene` 模型依赖的 EDC 环境，在机器人 YAML 中配置实际可用的相机和本地模型：
+使用已安装 `scene` 模型依赖的 EDC 环境，在机器人 YAML 中配置实际可用的相机和模型：
 
 ```yaml
 checks:
   Hand_Intervention:
     views: {head: rgb/head, left_wrist: rgb/wrist/left, right_wrist: rgb/wrist/right}
-    model: /path/to/models/Qwen3-VL
+    model: api:qwen4-35b-a3b  # 需设 OPENAI_BASE_URL、OPENAI_API_KEY；也可写本地 Qwen3-VL 目录
     task: 将杯子放到指定位置  # 不填时读取 task_topic
     task_topic: /instruction_data
     window_seconds: 12

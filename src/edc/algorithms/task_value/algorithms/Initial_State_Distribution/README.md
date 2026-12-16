@@ -10,7 +10,7 @@ Prepare readable RGB inputs, SAM3 dependencies and local weights using the steps
 
 ### Install the worker and download SAM3
 
-Run these commands from the framework source directory, replacing every `/path/to/...` with an absolute local path. The main environment needs Python 3.10 or later; the worker needs Linux x86_64, Python 3.12 and an available NVIDIA GPU. Build one EDC wheel for both environments:
+Run these commands from the framework source directory, replacing every `/path/to/...` with an absolute local path. The main environment needs Python 3.10 or later; the worker needs Linux x86_64 and Python 3.12 and runs on CPU by default. Build one EDC wheel for both environments:
 
 ```bash
 python -m pip install build
@@ -52,7 +52,7 @@ PYTHON
 
 For Hugging Face Mirror, first set `export HF_ENDPOINT=https://hf-mirror.com` in the download terminal; access requirements still apply. Existing complete local weights can be reused. The selected `sam3.pt` has SHA-256 `9999e2341ceef5e136daa386eecb55cb414446a00ac2b55eb2dfd2f7c3cf8c9e`; check it with `sha256sum /path/to/models/sam3/sam3.pt`.
 
-Use CUDA for SAM3; some upstream CPU paths still create CUDA tensors. Optional spatial geometry requires actual calibration. Depth is unnecessary for a 2D run.
+SAM3 runs on CPU by default (`device: cpu`); EDC moves tensors that upstream SAM3 hard-codes onto CUDA to the CPU while loading and inferring, without modifying the SAM3 package. Use `device: cuda` when a GPU is available. Optional spatial geometry requires actual calibration. Depth is unnecessary for a 2D run.
 
 ### Inputs and parameters
 
@@ -71,7 +71,7 @@ checks:
         prompt: cup
         confidence_threshold: 0.5
     python: /path/to/sam3-env/bin/python
-    device: cuda
+    device: cpu
     frame_index: 0
     grid_size: 8
 ```
@@ -143,7 +143,7 @@ objects:
     confidence_threshold: 0.5
 frame_index: 0
 grid_size: 8
-device: cuda
+device: cpu
 ~~~
 
 `comparison_space` identifies comparable camera/scene groups. Each category scores `100 × normalized_entropy × valid_episode_ratio`; the total is the category mean. The valid-ratio denominator includes all selected episodes. Results retain detections, grid probabilities, entropy, heatmaps, source frames, selectors and read/processing errors.
