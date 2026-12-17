@@ -13,7 +13,7 @@ OpenPI 配置用于单独提供的估值插件；内置 Shapley 算法即将推�
 | `vision` | `progress`、`initial-state`、`scene`，可组合 | Python 3.12、Torch 2.8.0、TorchVision 0.23.0、Transformers 4.57.1、NumPy 1.26.4 | GRM 另固定 vLLM 0.11.0；`scene`（首帧摆放、人手干预）和 `initial-state` 共用 SAM3 源码 wheel |
 | `openpi` | `shapley` | Python 3.12、Torch 2.7.1、Transformers 4.53.2、JAX 0.5.3、Flax 0.10.2 | 本地 OpenPI、openpi-client、LeRobot wheel，并应用该 OpenPI 随附的 Transformers 替换文件 |
 
-`scene` 组件同时服务首帧摆放检查和人手干预检测，两者共用一份本地 Qwen3-VL。模型路径写在机器人 yaml 的 `checks` 里，见[价值算法指南](VALUE_ALGORITHMS.zh-CN.md#initial-placement)。
+`scene` 组件同时服务首帧摆放检查和人手干预检测，默认通过 OpenAI 兼容接口调用 Qwen 视觉模型，也可改填本地 Qwen3-VL 目录（同进程共用一份加载）。模型路径写在机器人 yaml 的 `checks` 里，见[价值算法指南](VALUE_ALGORITHMS.zh-CN.md#initial-placement)。
 
 环境配置适用于 Linux x86_64，模型权重按各算法指南下载。SAM3 默认在 CPU 上跑：上游构建器初始化位置编码时会在 CUDA 上创建张量，EDC 在加载和推理时把它们改到 CPU，不修改 SAM3 安装包；GRM 仍需要 NVIDIA GPU。
 

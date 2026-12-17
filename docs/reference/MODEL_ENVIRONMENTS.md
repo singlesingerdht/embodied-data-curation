@@ -13,7 +13,7 @@ The OpenPI profile supports separately supplied valuation plugins. Built-in Shap
 | `vision` | `progress`, `initial-state`, `scene`, individually or together | Python 3.12, Torch 2.8.0, TorchVision 0.23.0, Transformers 4.57.1, NumPy 1.26.4 | GRM adds vLLM 0.11.0; `scene` (initial placement, hand intervention) uses the SAM3 source wheel shared with `initial-state` |
 | `openpi` | `shapley` | Python 3.12, Torch 2.7.1, Transformers 4.53.2, JAX 0.5.3, Flax 0.10.2 | Supply OpenPI, openpi-client and LeRobot wheels; apply that OpenPI's bundled Transformers replacements |
 
-The `scene` component serves both initial placement and hand intervention, which share one local Qwen3-VL. Model paths go under `checks` in the robot yaml; see the [value algorithm guide](VALUE_ALGORITHMS.md#initial-placement).
+The `scene` component serves both initial placement and hand intervention, calling Qwen through an OpenAI-compatible API by default or sharing one local Qwen3-VL load per process when a local directory is given. Model paths go under `checks` in the robot yaml; see the [value algorithm guide](VALUE_ALGORITHMS.md#initial-placement).
 
 These profiles target Linux x86_64. Download weights using each algorithm’s guide. SAM3 runs on CPU by default: upstream builders allocate CUDA tensors during position-encoding initialization, and EDC moves them to the CPU while loading and inferring, without modifying the SAM3 package. GRM still needs an NVIDIA GPU.
 

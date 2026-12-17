@@ -131,8 +131,9 @@ def test_scene_uses_sam3_source_wheel_without_vllm():
     assert scene['algorithms']==['Hand_Intervention','Initial_Placement_Assessment']
     assert set(scene['sources_required'])=={'sam3'}
     assert 'transformers==4.57.1' in scene['requirements']
+    assert 'xxhash>=3' in scene['requirements']
     assert not any(requirement.startswith('vllm') for requirement in scene['requirements'])
-    assert {'sam3.model_builder', 'transformers.models.qwen3_vl'} <= set(scene['imports'])
+    assert {'sam3.model_builder', 'transformers.models.qwen3_vl', 'xxhash'} <= set(scene['imports'])
     assert not any(name.startswith('sam2') or 'grounding_dino' in name for name in scene['imports'])
     # 首帧摆放和初始状态分布共用一份 SAM3 源码 wheel
     both=manager.plan('vision',['scene','initial-state'])

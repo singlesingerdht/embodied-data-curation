@@ -67,6 +67,7 @@
             "h5py>=3.8,<4",
             "mcap>=1.1",
             "rosbags>=0.10",
+            "xxhash>=3",
             "timm>=1.0.17,<2",
             "ftfy==6.1.1",
             "einops>=0.8,<1",
@@ -79,7 +80,8 @@
             "h5py",
             "transformers.models.qwen3_vl",
             "mcap",
-            "rosbags"
+            "rosbags",
+            "xxhash"
           ],
           "sources": [
             "sam3"

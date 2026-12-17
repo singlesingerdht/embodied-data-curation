@@ -43,7 +43,7 @@ git -C /path/to/sam3-source checkout 8f0b7f4d4e7eda2ed606ebde6702c93359ad01da
 /path/to/envs/scene/bin/edc env check --venv /path/to/envs/scene --imports
 ```
 
-环境固定 Torch 2.8.0、Transformers 4.57.1，并安装 MCAP、HDF5 和视频读取依赖。其他输入格式需准备相应依赖，见[格式支持范围](../reference/DATA_AND_ROBOTS.zh-CN.md)。环境检查核对依赖版本和导入状态。
+环境固定 Torch 2.8.0、Transformers 4.57.1，并安装 MCAP、HDF5、视频读取和画面质检依赖（含 `xxhash`，可直接用于 `edc batch` 全量检查）。其他输入格式需准备相应依赖，见[格式支持范围](../reference/DATA_AND_ROBOTS.zh-CN.md)。环境检查核对依赖版本和导入状态。
 
 ## 2. 下载 SAM3 权重
 

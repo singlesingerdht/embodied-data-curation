@@ -43,7 +43,7 @@ git -C /path/to/sam3-source checkout 8f0b7f4d4e7eda2ed606ebde6702c93359ad01da
 /path/to/envs/scene/bin/edc env check --venv /path/to/envs/scene --imports
 ```
 
-This environment pins Torch 2.8.0 and Transformers 4.57.1 and installs MCAP, HDF5 and video readers. Other formats require their corresponding dependencies; see [supported formats](../reference/DATA_AND_ROBOTS.md). Environment checks verify dependency versions and imports.
+This environment pins Torch 2.8.0 and Transformers 4.57.1 and installs MCAP, HDF5, video readers and frame-check dependencies (including `xxhash`, so the same environment can run `edc batch`). Other formats require their corresponding dependencies; see [supported formats](../reference/DATA_AND_ROBOTS.md). Environment checks verify dependency versions and imports.
 
 ## 2. Download the SAM3 weights
 
