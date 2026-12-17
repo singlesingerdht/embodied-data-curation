@@ -379,3 +379,166 @@ def test_task_value_multi_report_prioritizes_fatal_reason_over_salvage():
                         'finished': '2026-12-08', 'seconds': 1.0, 'jobs': 1})
     assert '首帧摆放检查：目标不唯一：装有水的杯子（符合描述的有 3 个）' in html
     assert '<script>' not in html
+
+
+def test_raw_joint_and_pose_topics_get_readable_labels_without_mislabeling_composite():
+    from pathlib import Path
+    from edc.data.channel_registry import read_unique_yaml
+    from edc.robots.card import compile_card
+
+    robots_dir = Path(__file__).resolve().parents[2] / 'configs' / 'robots'
+    x1_card = read_unique_yaml((robots_dir / 'x1pro_mcap.yaml').read_text(encoding='utf-8'))
+    _, _, x1_names = compile_card(x1_card, robots_dir)
+    assert x1_names['/left_arm/joint_states'] == '左臂关节'
+    assert x1_names['/right_arm/joint_states'] == '右臂关节'
+    assert x1_names['/left_arm/end_pose'] == '左臂末端位姿'
+    assert x1_names['/right_arm/end_pose'] == '右臂末端位姿'
+    assert x1_names['/left_gripper/joint_states'] == '左臂夹爪'
+    assert x1_names['/master_left_gripper/joint_states'] == '左臂夹爪指令'
+
+    kuavo_card = read_unique_yaml((robots_dir / 'leju_kuavo.yaml').read_text(encoding='utf-8'))
+    _, _, kuavo_names = compile_card(kuavo_card, robots_dir)
+    assert kuavo_names['/sensors_data_raw'] == '/sensors_data_raw'  # 多部位复合话题保持原名
+    assert kuavo_names['/kuavo_arm_traj'] == '双臂关节指令'
+    assert kuavo_names['/dexhand/state'] == '双臂灵巧手'
+
+
+def _even_ts(rate_hz=30.0, n=220, pause_idx=None, pause_s=0.0):
+    base = [1700000000.0 + i / rate_hz for i in range(n)]
+    if pause_idx is None or pause_s <= 0:
+        return base
+    return [t + pause_s if i >= pause_idx else t for i, t in enumerate(base)]
+
+
+def test_over_limit_dropout_clearly_names_all_or_specific_joint_channels_without_changing_structure():
+    import numpy as np
+    from edc.algorithms.data_quality.algorithms.Check_Timestamp.method import assess as ct_assess
+
+    labels = {
+        '/cam_head/rgb': '头部相机',
+        '/cam_l/rgb': '左腕相机',
+        '/cam_r/rgb': '右腕相机',
+        '/left_arm/joint_states': '左臂关节',
+        '/right_arm/joint_states': '右臂关节',
+        '/left_gripper/joint_states': '左臂夹爪',
+        '/right_gripper/joint_states': '右臂夹爪',
+        '/head/joint_states': '头部关节',
+    }
+    cameras = {'/cam_head/rgb', '/cam_l/rgb', '/cam_r/rgb'}
+    img = np.zeros((120, 160, 3), dtype=np.uint8)
+    frames_at = lambda name, idxs: {int(i): img for i in idxs}
+
+    # 1) 声明切换区间内，全部 8 路同时停录 3.10 秒（对应贴出报告场景）
+    ts_all = _even_ts(pause_idx=60, pause_s=3.07)
+    all_map = {k: ts_all for k in labels}
+    switches = [{'start_time': ts_all[59], 'end_time': ts_all[60], 'source': 'distribute_data'}]
+    ct_all = emit('Check_Timestamp', ct_assess(all_map, cameras, frames_at=frames_at, declared_pause_windows=switches), labels)
+    rc_all = emit('Root_Cause', root_assess(all_map, cameras=cameras, declared_pause_windows=switches), labels)
+
+    assert ct_all['edc_item']['verdict'] == 'EXCLUDE'
+    assert '全部 8 路同时中断' in ct_all['edc_item']['reason']
+    assert '全部 8 路断流超 3 秒' in ct_all['edc_note']
+    assert ct_all['edc_item']['evidence'] == []  # 不改动报告结构
+
+    assert rc_all['edc_item']['verdict'] == 'EXCLUDE'
+    assert '全部 8 路同时中断' in rc_all['edc_item']['reason']
+    assert '全部 8 路断流超 3 秒' in rc_all['edc_note']
+
+    # 2) 声明切换区间内，相机停 2.8s 未超限，仅左臂关节停 3.2s 超限 → 明确点出左臂关节
+    ts_ok_pause = _even_ts(pause_idx=60, pause_s=2.8)
+    ts_joint_over = _even_ts(pause_idx=60, pause_s=3.2)
+    joint_lag_map = {k: ts_ok_pause for k in labels}
+    joint_lag_map['/left_arm/joint_states'] = ts_joint_over
+    sw_lag = [{'start_time': ts_ok_pause[59], 'end_time': ts_joint_over[60], 'source': 'distribute_data'}]
+    ct_lag = emit('Check_Timestamp', ct_assess(joint_lag_map, cameras, frames_at=frames_at, declared_pause_windows=sw_lag), labels)
+    rc_lag = emit('Root_Cause', root_assess(joint_lag_map, cameras=cameras, declared_pause_windows=sw_lag), labels)
+
+    assert '左臂关节（/left_arm/joint_states）' in ct_lag['edc_item']['reason']
+    assert '左臂关节断流超 3 秒' in ct_lag['edc_note']
+    assert '左臂关节（/left_arm/joint_states）' in rc_lag['edc_item']['reason']
+    assert '左臂关节断流超 3 秒' in rc_lag['edc_note']
+
+    # 3) 仅左臂关节与左臂夹爪两路断流超 3 秒（无声明切换），两路都要完整点名且 HTML 摘要不截断通道名
+    ts_clean = _even_ts()
+    two_joint_map = {k: ts_clean for k in labels}
+    two_joint_map['/left_arm/joint_states'] = _even_ts(pause_idx=60, pause_s=3.4)
+    two_joint_map['/left_gripper/joint_states'] = _even_ts(pause_idx=60, pause_s=3.2)
+    ct_two = emit('Check_Timestamp', ct_assess(two_joint_map, cameras, frames_at=frames_at, declared_pause_windows=[]), labels)
+    rc_two = emit('Root_Cause', root_assess(two_joint_map, cameras=cameras, declared_pause_windows=[]), labels)
+
+    assert '左臂关节（/left_arm/joint_states）' in ct_two['edc_item']['reason']
+    assert '左臂夹爪（/left_gripper/joint_states）' in ct_two['edc_item']['reason']
+    assert '左臂关节、左臂夹爪断流超 3 秒' in ct_two['edc_note']
+    assert '左臂关节（/left_arm/joint_states）' in rc_two['edc_item']['reason']
+    assert '左臂夹爪（/left_gripper/joint_states）' in rc_two['edc_item']['reason']
+
+    ct_res = AlgorithmResult('Check_Timestamp', [Item(**ct_two['edc_item'])], ct_two['edc_note'])
+    rc_res = AlgorithmResult('Root_Cause', [Item(**rc_two['edc_item'])], rc_two['edc_note'])
+    html = page(
+        [{'name': 'ep_two_joints', 'source': '/data/ep.mcap', 'seconds': 2.0,
+          'decision': decide([ct_res, rc_res]),
+          'algos': {'Check_Timestamp': ct_res.to_dict(), 'Root_Cause': rc_res.to_dict()}}],
+        {'robot': 'x1pro_mcap', 'inputs': '/data', 'finished': '2026-12-16 16:50',
+         'seconds': 2.0, 'jobs': 1, 'profile': 'x1pro_mcap.yaml'},
+        algorithm_ids=['Check_Timestamp', 'Root_Cause'],
+        title='质检报告',
+    )
+    assert '时间戳对齐：左臂关节、左臂夹爪断流超 3 秒' in html
+    assert '时间异常归因：左臂关节、左臂夹爪断流超 3 秒' in html
+    assert '…' not in html.split('<ol class="summary-points">', 1)[1].split('</ol>', 1)[0]
+
+
+def test_root_cause_single_and_non_benign_cross_channel_name_dropped_joint_channels():
+    labels = {
+        '/cam_head/rgb': '头部相机',
+        '/cam_l/rgb': '左腕相机',
+        '/cam_r/rgb': '右腕相机',
+        '/left_arm/joint_states': '左臂关节',
+        '/right_arm/joint_states': '右臂关节',
+        '/left_gripper/joint_states': '左臂夹爪',
+        '/right_gripper/joint_states': '右臂夹爪',
+        '/head/joint_states': '头部关节',
+    }
+    # 1) 多路单路中断：头部关节断 4 次，左臂关节断 1 次 → 两路都必须展示，不被前 3 条事件挤掉
+    fake_single = {
+        'verdict': 'NEEDS_REVIEW',
+        'timestamp_scope': {'included_topics': list(labels)},
+        'sub_indicators': [
+            {'name': '跨通道Stall', 'score': 100.0, 'raw_value': ''},
+            {'name': '单路断档', 'score': 70.0, 'raw_value': 'fallback'},
+            {'name': '周期性丢帧', 'score': 100.0, 'raw_value': ''},
+        ],
+        'root_cause': {
+            'start_time_s': 100.0,
+            'correlated_gaps': [],
+            'over_limit_gaps': [],
+            'single_gaps': {
+                '/head/joint_states': [
+                    {'before_time_s': 110.0, 'after_time_s': 112.0, 'gap_s': 2.0},
+                    {'before_time_s': 120.0, 'after_time_s': 121.8, 'gap_s': 1.8},
+                    {'before_time_s': 130.0, 'after_time_s': 131.6, 'gap_s': 1.6},
+                    {'before_time_s': 140.0, 'after_time_s': 141.5, 'gap_s': 1.5},
+                ],
+                '/left_arm/joint_states': [
+                    {'before_time_s': 150.0, 'after_time_s': 151.0, 'gap_s': 1.0},
+                ],
+            },
+            'gap_patterns': {},
+        },
+    }
+    emitted_single = emit('Root_Cause', fake_single, labels)
+    assert '头部关节（/head/joint_states）' in emitted_single['edc_item']['reason']
+    assert '左臂关节（/left_arm/joint_states）' in emitted_single['edc_item']['reason']
+    assert '共 4 处' in emitted_single['edc_item']['reason']
+    assert emitted_single['edc_note'] == '单路中断：头部关节、左臂关节'
+
+    # 2) 非超限跨通道卡顿：相机正常，仅 5 路机械臂/关节停 1.2s → 明确写出涉及 5/8 路及具体关节名
+    base_cam = _even_ts()
+    arm_stall = _even_ts(pause_idx=120, pause_s=1.2)
+    cameras = {'/cam_head/rgb', '/cam_l/rgb', '/cam_r/rgb'}
+    ts_map = {k: (base_cam if k in cameras else arm_stall) for k in labels}
+    raw_cross = root_assess(ts_map, cameras=cameras, declared_pause_windows=[])
+    emitted_cross = emit('Root_Cause', raw_cross, labels)
+    assert '涉及 5/8 路' in emitted_cross['edc_item']['reason']
+    assert '左臂关节' in emitted_cross['edc_item']['reason']
+    assert '头部相机' not in emitted_cross['edc_item']['reason']

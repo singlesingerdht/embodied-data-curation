@@ -203,12 +203,18 @@ def _dq_cause(algo, result, names):
     if algo == 'Root_Cause':
         if note and '周期性丢帧' in note:
             return rank, _clip(note, 56), '周期性丢帧'
+        if note and '断流超' in note:
+            return rank, _clip(f'{algo_name}：{note}', 60), '通道断流超限'
+        if note and '单路中断' in note:
+            return rank, _clip(note, 56), '单路数据中断'
         if found:
             first = _first_clause(found[0][2])
             if '周期性丢帧' in first or '周期性间隔' in first:
                 return rank, _clip(first, 56), '周期性丢帧'
+            if '断流超' in first:
+                return rank, _clip(first, 60), '通道断流超限'
             if '只有一路中断' in first or '单路中断' in first:
-                return rank, _clip(first, 52), '单路数据中断'
+                return rank, _clip(first, 56), '单路数据中断'
             if '跨通道' in first or '多路' in first:
                 m_gap = re.search(
                     r'(?:跨通道长间隔|多路[^（(：:]*长间隔)[^0-9]*?(\d+)\s*次[^最大]*?最大\s*([\d.]+\s*(?:ms|秒))',
@@ -218,16 +224,22 @@ def _dq_cause(algo, result, names):
                     dur_txt = m_gap.group(2).strip()
                     if dur_txt.endswith('ms') and not dur_txt.endswith(' ms'):
                         dur_txt = dur_txt[:-2].strip() + ' ms'
-                    return rank, f'跨通道长间隔（{m_gap.group(1)} 次，最大 {dur_txt}）', '跨通道长间隔'
-                return rank, _clip(first, 52), '跨通道长间隔'
-            return rank, _clip(first, 52), f'{algo_name}{LEVEL[level][0]}'
+                    m_inv = re.search(r'涉及\s*([^），；;。]+(?:（[^）]*）)?)', first)
+                    inv_txt = f'，涉及 {m_inv.group(1).strip()}' if m_inv else ''
+                    return rank, _clip(f'跨通道长间隔（{m_gap.group(1)} 次，最大 {dur_txt}{inv_txt}）', 60), '跨通道长间隔'
+                return rank, _clip(first, 56), '跨通道长间隔'
+            return rank, _clip(first, 56), f'{algo_name}{LEVEL[level][0]}'
 
     if algo == 'Check_Timestamp' and found:
         reason = clean_reason(found[0][2])
         if '子任务切换跳帧' in reason:
-            return rank, _clip(_first_clause(reason), 52), '子任务切换跳帧'
+            return rank, _clip(_first_clause(reason), 56), '子任务切换跳帧'
+        if '断流超' in reason or (note and '断流超' in note):
+            if note and '断流超' in note:
+                return rank, _clip(f'{algo_name}：{note}', 60), '通道断流超限'
+            return rank, _clip(f'{algo_name}：{_first_clause(reason)}', 60), '通道断流超限'
         if '画面和动作配不上' in reason:
-            return rank, _clip(_first_clause(reason), 52), '画面动作时间不重合'
+            return rank, _clip(_first_clause(reason), 56), '画面动作时间不重合'
         m_mean = re.search(r'(\d+)\s*路平均\s*([\d.]+)\s*分', reason)
         if m_mean:
             n_ch, avg = m_mean.group(1), m_mean.group(2)

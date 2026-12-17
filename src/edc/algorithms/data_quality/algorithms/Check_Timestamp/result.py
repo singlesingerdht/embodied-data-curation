@@ -1,7 +1,14 @@
 """时间戳对齐：把本算法的报告翻成统一检查项 Item（edc.algorithms.base）；各算法共用的规则在 data_quality/shared/verdicts.py。"""
 import re
 
-from edc.algorithms.data_quality.shared.verdicts import SIDE, clock_time, texts
+from edc.algorithms.data_quality.shared.verdicts import (
+    SIDE,
+    channel_full,
+    clock_time,
+    format_over_limit_channels,
+    format_over_limit_note,
+    texts,
+)
 from .method import DEFAULT_PASS_THRESHOLD as _PASS, DEFAULT_REVIEW_THRESHOLD as _REVIEW
 
 
@@ -54,13 +61,20 @@ def explain(report, labels):
         exceeded = tp.get('exceeded_pause_windows') or []
         worst = over[0]
         when = clock_time(worst['start_time'])
-        ch_label = labels.get(worst.get('topic'), worst.get('topic', ''))
+        total_ch = _total_channels(report)
+        ch_summary = format_over_limit_channels(over, labels, total_channels=total_ch)
+        unique_topics = {g.get('topic') for g in over if g.get('topic')}
         if exceeded:
             win_kind = "声明停顿/切换区间" if tp.get('pause_window_source') == 'declared_windows' else "全机同步停顿"
+            detail = f"；{ch_summary}" if ch_summary else ''
             return (f"停顿/断流超过 {limit_s:g} 秒上限：{when} 处{win_kind}实际中断 "
-                    f"{worst['gap_ms'] / 1000.0:.2f} 秒（共 {len(over)} 处超限），超过硬上限判不合格")
-        return (f"断流超过 {limit_s:g} 秒上限：{when} 处 {ch_label} 中断 "
-                f"{worst['gap_ms'] / 1000.0:.2f} 秒（共 {len(over)} 处超限），判不合格")
+                    f"{worst['gap_ms'] / 1000.0:.2f} 秒{detail}（共 {len(over)} 处超限），超过硬上限判不合格")
+        if len(unique_topics) <= 1:
+            ch_label = channel_full(worst.get('topic', ''), labels)
+            return (f"断流超过 {limit_s:g} 秒上限：{when} 处 {ch_label} 中断 "
+                    f"{worst['gap_ms'] / 1000.0:.2f} 秒（共 {len(over)} 处超限），判不合格")
+        return (f"断流超过 {limit_s:g} 秒上限：{when} 处起{ch_summary}"
+                f"（共 {len(over)} 处超限），判不合格")
     if report.get('shared_row_intervals'):
         rows = report['shared_row_intervals']
         gaps = [e for e in rows['events'] if e['type'] == 'gap']
@@ -167,6 +181,14 @@ def unshiftable(text, report):
             + (f'；结果有 {len(apart)} 路和头部相机在时间上完全不重合，记 0 分' if apart else ''))
 
 
+def _total_channels(report):
+    included = (report.get('timestamp_scope') or {}).get('included_topics')
+    if included:
+        return len(included)
+    subs = report.get('sub_indicators') or []
+    return len(subs) if subs else None
+
+
 def note(reports, items, labels, common):
     rows = next((r['shared_row_intervals'] for r in reports if r.get('shared_row_intervals')), None)
     if rows:
@@ -187,8 +209,8 @@ def note(reports, items, labels, common):
     if over_rep:
         over = over_rep['over_limit_gaps']
         limit_s = float((over_rep.get('threshold_profile') or {}).get('hard_max_gap_ms') or 3000.0) / 1000.0
-        max_s = max(g.get('gap_ms', 0.0) for g in over) / 1000.0
-        return '；'.join(filter(None, [f'停顿/断流超 {limit_s:g} 秒（最长 {max_s:.1f} 秒）', common]))
+        summary = format_over_limit_note(over, limit_s, labels, total_channels=_total_channels(over_rep))
+        return '；'.join(filter(None, [summary, common]))
     unchecked = next((r['pause_boundary_jumps']['unchecked_channels'] for r in reports
                       if (r.get('pause_boundary_jumps') or {}).get('unchecked_channels')), None)
     if unchecked:

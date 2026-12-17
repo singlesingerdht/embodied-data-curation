@@ -83,12 +83,17 @@ def assess(ts_map: dict, weights: dict = None, families: dict = None,
             kind_txt = "含声明停顿/切换超限" if pause_source == "declared_windows" else "含全机停顿超限"
         else:
             kind_txt = "跨通道断流超限"
+        over_topics = list(dict.fromkeys(g['topic'] for g in over_limit_gaps if g.get('topic')))
+        ch_txt = (
+            '，涉及 ' + '、'.join(over_topics[:4]) + (f' 等 {len(over_topics)} 路' if len(over_topics) > 4 else '')
+            if over_topics else ''
+        )
         if target_events:
             spans = stall_spans(target_events, start, limit=3)
-            stall_raw = f"停顿/断流超过 {limit_s:g} 秒上限（{kind_txt}，最长 {_fmt_gap_ms(worst_ms)}），判不合格；发生于：{'、'.join(spans)}"
+            stall_raw = f"停顿/断流超过 {limit_s:g} 秒上限（{kind_txt}，最长 {_fmt_gap_ms(worst_ms)}{ch_txt}），判不合格；发生于：{'、'.join(spans)}"
         else:
             top = over_limit_gaps[0]
-            stall_raw = (f"停顿/断流超过 {limit_s:g} 秒上限（{kind_txt}，最长 {_fmt_gap_ms(worst_ms)}，"
+            stall_raw = (f"停顿/断流超过 {limit_s:g} 秒上限（{kind_txt}，最长 {_fmt_gap_ms(worst_ms)}{ch_txt}，"
                          f"如 {top['topic']} 第 {top['start_time'] - start:.1f}–{top['end_time'] - start:.1f} 秒），判不合格")
     elif stall_count > 0:
         is_benign_pause = result.get("has_benign_pauses", False)

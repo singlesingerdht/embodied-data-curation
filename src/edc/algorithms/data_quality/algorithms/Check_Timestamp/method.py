@@ -1123,14 +1123,16 @@ def _over_limit_gap_reasons(
     limit_s = max_gap_ms / 1000.0
     worst = over_limit_gaps[0]
     worst_s = worst["gap_ms"] / 1000.0
+    topics = list(dict.fromkeys(g["topic"] for g in over_limit_gaps if g.get("topic")))
+    ch_preview = "、".join(topics[:4]) + (f" 等 {len(topics)} 路" if len(topics) > 4 else "")
     if exceeded_windows:
         kind = "含声明停顿/切换区间超限" if pause_source == "declared_windows" else "含全机同步停顿超限"
         return [
             f"停顿/断流超过 {limit_s:g} 秒上限（{kind}，实际最长断流 {worst_s:.2f} 秒，"
-            f"共 {len(over_limit_gaps)} 处超限），判不合格"
+            f"涉及 {ch_preview}，共 {len(over_limit_gaps)} 处超限），判不合格"
         ]
     return [
-        f"通道断流超过 {limit_s:g} 秒上限（最长 {worst_s:.2f} 秒，如 {worst['topic']}，"
+        f"通道断流超过 {limit_s:g} 秒上限（最长 {worst_s:.2f} 秒，涉及 {ch_preview}，"
         f"共 {len(over_limit_gaps)} 处超限），判不合格"
     ]
 

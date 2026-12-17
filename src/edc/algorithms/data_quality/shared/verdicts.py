@@ -38,6 +38,111 @@ def clock_time(seconds):
     return datetime.datetime.fromtimestamp(seconds, zone).strftime('%H:%M:%S.%f')[:11]
 
 
+def channel_short(topic, labels):
+    """Readable short name of a topic (Chinese label if configured, else raw topic)."""
+    labels = labels or {}
+    return labels.get(topic) or topic
+
+
+def channel_full(topic, labels):
+    """Readable name + raw topic when they differ, e.g. 左臂关节（/left_arm/joint_states）."""
+    labels = labels or {}
+    label = labels.get(topic)
+    return f'{label}（{topic}）' if label and label != topic else topic
+
+
+def _group_over_limit_gaps(over_limit_gaps):
+    """Group over-limit gap events by topic, ordered by each topic's longest gap descending."""
+    grouped = {}
+    for g in over_limit_gaps or []:
+        topic = g.get('topic')
+        if not topic:
+            continue
+        gap_ms = float(g.get('gap_ms', 0.0) or 0.0)
+        start_time = float(g.get('start_time', 0.0) or 0.0)
+        entry = grouped.get(topic)
+        if entry is None:
+            grouped[topic] = {'topic': topic, 'max_gap_ms': gap_ms, 'count': 1, 'worst': g}
+        else:
+            entry['count'] += 1
+            prev_start = float(entry['worst'].get('start_time', 0.0) or 0.0)
+            if (gap_ms, -start_time) > (entry['max_gap_ms'], -prev_start):
+                entry['max_gap_ms'] = gap_ms
+                entry['worst'] = g
+    return sorted(grouped.values(), key=lambda x: (-x['max_gap_ms'], x['topic']))
+
+
+def format_over_limit_channels(over_limit_gaps, labels, total_channels=None, *, max_full=4, max_partial=8):
+    """Plain-language summary naming which channels exceeded the gap limit."""
+    rows = _group_over_limit_gaps(over_limit_gaps)
+    if not rows:
+        return ''
+    n = len(rows)
+    total = int(total_channels) if total_channels and int(total_channels) >= n else None
+    if n == 1:
+        r = rows[0]
+        cnt = f'×{r["count"]}次' if r['count'] > 1 else ''
+        return f'{channel_full(r["topic"], labels)} {r["max_gap_ms"] / 1000.0:.2f} 秒{cnt}'
+    if total and total >= 4 and n >= total:
+        top = rows[0]
+        return f'全部 {n} 路同时中断，最长为 {channel_full(top["topic"], labels)} {top["max_gap_ms"] / 1000.0:.2f} 秒'
+    scope = f'{n}/{total}' if total else f'{n}'
+    if n <= max_full:
+        items = [
+            f'{channel_full(r["topic"], labels)} {r["max_gap_ms"] / 1000.0:.2f} 秒'
+            + (f'×{r["count"]}次' if r['count'] > 1 else '')
+            for r in rows
+        ]
+        return f'涉及 {scope} 路：' + '、'.join(items)
+    top = rows[0]
+    rest = rows[1:]
+    if n <= max_partial:
+        rest_txt = '、'.join(
+            f'{channel_short(r["topic"], labels)} {r["max_gap_ms"] / 1000.0:.2f} 秒'
+            + (f'×{r["count"]}次' if r['count'] > 1 else '')
+            for r in rest
+        )
+        return f'涉及 {scope} 路：{channel_full(top["topic"], labels)} {top["max_gap_ms"] / 1000.0:.2f} 秒、{rest_txt}'
+    preview = '、'.join(channel_short(r['topic'], labels) for r in rest[:5])
+    return (f'涉及 {scope} 路：{channel_full(top["topic"], labels)} {top["max_gap_ms"] / 1000.0:.2f} 秒，'
+            f'另含 {preview} 等 {len(rest)} 路')
+
+
+def format_over_limit_note(over_limit_gaps, limit_s, labels, total_channels=None):
+    """Short plain-language cell note for over-limit gaps, naming the affected channel(s)."""
+    rows = _group_over_limit_gaps(over_limit_gaps)
+    max_s = max((float(g.get('gap_ms', 0.0) or 0.0) for g in (over_limit_gaps or [])), default=0.0) / 1000.0
+    if not rows:
+        return f'停顿/断流超 {limit_s:g} 秒（最长 {max_s:.1f} 秒）'
+    n = len(rows)
+    total = int(total_channels) if total_channels and int(total_channels) >= n else None
+    if total and total >= 4 and n >= total:
+        return f'全部 {n} 路断流超 {limit_s:g} 秒（最长 {max_s:.1f} 秒）'
+    if n == 1:
+        return f'{channel_short(rows[0]["topic"], labels)}断流超 {limit_s:g} 秒（最长 {max_s:.1f} 秒）'
+    if n == 2:
+        who = f'{channel_short(rows[0]["topic"], labels)}、{channel_short(rows[1]["topic"], labels)}'
+        return f'{who}断流超 {limit_s:g} 秒（最长 {max_s:.1f} 秒）'
+    who = f'{channel_short(rows[0]["topic"], labels)}、{channel_short(rows[1]["topic"], labels)}等 {n} 路'
+    return f'{who}断流超 {limit_s:g} 秒（最长 {max_s:.1f} 秒）'
+
+
+def format_channel_brief(topics, labels, total_channels=None, *, max_show=6):
+    """Plain-language summary of a set/ordered list of channels involved in a multi-channel stall."""
+    ordered = list(dict.fromkeys(t for t in topics if t))
+    if not ordered:
+        return ''
+    n = len(ordered)
+    total = int(total_channels) if total_channels and int(total_channels) >= n else None
+    if total and total >= 4 and n >= total:
+        return f'全部 {n} 路'
+    scope = f'{n}/{total} 路' if total else f'{n} 路'
+    if n <= max_show:
+        return f'{scope}（' + '、'.join(channel_short(t, labels) for t in ordered) + '）'
+    preview = '、'.join(channel_short(t, labels) for t in ordered[:4])
+    return f'{scope}（{preview}等）'
+
+
 def texts(report):
     return [str(x) for x in (report.get('reasons') or [])] + [str(x) for x in (report.get('warnings') or [])]
 
