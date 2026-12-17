@@ -72,6 +72,12 @@ def evaluate_decisions(run_dir, episodes, quality):
             if (rec.get('object') or {}).get('type') == 'episode':
                 value_records.setdefault(rec['object']['id'], {}).setdefault(algo, []).append(rec)
 
+    from edc.reporting.batch import episode_issues
+    extra_names = {
+        a['id']: a['name']
+        for a in meta.get('algorithms') or []
+        if isinstance(a, dict) and a.get('id') and a.get('name')
+    }
     out = []
     for ep in episodes:
         q_row = quality_by_ep.get(ep)
@@ -92,11 +98,18 @@ def evaluate_decisions(run_dir, episodes, quality):
             }
         v_decision = combine_decisions(*(a['decision'] for a in v_algos.values())) if v_algos else None
         overall = combine_decisions(q_decision, v_decision)
+        bag_view = {
+            'decision': overall or 'unassessed',
+            'algos': {r['algorithm']: r for r in (q_row or {}).get('results', [])} if quality_ids else {},
+            'task_value': v_algos,
+        }
+        issues = episode_issues(bag_view, algorithm_ids=quality_ids or None, extra_names=extra_names)
         out.append({
             'episode': ep,
             'overall_decision': overall,
             'data_quality': {'decision': q_decision, 'algorithms': q_algos},
             'task_value': {'decision': v_decision, 'algorithms': v_algos},
+            'issues': issues,
         })
     return out
 

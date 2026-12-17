@@ -830,6 +830,113 @@ def test_numeric_joint_jump_reports_relative_time_row_and_summary_table():
         title='质检报告',
     )
     assert '<table class="summary-table">' in html
+    assert '<th class="idx-cell">序号</th>' in html
+    assert '<td class="idx-cell">1</td>' in html
     assert '<code>/right_arm/joint_states.position</code>' in html
     assert '第 12.4 秒，第 1241 行' in html
     assert '第 3 关节相邻帧跳变 1.32 rad' in html
+
+
+def test_structured_json_issues_match_html_summary_table_without_row_numbers(tmp_path):
+    import json
+    from edc.execution.decisions import write_decisions
+    from edc.reporting.batch import episode_issues, summarize
+
+    ct_res = AlgorithmResult(
+        'Check_Timestamp',
+        [Item(
+            '本条',
+            verdict='EXCLUDE',
+            reason='子任务切换跳帧：第 23.8 秒处相机空档（2378 毫秒）前后画面显著变化'
+                   '（/camera3/usb_cam3/image_raw/image_compressed，变化像素占比 0.36）；'
+                   '第 84.9 秒处相机空档（7258 毫秒）前后画面显著变化'
+                   '（/camera3/usb_cam3/image_raw/image_compressed，变化像素占比 0.31）。超过 0.26 判定阈值',
+        )],
+        '子任务切换跳帧 2 处',
+    )
+    num_res = AlgorithmResult(
+        'Numeric_Check',
+        [Item(
+            '/right_arm/joint_states.position',
+            verdict='REVIEW',
+            reason='1 处“动过之后数值连续不变”（可能是冻结，也可能只是正常停住）：第 6 关节 第 20.1 秒起 5310 毫秒（531 个样本）',
+        )],
+        '17 项：通过16 复核1',
+    )
+    bag = {
+        'name': 'ep_sync_json.mcap',
+        'source': '/data/ep_sync_json.mcap',
+        'seconds': 5.0,
+        'decision': decide([ct_res, num_res]),
+        'algos': {'Check_Timestamp': ct_res.to_dict(), 'Numeric_Check': num_res.to_dict()},
+    }
+
+    # 1) episode_issues 输出结构化列表，不含行号，字段与 HTML 抬头表格一一对应
+    issues = episode_issues(bag)
+    assert len(issues) == 2
+    assert issues[0] == {
+        'level': '排除',
+        'level_code': 'EXCLUDE',
+        'algorithm': 'Check_Timestamp',
+        'category': '子任务切换跳帧',
+        'topic': '/camera3/usb_cam3/image_raw/image_compressed',
+        'time_position': '第 23.8 秒处，空档 2.4 秒 等 2 处',
+        'details': '空档前后画面显著变化（变化像素占比 0.36）',
+        'summary': '【子任务切换跳帧】 /camera3/usb_cam3/image_raw/image_compressed（第 23.8 秒处，空档 2.4 秒 等 2 处）：空档前后画面显著变化（变化像素占比 0.36）',
+    }
+    assert issues[1] == {
+        'level': '复核',
+        'level_code': 'REVIEW',
+        'algorithm': 'Numeric_Check',
+        'category': '疑似数值冻结',
+        'topic': '/right_arm/joint_states.position',
+        'time_position': '第 20.1 秒起，持续 5.3 秒',
+        'details': '第 6 关节连续不变（531 个样本）',
+        'summary': '【疑似数值冻结】 /right_arm/joint_states.position（第 20.1 秒起，持续 5.3 秒）：第 6 关节连续不变（531 个样本）',
+    }
+    for row in issues:
+        assert not any(k in row for k in ('index', 'row', 'no', 'line', '序号'))
+
+    # 2) HTML 表格带 1-based 序号列，且每行内容与 JSON issues 完全一致
+    html = page(
+        [bag],
+        {'robot': 'x1pro_mcap', 'inputs': '/data', 'finished': '2026-12-17 17:20',
+         'seconds': 5.0, 'jobs': 1, 'profile': 'x1pro_mcap.yaml'},
+        algorithm_ids=['Check_Timestamp', 'Numeric_Check'],
+        title='质检报告',
+    )
+    assert '<th class="idx-cell">序号</th>' in html
+    assert '<td class="idx-cell">1</td>' in html
+    assert '<td class="idx-cell">2</td>' in html
+    for row in issues:
+        assert row['category'] in html
+        assert row['topic'] in html
+        assert row['time_position'] in html
+        assert row['details'] in html
+
+    # 3) decisions.json 与 summarize() 均写入完全一致的 issues 列表
+    run_dir = tmp_path / '_runs' / 'r1'
+    run_dir.mkdir(parents=True)
+    meta = {
+        'schema_version': 'edc_run_v1',
+        'run_id': 'r1',
+        'algorithms': [
+            {'id': 'Check_Timestamp', 'version': '1', 'category': 'data_quality'},
+            {'id': 'Numeric_Check', 'version': '1', 'category': 'data_quality'},
+        ],
+        'dataset': {'source': '/data', 'episodes': [{'id': 'ep_sync_json.mcap', 'source': '/data/ep_sync_json.mcap'}]},
+        'profile': {'id': 'x1pro_mcap'},
+    }
+    (run_dir / 'run.json').write_text(json.dumps(meta), encoding='utf-8')
+    quality = [{
+        'episode': 'ep_sync_json.mcap',
+        'decision': bag['decision'],
+        'results': [ct_res.to_dict(), num_res.to_dict()],
+    }]
+    (run_dir / 'quality.json').write_text(json.dumps(quality, ensure_ascii=False), encoding='utf-8')
+    decisions = write_decisions(run_dir, ['ep_sync_json.mcap'], quality)
+    assert decisions[0]['issues'] == issues
+    on_disk = json.loads((run_dir / 'decisions.json').read_text(encoding='utf-8'))
+    assert on_disk[0]['issues'] == issues
+    batch_summary = summarize(tmp_path)
+    assert episode_issues(batch_summary) == issues

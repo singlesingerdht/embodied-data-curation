@@ -754,10 +754,13 @@ def _tv_cause(valgo, vinfo, names):
 def _episode_causes(bag, algos, value_algos, names):
     """Collect sorted structured cause dicts across data_quality and task_value."""
     causes = []
+    algos_map = bag.get('algos') or {}
     for algo in algos:
-        res = bag['algos'].get(algo)
+        res = algos_map.get(algo)
         if res is not None:
-            causes.extend(_dq_causes(algo, res, names))
+            for item in _dq_causes(algo, res, names):
+                item['algorithm'] = algo
+                causes.append(item)
     tv_map = bag.get('task_value') or {}
     for valgo in value_algos:
         vinfo = tv_map.get(valgo)
@@ -765,9 +768,46 @@ def _episode_causes(bag, algos, value_algos, names):
             continue
         entry = _tv_cause(valgo, vinfo, names)
         if entry is not None:
+            entry['algorithm'] = valgo
             causes.append(entry)
     causes.sort(key=lambda c: c['rank'])
     return causes
+
+
+def _cause_to_issue(cause):
+    """Export one structured cause for JSON consumers (matches HTML Summary table, without row index)."""
+    lvl_code = cause['level']
+    lvl_label = LEVEL.get(lvl_code, (str(lvl_code),))[0]
+    return {
+        'level': lvl_label,
+        'level_code': lvl_code,
+        'algorithm': cause.get('algorithm') or '',
+        'category': cause['category'],
+        'topic': cause['topic'],
+        'time_position': cause['time'],
+        'details': cause['detail'],
+        'summary': cause['text'],
+    }
+
+
+def episode_issues(bag, *, algorithm_ids=None, extra_names=None):
+    """Structured issue list for one episode, identical to the HTML Summary table (without row numbers)."""
+    algos_map = bag.get('algos') or {}
+    tv_map = bag.get('task_value') or {}
+    if algorithm_ids is not None:
+        algos = list(algorithm_ids)
+    elif tv_map and not algos_map:
+        algos = []
+    else:
+        algos = list(ORDER) + sorted(set(algos_map) - set(ORDER))
+    value_algos = sorted(tv_map) if tv_map else []
+    names = algorithm_names()
+    if extra_names:
+        for ident, label in extra_names.items():
+            if ident not in names and label:
+                names[ident] = label
+    causes = _episode_causes(bag, algos, value_algos, names)
+    return [_cause_to_issue(c) for c in causes]
 
 
 def _episode_one_liner(bag, causes):
@@ -815,15 +855,16 @@ def _format_topic_cell(topic):
 
 
 def _render_summary_table(causes, *, limit=8):
-    """Structured localization table for single-episode Summary card."""
+    """Structured localization table for single-episode Summary card (with 1-based row numbers)."""
     shown = causes[:limit]
     rows_html = []
-    for c in shown:
+    for idx, c in enumerate(shown, 1):
         topic_html = _format_topic_cell(c['topic'])
         time_html = esc(c['time']) if c['time'] else '<span class="muted">—</span>'
         detail_html = esc(c['detail']) if c['detail'] else '<span class="muted">—</span>'
         rows_html.append(
             '<tr>'
+            f'<td class="idx-cell">{idx}</td>'
             f'<td class="lvl-cell">{chip(c["level"])}</td>'
             f'<td class="cat-cell">{esc(c["category"])}</td>'
             f'<td class="topic-cell">{topic_html}</td>'
@@ -837,7 +878,7 @@ def _render_summary_table(causes, *, limit=8):
     )
     return (
         '<div class="summary-table-wrap"><table class="summary-table">'
-        '<thead><tr><th>级别</th><th>问题分类</th><th>涉及通道 / Topic</th><th>时间位置</th><th>问题详情</th></tr></thead>'
+        '<thead><tr><th class="idx-cell">序号</th><th>级别</th><th>问题分类</th><th>涉及通道 / Topic</th><th>时间位置</th><th>问题详情</th></tr></thead>'
         f'<tbody>{"".join(rows_html)}</tbody></table></div>{more}'
     )
 
@@ -1135,6 +1176,7 @@ main{{max-width:1400px;margin:24px auto;padding:0 16px}}h1{{margin:0 0 4px}}h2{{
 .summary-table thead th{{background:#f3f7fa;color:#415667;font-weight:600;white-space:nowrap;position:static}}
 .summary-table td{{padding:7px 10px;border-bottom:1px solid #edf2f6;vertical-align:middle}}
 .summary-table tbody tr:last-child td{{border-bottom:none}}
+.summary-table .idx-cell{{white-space:nowrap;width:1%;text-align:center;color:#586c7c;font-variant-numeric:tabular-nums}}
 .summary-table .lvl-cell,.summary-table .cat-cell{{white-space:nowrap;width:1%}}
 .summary-table .cat-cell{{font-weight:600;color:#142533}}
 .summary-table .topic-cell{{word-break:break-all;min-width:140px}}

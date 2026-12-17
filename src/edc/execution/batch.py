@@ -18,7 +18,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 from pathlib import Path
 
-from edc.reporting.batch import DECISION, page, summarize
+from edc.reporting.batch import DECISION, episode_issues, page, summarize
 
 DEFAULT_JOBS = 16  # Without --jobs (shared servers).
 RECYCLE = 200  # 常驻进程跑满这么多条换新的，免得显存碎片和内存越积越多
@@ -241,7 +241,8 @@ def check_one(item, profile, keep, tmp, algorithm_ids=None, execute=None):
         shutil.rmtree(work, ignore_errors=True)
     summary.update(name=label, source=str(path) + (f' 第 {episode} 条' if episode is not None else ''),
                    seconds=round(time.time() - t0, 1), size_mb=round(size_of(path) / 2**20) if episode is None else None,
-                   kept=str(kept) if kept else None)
+                   kept=str(kept) if kept else None,
+                   issues=episode_issues(summary))
     return summary
 
 
@@ -288,8 +289,10 @@ def run_batch(inputs, *, profile=None, robot=None, jobs=None, output=None, keep=
     info = {'robot': label, 'inputs': ' '.join(map(str, inputs)), 'jobs': jobs, 'seconds': time.time() - start,
             'finished': f'{datetime.now():%Y-%m-%d %H:%M}', 'profile': str(profile), 'gpus': gpus or None}
     output.parent.mkdir(parents=True, exist_ok=True)
+    for r in results:
+        r['issues'] = episode_issues(r)
     output.write_text(page(results, info), encoding='utf-8')
-    # The same verdicts as data, for tallies across many reports.
+    # The same verdicts and structured issues as data, for tallies and QA UI display.
     output.with_suffix('.json').write_text(json.dumps({'info': info, 'results': results}, ensure_ascii=False),
                                            encoding='utf-8')
     counts = Counter(DECISION.get(r['decision'], (r['decision'],))[0] for r in results)
