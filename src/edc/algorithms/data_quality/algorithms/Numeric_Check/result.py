@@ -13,11 +13,15 @@ def explain(report, labels):
             return ''
         pos_label = {'mid': '任务中途', 'start': '开头', 'end': '结尾', 'edge': '首尾'}
         arm_word = '双臂与夹爪' if (info.get('arms_checked') or 0) >= 2 else '机械臂与夹爪'
-        shown = '；'.join(
-            f"{clock_time(v['start_time_s'])} 起（{pos_label.get(v.get('position'), '任务中途')}）"
-            f"连续静止 {v['duration_s']:.1f} 秒（超过 {v['limit_s']:g} 秒上限）"
-            for v in violations[:3]
-        )
+        shown_parts = []
+        for v in violations[:3]:
+            gap_s = float(v.get('pause_gap_s') or 0.0)
+            gap_note = f'已扣除 {gap_s:.1f} 秒停录空档，' if gap_s >= 0.05 else ''
+            shown_parts.append(
+                f"{clock_time(v['start_time_s'])} 起（{pos_label.get(v.get('position'), '任务中途')}）"
+                f"连续静止 {v['duration_s']:.1f} 秒（{gap_note}超过 {v['limit_s']:g} 秒上限）"
+            )
+        shown = '；'.join(shown_parts)
         more = f'（另有 {len(violations) - 3} 段）' if len(violations) > 3 else ''
         return f'全臂长时静止：{shown}{more}，{arm_word}在此期间均未明显运动'
 

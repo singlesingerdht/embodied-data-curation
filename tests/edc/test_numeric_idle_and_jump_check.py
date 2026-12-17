@@ -218,7 +218,7 @@ def test_whole_arm_idle_edge_relaxation_4_2s_pass_5_6s_fail():
     assert '超过 5 秒上限' in num_result.explain(rep_bad, {})
 
 
-# 6. 跨越短切换停录空档串联（切前 2.0s + 0.5s 空档 + 切后 1.2s = 3.7s）
+# 6. 跨越短切换停录空档串联并扣除空档时长（切前 2.0s + 0.5s 空档 + 切后 1.2s -> 有效 3.2s > 3.0s，不切碎漏检）
 def test_whole_arm_idle_merges_across_short_pause_gap():
     def pause_around_gap(t):
         base = np.column_stack([0.5 * np.sin(1.4 * t + k * 0.2) for k in range(6)])
@@ -232,7 +232,128 @@ def test_whole_arm_idle_merges_across_short_pause_gap():
     )
     rep = assess_whole_arm_idle(ep)
     assert rep['verdict'] == 'DO_NOT_USE'
-    assert rep['whole_arm_idle']['longest_mid_idle_s'] >= 3.5
+    info = rep['whole_arm_idle']
+    assert info['longest_mid_idle_s'] == pytest.approx(3.2, abs=0.15)
+    v = info['violations'][0]
+    assert v['wall_duration_s'] >= 3.5
+    assert v['pause_gap_s'] == pytest.approx(0.5, abs=0.05)
+    assert v['duration_s'] == pytest.approx(v['wall_duration_s'] - v['pause_gap_s'], abs=0.01)
+
+
+# 6b. 录制暂停空档扣除：3.5s 静止含 0.7s 空档 -> 有效 2.8s（PASS，不误杀）；3.8s 含 0.6s 空档 -> 有效 3.2s（DO_NOT_USE）
+def test_whole_arm_idle_deducts_recording_pause_gap_pass_and_fail():
+    # Case 1: 3.5s wall idle (3.0 -> 6.5) with 0.7s pause gap (4.4 -> 5.1) => effective 2.8s < 3.0s -> PASS
+    def freeze_3_5s(t):
+        base = np.column_stack([0.5 * np.sin(1.4 * t + k * 0.2) for k in range(6)])
+        return _freeze_window(base, t, 3.0 - 1e-9, 6.5 + 1e-9, jitter=0.002)
+
+    ep_pass = _dual_arm_episode(
+        dur_s=12.0,
+        left_fn=freeze_3_5s,
+        right_fn=freeze_3_5s,
+        gap_window=(4.4 + 1e-9, 5.1 - 1e-9),
+    )
+    rep_pass = assess_whole_arm_idle(ep_pass)
+    assert rep_pass is not None
+    assert rep_pass['verdict'] == 'ACCEPTABLE'
+    assert rep_pass['passed'] is True
+    assert not rep_pass['whole_arm_idle']['violations']
+    assert rep_pass['whole_arm_idle']['longest_mid_idle_s'] == pytest.approx(2.8, abs=0.05)
+    seg_pass = max(rep_pass['whole_arm_idle']['segments'], key=lambda s: s['duration_s'])
+    assert seg_pass['wall_duration_s'] == pytest.approx(3.5, abs=0.05)
+    assert seg_pass['pause_gap_s'] == pytest.approx(0.7, abs=0.02)
+    assert seg_pass['duration_s'] == pytest.approx(2.8, abs=0.05)
+
+    # Case 2: 3.8s wall idle (3.0 -> 6.8) with 0.6s pause gap (4.6 -> 5.2) => effective 3.2s > 3.0s -> DO_NOT_USE
+    def freeze_3_8s(t):
+        base = np.column_stack([0.5 * np.sin(1.4 * t + k * 0.2) for k in range(6)])
+        return _freeze_window(base, t, 3.0 - 1e-9, 6.8 + 1e-9, jitter=0.002)
+
+    ep_fail = _dual_arm_episode(
+        dur_s=12.0,
+        left_fn=freeze_3_8s,
+        right_fn=freeze_3_8s,
+        gap_window=(4.6 + 1e-9, 5.2 - 1e-9),
+    )
+    rep_fail = assess_whole_arm_idle(ep_fail)
+    assert rep_fail is not None
+    assert rep_fail['verdict'] == 'DO_NOT_USE'
+    assert rep_fail['passed'] is False
+    assert rep_fail['whole_arm_idle']['longest_mid_idle_s'] == pytest.approx(3.2, abs=0.05)
+    v = rep_fail['whole_arm_idle']['violations'][0]
+    assert v['wall_duration_s'] == pytest.approx(3.8, abs=0.05)
+    assert v['pause_gap_s'] == pytest.approx(0.6, abs=0.02)
+    assert v['duration_s'] == pytest.approx(3.2, abs=0.05)
+    msg_fail = num_result.explain(rep_fail, {})
+    assert '已扣除 0.6 秒停录空档' in msg_fail
+    assert '连续静止 3.2 秒' in msg_fail
+    assert '超过 3 秒上限' in msg_fail
+
+
+# 6c. 夹爪通道筛选：排除主臂 /master_*_gripper（即使 source_kind=unknown）和已被派生视图覆盖的原始 topic
+def test_whole_arm_idle_filters_master_and_covered_raw_grippers():
+    hz = 20.0
+    t_rel = np.arange(0.0, 12.0 + 1e-9, 1.0 / hz)
+    ts = 1765760000.0 + t_rel
+
+    def arm_motion(t):
+        base = np.column_stack([0.5 * np.sin(1.3 * t + k * 0.4) for k in range(6)])
+        return _freeze_window(base, t, 4.0, 7.6, jitter=0.002)
+
+    still_grip = np.zeros((len(t_rel), 1))
+    # 主臂夹爪在从臂静止期间剧烈动作：若误混入会掩盖从臂真静止
+    moving_master_grip = (0.5 + 0.5 * np.sin(1.8 * t_rel))[:, None]
+
+    parts = {
+        'left': {'type': 'arm', 'side': 'left', 'dof': 6},
+        'right': {'type': 'arm', 'side': 'right', 'dof': 6},
+    }
+
+    ch_l_arm = _FakeChannel('joint/arm/left/feedback', ts, {'position': arm_motion(t_rel)},
+                            modality='joint_space', robot_part='left', side='left', source_kind='feedback')
+    ch_r_arm = _FakeChannel('joint/arm/right/feedback', ts, {'position': arm_motion(t_rel)},
+                            modality='joint_space', robot_part='right', side='right', source_kind='feedback')
+
+    # 原始从臂夹爪（将被派生视图 gripper/left, gripper/right 覆盖）
+    ch_raw_lg = _FakeChannel('/left_gripper/joint_states', ts, {'position': still_grip},
+                             modality='other', robot_part='left', side='unknown', source_kind='unknown', unit='unknown')
+    ch_raw_rg = _FakeChannel('/right_gripper/joint_states', ts, {'position': still_grip},
+                             modality='other', robot_part='right', side='unknown', source_kind='unknown', unit='unknown')
+
+    # 原始主臂夹爪（source_kind=unknown，且模拟未覆盖和已覆盖两种情况）
+    ch_master_lg = _FakeChannel('/master_left_gripper/joint_states', ts, {'position': moving_master_grip},
+                                modality='other', robot_part='left', side='unknown', source_kind='unknown', unit='unknown')
+    ch_master_rg = _FakeChannel('/master_right_gripper/joint_states', ts, {'position': moving_master_grip},
+                                modality='other', robot_part='right', side='unknown', source_kind='unknown', unit='unknown')
+
+    # 派生从臂夹爪视图
+    ch_lg = _FakeChannel('gripper/left', ts, {'value': still_grip},
+                         modality='other', robot_part='left', side='left', source_kind='feedback', unit='unknown')
+    ch_lg.selection = {'channel': '/left_gripper/joint_states', 'field': 'position'}
+    ch_rg = _FakeChannel('gripper/right', ts, {'value': still_grip},
+                         modality='other', robot_part='right', side='right', source_kind='feedback', unit='unknown')
+    ch_rg.selection = {'channel': '/right_gripper/joint_states', 'field': 'position'}
+
+    # 派生主臂夹爪指令视图
+    ch_cmd_lg = _FakeChannel('gripper_command/left', ts, {'value': moving_master_grip},
+                             modality='other', robot_part='left', side='left', source_kind='command', unit='unknown')
+    ch_cmd_lg.selection = {'channel': '/master_left_gripper/joint_states', 'field': 'position'}
+
+    ep = _FakeEpisode(
+        [ch_l_arm, ch_r_arm, ch_raw_lg, ch_raw_rg, ch_master_lg, ch_master_rg, ch_lg, ch_rg, ch_cmd_lg],
+        parts=parts,
+    )
+    rep = assess_whole_arm_idle(ep)
+    assert rep is not None
+    assert rep['whole_arm_idle']['checked_channels'] == [
+        'joint/arm/left/feedback',
+        'joint/arm/right/feedback',
+        'gripper/left',
+        'gripper/right',
+    ]
+    # 即使主臂夹爪在动，从臂全臂静止 3.6s 仍应稳定检出 DO_NOT_USE
+    assert rep['verdict'] == 'DO_NOT_USE'
+    assert rep['whole_arm_idle']['longest_mid_idle_s'] >= 3.4
 
 
 # 7. 参数可配、开关关闭及无手臂声明兼容
