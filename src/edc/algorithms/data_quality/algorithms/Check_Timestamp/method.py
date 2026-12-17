@@ -1295,4 +1295,7 @@ def assess(ts_map: dict, cameras, fmt: str = '', available: str = '', weights: d
         report["verdict"] = "NEEDS_REVIEW"
     report["pause_boundary_jumps"] = boundary_jumps
     report["over_limit_gaps"] = over_limit_gaps
+    starts = [min(ts) for ts in ts_map.values() if ts]
+    if starts:
+        report["start_time_s"] = float(min(starts))
     return report

@@ -1,7 +1,7 @@
 """复位检测：把本算法的报告翻成统一检查项 Item（edc.algorithms.base）；各算法共用的规则在 data_quality/shared/verdicts.py。"""
 import math
 
-from edc.algorithms.data_quality.shared.verdicts import SIDE, clock_time
+from edc.algorithms.data_quality.shared.verdicts import SIDE, rel_time, report_start_time
 
 GUESS = {'start': '疑似不是从初始位置开始录包', 'end': '疑似录包结束时没有回到初始位置'}
 NA_REASON = '从长录制剪出来的切片，两端本来就不在初始位置，不查复位'
@@ -9,12 +9,13 @@ NOT_RUN = ((('No channels in the declared arm scope', 'Home reference', 'calibra
             '机器人 yaml 里没写复位位置（home），不检查复位'),)
 
 
-GUIDE = '开头或结尾的手臂和初始位置（yaml 的 home）差得多，超过 tolerance。跳到所列时刻，和一条复位检测“通过”的数据对比：手臂明显不在初始姿态而任务要求从初始姿态开始和结束，是录早了或录晚了；手臂其实已在初始姿态，就是 home 或 tolerance 要改；任务本来就不要求复位，放过。'  # Shown above this algorithm's problems in the report.
+GUIDE = '开头或结尾的手臂和初始位置（yaml 的 home）差得多，超过 tolerance。跳到所列时刻（相对录包开头的秒数），和一条复位检测“通过”的数据对比：手臂明显不在初始姿态而任务要求从初始姿态开始和结束，是录早了或录晚了；手臂其实已在初始姿态，就是 home 或 tolerance 要改；任务本来就不要求复位，放过。'  # Shown above this algorithm's problems in the report.
 
 
 def explain(report, labels):
     tolerance = (report.get('calibration') or {}).get('tolerance')
     metres = (report.get('calibration') or {}).get('unit') == 'm'  # Tip position instead of joint angles.
+    start_s = report_start_time(report)
 
     def where(e, key):
         if e.get(f'{key}_joint_index') is None:
@@ -23,14 +24,14 @@ def explain(report, labels):
         index, offset = e[f'{key}_joint_index'], e[f'{key}_joint_offset']
         return ((f"，{'xyz'[index] if index < 3 else index + 1} 方向差约 {abs(offset) * 100:.0f} cm" if metres else
                  f"，第 {index + 1} 关节差约 {abs(math.degrees(offset)):.0f}°")
-                + (f'，时刻 {clock_time(time)}' if time else ''))
+                + (f'，{rel_time(time, start_s)}' if time is not None else ''))
 
     def side(channel):
         parts = channel.split('/')
         key = parts[2] if len(parts) >= 3 else ''
         if key not in SIDE:
             key = next((k for k in SIDE if k in channel), '')
-        return SIDE.get(key, labels.get(channel, channel))
+        return SIDE.get(key, channel)
 
     def amount(value):
         return f'{value * 100:.1f} cm' if metres else f'{value:.2f} rad'

@@ -33,22 +33,64 @@ def result_module(algo):
 
 
 def clock_time(seconds):
-    """Absolute data time as Beijing wall-clock time, the way playback tools show it."""
+    """Legacy Beijing wall-clock helper kept for backwards compatibility; prefer rel_time()."""
     zone = datetime.timezone(datetime.timedelta(hours=8))
     return datetime.datetime.fromtimestamp(seconds, zone).strftime('%H:%M:%S.%f')[:11]
 
 
-def channel_short(topic, labels):
-    """Readable short name of a topic (Chinese label if configured, else raw topic)."""
-    labels = labels or {}
-    return labels.get(topic) or topic
+def report_start_time(report, *extra_candidates):
+    """Find the baseline start timestamp (seconds) for turning absolute times into relative seconds."""
+    if isinstance(report, dict):
+        for key in ('episode_start_s', 'start_time_s'):
+            val = report.get(key)
+            if isinstance(val, (int, float)) and val == val:
+                return float(val)
+        rc = report.get('root_cause')
+        if isinstance(rc, dict) and isinstance(rc.get('start_time_s'), (int, float)):
+            return float(rc['start_time_s'])
+        shared = report.get('shared_row_intervals')
+        if isinstance(shared, dict) and isinstance(shared.get('start_time_s'), (int, float)):
+            return float(shared['start_time_s'])
+    valid = [float(x) for x in extra_candidates if isinstance(x, (int, float)) and x == x]
+    return min(valid) if valid else None
 
 
-def channel_full(topic, labels):
-    """Readable name + raw topic when they differ, e.g. 左臂关节（/left_arm/joint_states）."""
-    labels = labels or {}
-    label = labels.get(topic)
-    return f'{label}（{topic}）' if label and label != topic else topic
+def rel_time(seconds, start_s=None):
+    """Format a timestamp as relative seconds from episode start, e.g. '第 12.3 秒'."""
+    if seconds is None:
+        return ''
+    val = float(seconds)
+    if start_s is not None:
+        return f'第 {max(0.0, val - float(start_s)):.1f} 秒'
+    if abs(val) < 1e6:
+        return f'第 {max(0.0, val):.1f} 秒'
+    return f'时间戳 {val:.2f} 秒'
+
+
+def rel_span(start_ev, end_ev, start_s=None):
+    """Format an interval as relative seconds from episode start, e.g. '第 12.3–15.6 秒'."""
+    if start_ev is None:
+        return ''
+    a = float(start_ev)
+    b = float(end_ev) if end_ev is not None else a
+    if start_s is not None:
+        base = float(start_s)
+        ra, rb = max(0.0, a - base), max(0.0, b - base)
+        return f'第 {ra:.1f}–{rb:.1f} 秒' if rb > ra + 0.05 else f'第 {ra:.1f} 秒'
+    if abs(a) < 1e6 and abs(b) < 1e6:
+        ra, rb = max(0.0, a), max(0.0, b)
+        return f'第 {ra:.1f}–{rb:.1f} 秒' if rb > ra + 0.05 else f'第 {ra:.1f} 秒'
+    return f'时间戳 {a:.2f}–{b:.2f} 秒' if b > a + 0.05 else f'时间戳 {a:.2f} 秒'
+
+
+def channel_short(topic, labels=None):
+    """Keep the raw topic/channel name without Chinese label remapping."""
+    return str(topic or '')
+
+
+def channel_full(topic, labels=None):
+    """Keep the raw topic/channel name without Chinese label remapping."""
+    return str(topic or '')
 
 
 def _group_over_limit_gaps(over_limit_gaps):
@@ -199,8 +241,12 @@ def clock_sentence(module, report):
 
 def target_of(module, report, labels):
     custom = getattr(module, 'target', None)
-    name = SIDE.get(report.get('side')) or report.get('input_channel') or report.get('channel') or ''
-    return (custom and custom(report, labels)) or labels.get(name, name) or '本条'
+    picked = custom(report, labels) if custom else ''
+    if picked:
+        return picked
+    if report.get('side') in SIDE:
+        return SIDE[report['side']]
+    return report.get('input_label') or report.get('input_channel') or report.get('channel') or '本条'
 
 
 def to_item(algo, report, module, labels):
@@ -268,6 +314,14 @@ def common_note(reports, items):
     return note
 
 
+_FREEZE_REVIEW_REASONS = {
+    'No freeze candidates from the existing frame check': '无画面冻结候选',
+    'Camera requires a valid recorded timeline and declared clock': '相机缺少有效原始时间轴或声明时钟，无法关联运动',
+    'Freeze interval has no identity source-frame mapping': '冻结区间缺少原始帧映射，无法关联运动',
+    'No eligible motion feedback could be associated; image result retained': '未找到可对齐的运动反馈，仅保留画面检查结果',
+}
+
+
 def emit(algo, raw, labels):
     """Attach the common Item to every report a built-in algorithm returned (kept as evidence)."""
     module = result_module(algo)
@@ -281,10 +335,12 @@ def emit(algo, raw, labels):
             # Informational evidence belongs in details, not in the verdict's reason or cell note.
             item.evidence.append({'type': 'record_header_differences', 'data': paired})
         review = r.get('freeze_motion_review')
-        if review is not None:
+        if review is not None and review.get('status') != 'no_candidates':
             count = sum(s.get('status') == 'available' for s in review.get('segments', []))
-            evidence.append(f"画面冻结联合证据：{count} 个区间可关联运动；{review.get('reason', '')}"
-                            '（仅供人工复核，不改变画面判断）')
+            raw_reason = str(review.get('reason', '') or '')
+            cn_reason = _FREEZE_REVIEW_REASONS.get(raw_reason, raw_reason)
+            detail = f'；{cn_reason}' if cn_reason else ''
+            evidence.append(f'画面冻结联合证据：{count} 个区间可关联运动{detail}（仅供人工复核，不改变画面判断）')
     if evidence:
         note = '；'.join(filter(None, [note, *evidence]))
     package(items, note, reports)
@@ -303,6 +359,11 @@ def plain_reason(algo, status, reason, notes=None):
             return text
     if reason == 'yaml 的 checks.skip 里写了不查这项':
         return reason
+    if 'Nonfinite timestamp values' in reason:
+        return '时间戳包含 NaN 或 Inf，无法完成检查'
+    if reason.startswith('No usable recorded timestamp input for channel:'):
+        ch = reason.split(':', 1)[1].strip()
+        return f'{ch} 缺少可用的原始时间戳，无法检查'
     if status == 'missing_input':
         return '机器人 yaml 里没提供这项需要的数据：' + reason
     return reason or status

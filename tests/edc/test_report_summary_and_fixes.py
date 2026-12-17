@@ -53,16 +53,16 @@ def test_structure_check_missing_camera_names_sensor_and_hides_nonfatal_pairing_
     note = emitted['edc_note']
 
     assert item['verdict'] == 'EXCLUDE'
-    # 明确点出缺失的胸前相机与 sensor_id，绝不再出现截断 JSON
-    assert '胸前相机（chest）' in item['reason']
+    # 明确点出缺失相机的原始 topic 与 sensor_id，绝不再出现截断 JSON
+    assert '/camera_chest_front/color/image_raw/compressed（chest）' in item['reason']
     assert '[{"sensor_id"' not in item['reason']
     assert '非致命，仅扣分' in item['reason']
     # 单元格（排除标签下方）只显示致命原因，不显示非致命的“相机配对：5 路相机没写 info”
-    assert '缺胸前相机（chest）' in note
+    assert '缺/camera_chest_front/color/image_raw/compressed（chest）' in note
     assert '没写 info' not in note
     assert '相机配对' not in note
 
-    # 渲染到 HTML 时，表格里排除标签旁显示“缺胸前相机（chest）”，Summary 也用白话点出缺失胸前相机
+    # 渲染到 HTML 时，表格里排除标签旁显示缺失相机原始 topic，Summary 也点出缺失相机
     algo_res = AlgorithmResult('Structure_Check', [Item(**item)], note)
     html = page(
         [{'name': 'ep_missing_chest', 'source': str(source), 'seconds': 1.0,
@@ -74,12 +74,12 @@ def test_structure_check_missing_camera_names_sensor_and_hides_nonfatal_pairing_
     )
     assert '<script>' not in html
     assert '这条数据建议排除' in html
-    assert '缺胸前相机（chest）' in html
+    assert '缺/camera_chest_front/color/image_raw/compressed' in html
     assert '[{"sensor_id"' not in html
     # 排除单元格中不会出现“相机配对：5 路相机没写 info”
     td_match = re.search(r'<td title="[^"]*"><span class="chip bad"[^>]*>排除</span><small>(.*?)</small></td>', html)
     assert td_match is not None
-    assert '缺胸前相机（chest）' in td_match.group(1)
+    assert '缺/camera_chest_front/color/image_raw/compressed（chest）' in td_match.group(1)
     assert '没写 info' not in td_match.group(1)
 
 
@@ -138,15 +138,15 @@ def test_root_cause_periodic_drop_lists_channel_counts_and_intervals():
     note = emitted['edc_note']
 
     assert emitted['edc_item']['verdict'] == 'EXCLUDE'
-    # result.py explain() 列出全部异常通道（含中文名、原通道名、未解释次数、中位间隔、最大间隔）
-    assert '左手腕相机（/cam_l/rgb）' in reason
-    assert '头部相机（/cam_h/rgb）' in reason
-    assert '右手腕相机（/cam_r/rgb）' in reason
-    assert '未解释 14/14 次' in reason
+    # result.py explain() 保留原始 topic 名、未解释次数、中位间隔、最大间隔
+    assert '/cam_l/rgb：未解释 14/14 次' in reason
+    assert '/cam_h/rgb：未解释 11/11 次' in reason
+    assert '/cam_r/rgb：未解释 10/10 次' in reason
     assert '中位间隔 33.0 ms' in reason
     assert '最大间隔 250.0 ms' in reason
-    # 3 路异常时，单元格 note 精简点名最严重的 2 路 + “等 3 路”
-    assert note == '周期性丢帧：左手腕相机、头部相机等 3 路'
+    assert '左手腕相机' not in reason
+    # 3 路异常时，单元格 note 精简点名最严重的 2 路原始 topic + “等 3 路”
+    assert note == '周期性丢帧：/cam_l/rgb、/cam_h/rgb等 3 路'
 
 
 def test_root_cause_periodic_drop_single_channel_note():
@@ -155,7 +155,7 @@ def test_root_cause_periodic_drop_single_channel_note():
         '/arm/joints': [i * 0.01 for i in range(500)],
     }
     emitted = emit('Root_Cause', root_assess(ts_map), {'/cam_l/rgb': '左手腕相机'})
-    assert emitted['edc_note'] == '周期性丢帧：左手腕相机（未解释 12 次，最大 240 ms）'
+    assert emitted['edc_note'] == '周期性丢帧：/cam_l/rgb（未解释 12 次，最大 240 ms）'
 
 
 def test_batch_html_report_has_inspector_summary_brief_list_and_collapsed_tech_panels():
@@ -262,14 +262,16 @@ def test_batch_html_concise_plain_causes_for_timestamp_root_cause_and_numeric():
         algorithm_ids=['Check_Timestamp', 'Root_Cause', 'Numeric_Check'],
         title='批量质检报告',
     )
-    assert '时间戳对齐 69.1 分（17 路平均，头部相机最差 35 分）' in html
+    assert '【时间戳对齐排除】 /camera_head/rgb（全程）：17 路平均 69.1 分，最差 35 分' in html
+    assert '10<code>/15</code>' not in html
     assert '其他每一路都拿来和头部相机对比打分，头部相机自己只看节奏、比其他路差时才计入平均…' not in html
-    assert '跨通道长间隔（49 次，最大 2200 ms）' in html
-    assert '左臂关节等 2 项疑似数值冻结（最长 15.1 秒）' in html
+    assert '【跨通道长间隔】 多路同步（第 1.0–1.1 秒，最长断 0.2 秒）：共 49 次，最大 2200 ms' in html
+    assert '【疑似数值冻结】 左臂关节 position（09:26:31.07 起，持续 15.1 秒）：第 1 关节连续不变（3190 个样本）' in html
+    assert '【疑似数值冻结】 右臂关节 position（09:26:23.65 起，持续 10.3 秒）：第 6 关节连续不变（1601 个样本）' in html
     # 批量清单里同一条存在 >=2 项问题时，改为竖列编号列表而不是纯分号拼接
     assert '<ol class="cause-list"><li>' in html
 
-    # 单条存在 >=2 项问题时，顶部 Summary 也用竖列编号列表逐行展示
+    # 单条顶部 Summary 使用结构化定位表格逐项展示（级别 / 问题分类 / Topic / 时间位置 / 问题详情）
     single_html = page(
         [bags[1]],
         {'robot': 'x1pro', 'inputs': '/data/b', 'finished': '2026-12-08 13:48',
@@ -277,8 +279,11 @@ def test_batch_html_concise_plain_causes_for_timestamp_root_cause_and_numeric():
         algorithm_ids=['Check_Timestamp', 'Root_Cause', 'Numeric_Check'],
         title='批量质检报告',
     )
-    assert '共发现 2 项问题：' in single_html
-    assert '<ol class="summary-points"><li>' in single_html
+    assert '共发现 3 项问题：' in single_html
+    assert '<table class="summary-table">' in single_html
+    assert '<th>涉及通道 / Topic</th><th>时间位置</th><th>问题详情</th>' in single_html
+    assert '09:26:31.07 起，持续 15.1 秒' in single_html
+    assert '09:26:23.65 起，持续 10.3 秒' in single_html
 
 
 def test_root_cause_cross_channel_is_concise_and_periodic_comes_first():
@@ -377,11 +382,14 @@ def test_task_value_multi_report_prioritizes_fatal_reason_over_salvage():
     }
     html = page([bag], {'robot': 'x1pro', 'inputs': '/data', 'profile': 'x1pro_mcap.yaml',
                         'finished': '2026-12-08', 'seconds': 1.0, 'jobs': 1})
-    assert '首帧摆放检查：目标不唯一：装有水的杯子（符合描述的有 3 个）' in html
+    assert '<table class="summary-table">' in html
+    assert '<td class="cat-cell">首帧摆放检查：目标不唯一</td>' in html
+    assert '首帧，第 0.0 秒' in html
+    assert '装有水的杯子（符合描述的有 3 个）' in html
     assert '<script>' not in html
 
 
-def test_raw_joint_and_pose_topics_get_readable_labels_without_mislabeling_composite():
+def test_raw_topics_keep_original_names_in_card_compile():
     from pathlib import Path
     from edc.data.channel_registry import read_unique_yaml
     from edc.robots.card import compile_card
@@ -389,18 +397,16 @@ def test_raw_joint_and_pose_topics_get_readable_labels_without_mislabeling_compo
     robots_dir = Path(__file__).resolve().parents[2] / 'configs' / 'robots'
     x1_card = read_unique_yaml((robots_dir / 'x1pro_mcap.yaml').read_text(encoding='utf-8'))
     _, _, x1_names = compile_card(x1_card, robots_dir)
-    assert x1_names['/left_arm/joint_states'] == '左臂关节'
-    assert x1_names['/right_arm/joint_states'] == '右臂关节'
-    assert x1_names['/left_arm/end_pose'] == '左臂末端位姿'
-    assert x1_names['/right_arm/end_pose'] == '右臂末端位姿'
-    assert x1_names['/left_gripper/joint_states'] == '左臂夹爪'
-    assert x1_names['/master_left_gripper/joint_states'] == '左臂夹爪指令'
+    assert x1_names['/left_arm/joint_states'] == '/left_arm/joint_states'
+    assert x1_names['/right_arm/joint_states'] == '/right_arm/joint_states'
+    assert x1_names['/left_arm/end_pose'] == '/left_arm/end_pose'
+    assert x1_names['/left_gripper/joint_states'] == '/left_gripper/joint_states'
 
     kuavo_card = read_unique_yaml((robots_dir / 'leju_kuavo.yaml').read_text(encoding='utf-8'))
     _, _, kuavo_names = compile_card(kuavo_card, robots_dir)
-    assert kuavo_names['/sensors_data_raw'] == '/sensors_data_raw'  # 多部位复合话题保持原名
-    assert kuavo_names['/kuavo_arm_traj'] == '双臂关节指令'
-    assert kuavo_names['/dexhand/state'] == '双臂灵巧手'
+    assert kuavo_names['/sensors_data_raw'] == '/sensors_data_raw'
+    assert kuavo_names['/kuavo_arm_traj'] == '/kuavo_arm_traj'
+    assert kuavo_names['/dexhand/state'] == '/dexhand/state'
 
 
 def _even_ts(rate_hz=30.0, n=220, pause_idx=None, pause_s=0.0):
@@ -428,7 +434,7 @@ def test_over_limit_dropout_clearly_names_all_or_specific_joint_channels_without
     img = np.zeros((120, 160, 3), dtype=np.uint8)
     frames_at = lambda name, idxs: {int(i): img for i in idxs}
 
-    # 1) 声明切换区间内，全部 8 路同时停录 3.10 秒（对应贴出报告场景）
+    # 1) 声明切换区间内，全部 8 路同时停录 3.10 秒，使用相对秒数且保留原始 topic 名
     ts_all = _even_ts(pause_idx=60, pause_s=3.07)
     all_map = {k: ts_all for k in labels}
     switches = [{'start_time': ts_all[59], 'end_time': ts_all[60], 'source': 'distribute_data'}]
@@ -437,6 +443,8 @@ def test_over_limit_dropout_clearly_names_all_or_specific_joint_channels_without
 
     assert ct_all['edc_item']['verdict'] == 'EXCLUDE'
     assert '全部 8 路同时中断' in ct_all['edc_item']['reason']
+    assert '第 2.0 秒处' in ct_all['edc_item']['reason']
+    assert not re.search(r'\d{2}:\d{2}:\d{2}', ct_all['edc_item']['reason'])  # 不再使用北京时间
     assert '全部 8 路断流超 3 秒' in ct_all['edc_note']
     assert ct_all['edc_item']['evidence'] == []  # 不改动报告结构
 
@@ -444,7 +452,7 @@ def test_over_limit_dropout_clearly_names_all_or_specific_joint_channels_without
     assert '全部 8 路同时中断' in rc_all['edc_item']['reason']
     assert '全部 8 路断流超 3 秒' in rc_all['edc_note']
 
-    # 2) 声明切换区间内，相机停 2.8s 未超限，仅左臂关节停 3.2s 超限 → 明确点出左臂关节
+    # 2) 声明切换区间内，相机停 2.8s 未超限，仅 /left_arm/joint_states 停 3.2s 超限 → 直接点出原始 topic
     ts_ok_pause = _even_ts(pause_idx=60, pause_s=2.8)
     ts_joint_over = _even_ts(pause_idx=60, pause_s=3.2)
     joint_lag_map = {k: ts_ok_pause for k in labels}
@@ -453,12 +461,13 @@ def test_over_limit_dropout_clearly_names_all_or_specific_joint_channels_without
     ct_lag = emit('Check_Timestamp', ct_assess(joint_lag_map, cameras, frames_at=frames_at, declared_pause_windows=sw_lag), labels)
     rc_lag = emit('Root_Cause', root_assess(joint_lag_map, cameras=cameras, declared_pause_windows=sw_lag), labels)
 
-    assert '左臂关节（/left_arm/joint_states）' in ct_lag['edc_item']['reason']
-    assert '左臂关节断流超 3 秒' in ct_lag['edc_note']
-    assert '左臂关节（/left_arm/joint_states）' in rc_lag['edc_item']['reason']
-    assert '左臂关节断流超 3 秒' in rc_lag['edc_note']
+    assert '/left_arm/joint_states 3.23 秒' in ct_lag['edc_item']['reason']
+    assert '左臂关节' not in ct_lag['edc_item']['reason']
+    assert '/left_arm/joint_states断流超 3 秒' in ct_lag['edc_note']
+    assert '/left_arm/joint_states 3.23 秒' in rc_lag['edc_item']['reason']
+    assert '/left_arm/joint_states断流超 3 秒' in rc_lag['edc_note']
 
-    # 3) 仅左臂关节与左臂夹爪两路断流超 3 秒（无声明切换），两路都要完整点名且 HTML 摘要不截断通道名
+    # 3) 仅两路关节断流超 3 秒（无声明切换），两路原始 topic 都要完整点名
     ts_clean = _even_ts()
     two_joint_map = {k: ts_clean for k in labels}
     two_joint_map['/left_arm/joint_states'] = _even_ts(pause_idx=60, pause_s=3.4)
@@ -466,11 +475,11 @@ def test_over_limit_dropout_clearly_names_all_or_specific_joint_channels_without
     ct_two = emit('Check_Timestamp', ct_assess(two_joint_map, cameras, frames_at=frames_at, declared_pause_windows=[]), labels)
     rc_two = emit('Root_Cause', root_assess(two_joint_map, cameras=cameras, declared_pause_windows=[]), labels)
 
-    assert '左臂关节（/left_arm/joint_states）' in ct_two['edc_item']['reason']
-    assert '左臂夹爪（/left_gripper/joint_states）' in ct_two['edc_item']['reason']
-    assert '左臂关节、左臂夹爪断流超 3 秒' in ct_two['edc_note']
-    assert '左臂关节（/left_arm/joint_states）' in rc_two['edc_item']['reason']
-    assert '左臂夹爪（/left_gripper/joint_states）' in rc_two['edc_item']['reason']
+    assert '/left_arm/joint_states' in ct_two['edc_item']['reason']
+    assert '/left_gripper/joint_states' in ct_two['edc_item']['reason']
+    assert '/left_arm/joint_states、/left_gripper/joint_states断流超 3 秒' in ct_two['edc_note']
+    assert '/left_arm/joint_states' in rc_two['edc_item']['reason']
+    assert '/left_gripper/joint_states' in rc_two['edc_item']['reason']
 
     ct_res = AlgorithmResult('Check_Timestamp', [Item(**ct_two['edc_item'])], ct_two['edc_note'])
     rc_res = AlgorithmResult('Root_Cause', [Item(**rc_two['edc_item'])], rc_two['edc_note'])
@@ -483,9 +492,7 @@ def test_over_limit_dropout_clearly_names_all_or_specific_joint_channels_without
         algorithm_ids=['Check_Timestamp', 'Root_Cause'],
         title='质检报告',
     )
-    assert '时间戳对齐：左臂关节、左臂夹爪断流超 3 秒' in html
-    assert '时间异常归因：左臂关节、左臂夹爪断流超 3 秒' in html
-    assert '…' not in html.split('<ol class="summary-points">', 1)[1].split('</ol>', 1)[0]
+    assert '/left_arm/joint_states、/left_gripper/joint_states' in html
 
 
 def test_root_cause_single_and_non_benign_cross_channel_name_dropped_joint_channels():
@@ -499,7 +506,7 @@ def test_root_cause_single_and_non_benign_cross_channel_name_dropped_joint_chann
         '/right_gripper/joint_states': '右臂夹爪',
         '/head/joint_states': '头部关节',
     }
-    # 1) 多路单路中断：头部关节断 4 次，左臂关节断 1 次 → 两路都必须展示，不被前 3 条事件挤掉
+    # 1) 多路单路中断：/head/joint_states 断 4 次，/left_arm/joint_states 断 1 次 → 两路原始 topic 都要展示
     fake_single = {
         'verdict': 'NEEDS_REVIEW',
         'timestamp_scope': {'included_topics': list(labels)},
@@ -527,12 +534,12 @@ def test_root_cause_single_and_non_benign_cross_channel_name_dropped_joint_chann
         },
     }
     emitted_single = emit('Root_Cause', fake_single, labels)
-    assert '头部关节（/head/joint_states）' in emitted_single['edc_item']['reason']
-    assert '左臂关节（/left_arm/joint_states）' in emitted_single['edc_item']['reason']
+    assert '/head/joint_states 第 10.0–12.0 秒' in emitted_single['edc_item']['reason']
+    assert '/left_arm/joint_states 第 50.0–51.0 秒' in emitted_single['edc_item']['reason']
     assert '共 4 处' in emitted_single['edc_item']['reason']
-    assert emitted_single['edc_note'] == '单路中断：头部关节、左臂关节'
+    assert emitted_single['edc_note'] == '单路中断：/head/joint_states、/left_arm/joint_states'
 
-    # 2) 非超限跨通道卡顿：相机正常，仅 5 路机械臂/关节停 1.2s → 明确写出涉及 5/8 路及具体关节名
+    # 2) 非超限跨通道卡顿：相机正常，仅 5 路机械臂/关节停 1.2s → 明确写出涉及 5/8 路及具体原始 topic
     base_cam = _even_ts()
     arm_stall = _even_ts(pause_idx=120, pause_s=1.2)
     cameras = {'/cam_head/rgb', '/cam_l/rgb', '/cam_r/rgb'}
@@ -540,5 +547,289 @@ def test_root_cause_single_and_non_benign_cross_channel_name_dropped_joint_chann
     raw_cross = root_assess(ts_map, cameras=cameras, declared_pause_windows=[])
     emitted_cross = emit('Root_Cause', raw_cross, labels)
     assert '涉及 5/8 路' in emitted_cross['edc_item']['reason']
-    assert '左臂关节' in emitted_cross['edc_item']['reason']
-    assert '头部相机' not in emitted_cross['edc_item']['reason']
+    assert '/left_arm/joint_states' in emitted_cross['edc_item']['reason']
+    assert '/cam_head/rgb' not in emitted_cross['edc_item']['reason']
+
+
+def test_dedup_check_plain_language_evidence_with_relative_seconds_and_no_jargon():
+    from edc.algorithms.data_quality.algorithms.Dedup_Check.method import assess as dedup_assess
+
+    t0 = 1765760000.0
+    ts = [t0 + i * 0.02 for i in range(1000)]
+    ts[250] = ts[249]  # 相邻重复 1 次（第 5.0 秒附近）
+    ts[500] = ts[499]  # 相邻重复 1 次（第 10.0 秒附近）
+    raw = dedup_assess(ts)
+    raw.update(input_channel='/head/joint_states', timestamp_unit='s', start_time_s=t0)
+    emitted = emit('Dedup_Check', [raw], {'/head/joint_states': '头部关节'})
+
+    item = emitted[0]['edc_item']
+    note = emitted[0]['edc_note']
+    assert item['target'] == '/head/joint_states'
+    assert item['verdict'] == 'REVIEW'
+    # 绝不暴露内部迁移术语
+    assert '已登记' not in item['reason']
+    assert '新判定阈值' not in item['reason']
+    assert '旧评分比例阈值' not in item['reason']
+    # 必须给出总条数、重复次数、占比、形态、相对秒数和行号
+    assert '共 1000 条记录，发现 2 次时间戳重复（占 0.20%，涉及 4 条）' in item['reason']
+    assert '相邻重复 2 次（最长连续 2 条相同）' in item['reason']
+    assert '第 5.0 秒（第 250 条起，共 2 条）' in item['reason']
+    assert not re.search(r'\d{2}:\d{2}:\d{2}', item['reason'])
+    assert note == '/head/joint_states 时间戳重复 2 次（最长连 2 条）'
+
+    # 渲染到按算法汇总时，无冗余“17 项：通过16 复核1”，且顶部摘要清晰点名
+    res = AlgorithmResult('Dedup_Check', [Item(**item)], note)
+    html = page(
+        [{'name': 'ep_dedup.mcap', 'source': '/data/ep_dedup.mcap', 'seconds': 1.0,
+          'decision': decide([res]), 'algos': {'Dedup_Check': res.to_dict()}}],
+        {'robot': 'x1pro_mcap', 'inputs': '/data', 'finished': '2026-12-17 11:00',
+         'seconds': 1.0, 'jobs': 1, 'profile': 'x1pro_mcap.yaml'},
+        algorithm_ids=['Dedup_Check'],
+        title='质检报告',
+    )
+    assert '/head/joint_states 时间戳重复 2 次（最长连 2 条）' in html
+    assert '已登记' not in html
+
+
+def test_sync_check_combines_all_findings_with_raw_topics():
+    from edc.algorithms.data_quality.algorithms.Sync_Check.method import assess as sync_assess
+
+    t0 = 1765760000.0
+    ts_map = {
+        '/cam_head/rgb': [t0 + i * 0.033 for i in range(600)],        # 0..20s
+        '/left_arm/joint_states': [t0 + 6.0 + i * 0.01 for i in range(1400)],  # 晚开始 6s
+        '/right_arm/joint_states': [t0 + i * 0.01 for i in range(1300)],       # 早结束 7s
+    }
+    clock = {
+        'channels': {
+            '/cam_head/rgb': {'record_minus_header_ms': 10.0, 'record_minus_header_change_ms': 5.0},
+            '/left_arm/joint_states': {'record_minus_header_ms': 15.0, 'record_minus_header_change_ms': 250.0},
+            '/right_arm/joint_states': {'record_minus_header_ms': 12.0, 'record_minus_header_change_ms': 4.0},
+        }
+    }
+    raw = sync_assess(ts_map, clock=clock, record=ts_map)
+    emitted = emit('Sync_Check', raw, {'/left_arm/joint_states': '左臂关节'})
+    reason = emitted['edc_item']['reason']
+    # 同时保留时钟漂移、晚开始、早结束和共同时段占比，不再只显示第一条
+    assert '/left_arm/joint_states 偏差变化 250 ms' in reason
+    assert '/left_arm/joint_states 比最早一路晚开始 6.0 秒' in reason
+    assert '/right_arm/joint_states 比最晚一路早结束' in reason
+    assert '各路共同时段' in reason
+    assert '左臂关节' not in reason
+    assert emitted['edc_note'] == '/left_arm/joint_states 时钟漂移 250 ms'
+
+
+def test_numeric_and_reset_use_relative_seconds_and_raw_topics():
+    t0 = 1765760000.0
+    # 1) Numeric_Check: 并发命中超速 + 疑似冻结，全部用相对秒数，且 target 保留原始 topic.field
+    num_rep = {
+        'verdict': 'NEEDS_REVIEW',
+        'assessment_complete': True,
+        'episode_start_s': t0,
+        'input_channel': 'joint/arm/left/feedback',
+        'input_field': 'position',
+        'source_mapping': {'channel': '/left_arm/joint_states', 'field': 'position'},
+        'review_candidates': [
+            {'check': 'joint_velocity_limit', 'events': [
+                {'type': 'joint_velocity_over_limit', 'component_index': 2,
+                 'start_time_s': t0 + 12.4, 'duration_s': 0.35, 'peak_value': 4.8, 'limit': 3.5}
+            ]},
+            {'check': 'joint_freeze', 'events': [
+                {'type': 'constant_after_motion_candidate', 'component_index': 0,
+                 'start_time_s': t0 + 20.1, 'duration_s': 6.2, 'sample_count': 620}
+            ]},
+        ],
+    }
+    emitted_num = emit('Numeric_Check', num_rep, {'joint/arm/left/feedback': '左臂关节'})
+    assert emitted_num['edc_item']['target'] == '/left_arm/joint_states.position'
+    assert '第 12.4 秒起 0.35 秒' in emitted_num['edc_item']['reason']
+    assert '第 20.1 秒起 6200 毫秒' in emitted_num['edc_item']['reason']
+    assert not re.search(r'\d{2}:\d{2}:\d{2}', emitted_num['edc_item']['reason'])
+
+    # 2) Numeric_Check: NaN 数值和全臂长时静止（相对秒数）
+    nan_rep = {
+        'verdict': 'DO_NOT_USE',
+        'assessment_complete': True,
+        'input_channel': '/head/joint_states',
+        'input_field': 'position',
+        'shape': [500, 2],
+        'nan_count': 3,
+        'posinf_count': 0,
+        'neginf_count': 0,
+        'nonfinite_count': 3,
+        'nonfinite_examples': [{'indices': [44, 1], 'kind': 'NaN'}],
+    }
+    emitted_nan = emit('Numeric_Check', nan_rep, {})
+    assert '3 个 NaN（共 500 行），最早出现在第 45 行' in emitted_nan['edc_item']['reason']
+
+    idle_rep = {
+        'adapter_check': 'whole_arm_idle',
+        'verdict': 'DO_NOT_USE',
+        'assessment_complete': True,
+        'whole_arm_idle': {
+            'arms_checked': 2,
+            'violations': [{
+                'start_time_s': t0 + 8.5, 'end_time_s': t0 + 13.0,
+                'offset_start_s': 8.5, 'offset_end_s': 13.0,
+                'duration_s': 4.5, 'limit_s': 3.0, 'position': 'mid',
+            }],
+        },
+    }
+    emitted_idle = emit('Numeric_Check', idle_rep, {})
+    assert '第 8.5–13.0 秒（任务中途）连续静止 4.5 秒' in emitted_idle['edc_item']['reason']
+    assert not re.search(r'\d{2}:\d{2}:\d{2}', emitted_idle['edc_item']['reason'])
+
+    # 3) Reset_Detection: 相对秒数
+    reset_rep = {
+        'verdict': 'NEEDS_REVIEW',
+        'assessment_complete': True,
+        'episode_start_s': t0,
+        'calibration': {'tolerance': 0.03, 'unit': 'm'},
+        'evidence': [{
+            'channel': 'pose/arm/left',
+            'start_error': 0.08,
+            'start_joint_index': 0,
+            'start_joint_offset': 0.08,
+            'start_time_s': t0 + 0.2,
+        }],
+    }
+    emitted_reset = emit('Reset_Detection', reset_rep, {})
+    assert '第 0.2 秒' in emitted_reset['edc_item']['reason']
+    assert not re.search(r'\d{2}:\d{2}:\d{2}', emitted_reset['edc_item']['reason'])
+
+
+def test_video_integrity_reports_percent_relative_span_and_no_english_freeze_reason():
+    t0 = 1765760000.0
+    vid_rep = {
+        'verdict': 'DO_NOT_USE',
+        'assessment_complete': True,
+        'episode_start_s': t0,
+        'input_channel': '/camera_head_front/color/image_raw/compressed',
+        'frame_quality': {
+            'total_frames': 200,
+            'sampling': {'sample_step': 5},
+            'freeze_ratio': 0.35,
+            'freeze_frames': 70,
+            'freeze_segments': [{'start': 100, 'end': 170}],
+        },
+        'freeze_motion_review': {
+            'status': 'unavailable',
+            'segments': [{'status': 'unavailable', 'time_range_s': [t0 + 10.0, t0 + 15.0]}],
+            'reason': 'No eligible motion feedback could be associated; image result retained',
+        },
+    }
+    emitted = emit('Video_Integrity', vid_rep, {'/camera_head_front/color/image_raw/compressed': '头部相机'})
+    assert emitted['edc_item']['target'] == '/camera_head_front/color/image_raw/compressed'
+    assert '画面冻结 70 帧（35%）（出现在 第 10.0–15.0 秒）' in emitted['edc_item']['reason']
+    assert 'No eligible motion feedback' not in emitted['edc_note']
+    assert '未找到可对齐的运动反馈' in emitted['edc_note']
+
+
+def test_summary_table_and_unified_format_show_topic_start_and_duration():
+    num_res = AlgorithmResult(
+        'Numeric_Check',
+        [
+            Item(
+                '/right_arm/joint_states.position',
+                verdict='REVIEW',
+                reason='1 处“动过之后数值连续不变”（可能是冻结，也可能只是正常停住）：第 6 关节 第 20.1 秒起 5310 毫秒（531 个样本）',
+            ),
+            Item(
+                '双臂长时静止',
+                verdict='EXCLUDE',
+                reason='全臂长时静止：第 41.7–47.8 秒（任务中途）连续静止 3.5 秒（已扣除 2.6 秒停录空档，超过 3 秒上限），双臂与夹爪在此期间均未明显运动',
+            ),
+        ],
+        '17 项：通过15 复核1 排除1',
+    )
+    dedup_res = AlgorithmResult(
+        'Dedup_Check',
+        [
+            Item(
+                '/head/joint_states',
+                verdict='REVIEW',
+                reason='共 1000 条记录，发现 2 次时间戳重复（占 0.20%，涉及 4 条）：相邻重复 2 次（最长连续 2 条相同）；'
+                       '主要出现在 第 5.0 秒（第 250 条起，共 2 条）、第 10.0 秒（第 500 条起，共 2 条）。均为短段偶发',
+            )
+        ],
+        '/head/joint_states 时间戳重复 2 次（最长连 2 条）',
+    )
+    bag = {
+        'name': 'take_tea_bag.mcap',
+        'source': '/data/take_tea_bag.mcap',
+        'seconds': 10.0,
+        'decision': decide([num_res, dedup_res]),
+        'algos': {'Numeric_Check': num_res.to_dict(), 'Dedup_Check': dedup_res.to_dict()},
+    }
+    info = {'robot': 'x1pro_mcap', 'inputs': '/data', 'finished': '2026-12-17 16:30',
+            'seconds': 10.0, 'jobs': 1, 'profile': 'x1pro_mcap.yaml'}
+
+    # 单条报告顶部直接展示结构化定位表，无需展开下方即可看到 topic、开始与持续时间、问题详情
+    single_html = page([bag], info, algorithm_ids=['Numeric_Check', 'Dedup_Check'], title='质检报告')
+    assert '<table class="summary-table">' in single_html
+    assert '<code>/right_arm/joint_states.position</code>' in single_html
+    assert '第 20.1 秒起，持续 5.3 秒' in single_html
+    assert '第 6 关节连续不变（531 个样本）' in single_html
+    assert '<code>/head/joint_states</code>' in single_html
+    assert '第 5.0 秒，第 250 条起 等 2 处' in single_html
+    assert '重复 2 次（占 0.20%），相邻最长连 2 条' in single_html
+    assert '第 41.7–47.8 秒，有效 3.5 秒' in single_html
+    assert '已扣除 2.6 秒停录空档' in single_html
+
+    # 批量清单统一采用【问题分类】 topic（时间位置）：问题详情
+    bag_ok = {'name': 'ok.mcap', 'source': '/data/ok.mcap', 'seconds': 5.0, 'decision': 'keep', 'algos': {}}
+    batch_html = page([bag, bag_ok], info, algorithm_ids=['Numeric_Check', 'Dedup_Check'], title='批量质检报告')
+    assert '【长时静止】 双臂与夹爪（第 41.7–47.8 秒，有效 3.5 秒）：任务中途连续静止超 3 秒上限（已扣除 2.6 秒停录空档）' in batch_html
+    assert '【疑似数值冻结】 /right_arm/joint_states.position（第 20.1 秒起，持续 5.3 秒）：第 6 关节连续不变（531 个样本）' in batch_html
+    assert '【时间戳重复】 /head/joint_states（第 5.0 秒，第 250 条起 等 2 处）：重复 2 次（占 0.20%），相邻最长连 2 条' in batch_html
+
+
+def test_numeric_joint_jump_reports_relative_time_row_and_summary_table():
+    t0 = 1765760000.0
+    jump_rep = {
+        'verdict': 'NEEDS_REVIEW',
+        'assessment_complete': True,
+        'episode_start_s': t0,
+        'input_channel': 'joint/arm/right/feedback',
+        'input_field': 'position',
+        'source_mapping': {'channel': '/right_arm/joint_states', 'field': 'position'},
+        'numeric': {
+            'joint': {
+                'severity': 'warning',
+                'has_anomaly': True,
+                'events': [{
+                    'type': 'joint_jump',
+                    'count': 1,
+                    'threshold': 1.0,
+                    'examples': [{
+                        'previous_row': 1239,
+                        'current_row': 1240,
+                        'joint_index': 2,
+                        'previous_value': 0.1,
+                        'current_value': 1.42,
+                        'absolute_difference': 1.32,
+                        'previous_time_s': t0 + 12.39,
+                        'time_s': t0 + 12.4,
+                    }],
+                }],
+            }
+        },
+    }
+    emitted = emit('Numeric_Check', jump_rep, {})
+    item = emitted['edc_item']
+    assert item['target'] == '/right_arm/joint_states.position'
+    assert '关节相邻帧位置跳变超阈值 1 处：第 3 关节 第 12.4 秒（跳变 1.32 rad，第 1241 行）' in item['reason']
+
+    res = AlgorithmResult('Numeric_Check', [Item(**item)], '')
+    html = page(
+        [{'name': 'ep_jump.mcap', 'source': '/data/ep_jump.mcap', 'seconds': 1.0,
+          'decision': decide([res]), 'algos': {'Numeric_Check': res.to_dict()}}],
+        {'robot': 'x1pro_mcap', 'inputs': '/data', 'finished': '2026-12-17 16:50',
+         'seconds': 1.0, 'jobs': 1, 'profile': 'x1pro_mcap.yaml'},
+        algorithm_ids=['Numeric_Check'],
+        title='质检报告',
+    )
+    assert '<table class="summary-table">' in html
+    assert '<code>/right_arm/joint_states.position</code>' in html
+    assert '第 12.4 秒，第 1241 行' in html
+    assert '第 3 关节相邻帧跳变 1.32 rad' in html

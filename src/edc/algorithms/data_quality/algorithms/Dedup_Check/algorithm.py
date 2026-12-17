@@ -165,6 +165,16 @@ class Algorithm(BuiltinAlgorithm):
                           comparison="raw equality" if field else "recorded timestamp equality",
                           time_evidence=getattr(c, 'time_evidence', {}), source_row_mapping='identity',
                           establishes_acquisition_sync=False)
+            _scale = {'s': 1.0, 'ms': 1e-3, 'us': 1e-6, 'ns': 1e-9}.get(timestamp_unit)
+            if _scale is not None and len(values) > 0 and np.isfinite(values[0]):
+                result['start_time_s'] = float(values[0]) * _scale
+            elif c.timestamps:
+                try:
+                    t0 = float(c.timestamps[0])
+                    if np.isfinite(t0):
+                        result['start_time_s'] = t0
+                except (TypeError, ValueError):
+                    pass
             if c.time_evidence.get('timeline_scope') == 'shared_dataset_rows':
                 timestamp_field = c.time_evidence.get('timestamp_field') or ep.profile.get('timestamp_column')
                 result.update(input_label=f'公共时间字段 {timestamp_field}', timestamp_field=timestamp_field,

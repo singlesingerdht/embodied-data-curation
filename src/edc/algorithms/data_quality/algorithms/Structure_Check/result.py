@@ -2,26 +2,19 @@
 from edc.algorithms.base import EXCLUDE
 
 
-GUIDE = '缺相机、缺通道或数据太短：看 edc robot check 是否能读到 yaml 里写的每一项。'  # Shown above this algorithm's problems in the report.
+GUIDE = '缺少必需相机、必需通道或录制时长过短：请核对数据源是否完整录齐了对应话题，或确认数据是否未录完即中断。'  # Shown above this algorithm's problems in the report.
 
 
 def _camera_display(check, labels):
-    """Resolve sensor_id to readable Chinese label + sensor_id."""
+    """Show configured topic pattern or sensor_id without Chinese label remapping."""
     sensor = str(check.get('sensor_id') or '未知相机')
     modality = str(check.get('modality') or '')
-    label = ''
-    for pattern in check.get('configured_patterns') or []:
-        if labels.get(pattern):
-            label = labels[pattern]
-            break
-    if not label and modality:
-        label = labels.get(f'{modality}/{sensor}', '')
-    if not label:
-        label = labels.get(sensor, '')
-    extra = f'，{modality}' if modality and modality != 'rgb' else ''
-    if label and label != sensor:
-        return f'{label}（{sensor}{extra}）'
-    return f'{sensor}（{modality}）' if modality and modality != 'rgb' else sensor
+    patterns = [str(p) for p in (check.get('configured_patterns') or []) if p]
+    name = patterns[0] if patterns else sensor
+    if patterns and sensor and sensor != name:
+        extra = f'，{modality}' if modality and modality != 'rgb' else ''
+        return f'{name}（{sensor}{extra}）'
+    return f'{name}（{modality}）' if modality and modality != 'rgb' else name
 
 
 def _short_list(items, unit=''):
@@ -54,7 +47,6 @@ def _pairing_text(pairs, *, mark_nonfatal=False):
 
 def _analyze_structure(report, labels):
     """Return (fatal_reasons, nonfatal_reasons, short_fatal_notes) in severity order."""
-    labels = labels or {}
     fatal, nonfatal, short_fatal = [], [], []
 
     short = report.get('too_short')
@@ -102,8 +94,8 @@ def _analyze_structure(report, labels):
         nonfatal.append(cs.get('reason') or '未配置相机要求，未评估')
 
     topics = structure.get('topics') or {}
-    missing_topics = [labels.get(t, t) for t in (topics.get('missing_required') or [])]
-    empty_topics = [labels.get(t, t) for t in (topics.get('empty_topics') or [])]
+    missing_topics = [str(t) for t in (topics.get('missing_required') or [])]
+    empty_topics = [str(t) for t in (topics.get('empty_topics') or [])]
     if missing_topics:
         fatal.append('缺少必需通道：' + '、'.join(missing_topics))
         short_fatal.append('缺必需通道：' + _short_list(missing_topics, '个'))

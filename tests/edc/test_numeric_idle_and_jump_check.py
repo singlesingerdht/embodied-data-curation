@@ -438,7 +438,7 @@ def test_numeric_check_whole_arm_idle_batch_category_and_completeness():
     }
     rank, short_text, category = _dq_cause('Numeric_Check', result_dict, {'Numeric_Check': '数值检查'})
     assert category == '长时静止'
-    assert '双臂长时静止' in short_text and '最长' in short_text
+    assert '【长时静止】' in short_text and '双臂与夹爪' in short_text and '第 4.0–7.5 秒' in short_text
 
     # PASS 时通过 completeness 检查（不会误降级为 REVIEW）
     ep_ok = _dual_arm_episode(dur_s=12.0)

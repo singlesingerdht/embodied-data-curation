@@ -65,36 +65,6 @@ def is_card(value):
     return isinstance(value, dict) and 'robot' in value and 'schema_version' not in value
 
 
-def _source_label(source, channels, names):
-    """为原始话题推导可读中文名（仅当其派生视图具有单一明确含义时，避免多部位复合话题误标）。"""
-    from edc.robots.scope import source_fields
-    primary, other = [], []
-    for ch_name, spec in channels.items():
-        if ch_name == source:
-            continue
-        if not any(n == source for n, _ in source_fields(spec.get('select'))):
-            continue
-        label = names.get(ch_name)
-        if not label or label == source:
-            continue
-        bucket = other if ch_name.startswith('other/') else primary
-        if label not in bucket:
-            bucket.append(label)
-    labels = primary or other
-    if len(labels) == 1:
-        return labels[0]
-    if len(labels) == 2:
-        a, b = labels
-        for prefix in ('左臂', '右臂', ''):
-            if {a, b} == {f'{prefix}末端位置', f'{prefix}末端姿态'}:
-                return f'{prefix}末端位姿'
-        if a.startswith('左臂') and b.startswith('右臂') and a[2:] == b[2:]:
-            return f'双臂{a[2:]}'
-        if b.startswith('左臂') and a.startswith('右臂') and a[2:] == b[2:]:
-            return f'双臂{a[2:]}'
-    return source
-
-
 def compile_card(card, base=None):
     """(profile, params, names) from a robot yaml mapping; base is the folder the yaml lives in."""
     card = copy.deepcopy(card)
@@ -150,7 +120,7 @@ def compile_card(card, base=None):
             channels[source]['robot_part'] = owners.pop()
 
         build.finite_only += [f'{source}.{f}' for f in spec['fields']]
-        build.names.setdefault(source, _source_label(source, channels, build.names))
+        build.names.setdefault(source, source)
     profile['declared_only'] = True  # 没写进 yaml 的数据（含它们的时间）不读、不检查
     if build.chains:
         profile['transforms'] = {'chains': build.chains}

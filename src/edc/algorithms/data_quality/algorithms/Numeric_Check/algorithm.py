@@ -200,6 +200,13 @@ class Algorithm(BuiltinAlgorithm):
                 result["input_channel"] = channel.name
                 result["robot_part"], result["side"] = channel.robot_part, channel.side
                 result["input_field"] = field
+                if channel.timestamps is not None and len(channel.timestamps) > 0:
+                    try:
+                        t0 = float(channel.timestamps[0])
+                        if np.isfinite(t0):
+                            result["start_time_s"] = t0
+                    except (TypeError, ValueError):
+                        pass
                 result["unit"] = unit
                 result["source_unit"] = spec.get("source_unit", unit)
                 result["unit_normalization_reason"] = unit_reason
@@ -245,6 +252,7 @@ class Algorithm(BuiltinAlgorithm):
                     params.get('joint_limits_pending'))
                 result['coverage_complete'] = result['check_coverage']['coverage_complete']
                 joint_result = (result.get('numeric') or {}).get('joint') or {}
+                ts_arr = channel.timestamps if channel.timestamps is not None else None
                 for event in joint_result.get('events', []):
                     for example in event.get('examples', []):
                         j = example['joint_index']
@@ -253,6 +261,17 @@ class Algorithm(BuiltinAlgorithm):
                         example['source_field'] = selection.get('field', field)
                         if channel.joint_names and j < len(channel.joint_names):
                             example['joint_name'] = channel.joint_names[j]
+                        if ts_arr is not None:
+                            cur_row = example.get('current_row')
+                            prev_row = example.get('previous_row')
+                            if isinstance(cur_row, int) and 0 <= cur_row < len(ts_arr):
+                                t_cur = float(ts_arr[cur_row])
+                                if np.isfinite(t_cur):
+                                    example['time_s'] = t_cur
+                            if isinstance(prev_row, int) and 0 <= prev_row < len(ts_arr):
+                                t_prev = float(ts_arr[prev_row])
+                                if np.isfinite(t_prev):
+                                    example['previous_time_s'] = t_prev
                 reports.append(result)
         from edc.algorithms.data_quality.algorithms.Numeric_Check.idle import assess_whole_arm_idle
         idle_report = assess_whole_arm_idle(ep, params.get('idle_check'), cached_values=cached_values)

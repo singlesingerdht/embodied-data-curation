@@ -31,7 +31,9 @@ def shared_row_intervals(episode, max_gap_s, cadence):
                 f'{sum(e["type"] == "not_forward" for e in events)} 处不前进；空档处所有数据和画面一起跳过']) if len(dt) else ['只有一行']
     return {'score': None, 'passed': not events, 'verdict': 'NEEDS_REVIEW' if events else 'ACCEPTABLE',
             'assessment_complete': True, 'method_version': 'shared_row_intervals_v1',
+            'start_time_s': float(times[0]) if len(times) else None,
             'shared_row_intervals': {'channel': channel.name, 'rows': int(len(times)), 'max_gap_s': max_gap_s,
+                                     'start_time_s': float(times[0]) if len(times) else None,
                                      'median_interval_s': median, 'largest_interval_s': float(dt.max()) if len(dt) else None,
                                      'events': events[:50], 'event_count': len(events)},
             'review_candidates': [{'type': e['type'], 'time_s': e['time_s'], 'interval_s': e['interval_s']}

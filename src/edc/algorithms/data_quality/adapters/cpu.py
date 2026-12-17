@@ -178,6 +178,57 @@ TIMED_PARAMETERS = {
         'description': '执行时使用的共同clock；仅应用配置中明确的仿射映射，不重采样、不修改原时间或时间来源'}}
 
 
+def _attach_episode_start(episode, raw):
+    """Attach same-clock episode_start_s to each report so human messages can show relative seconds."""
+    import math
+    channels = getattr(episode, 'channels', None) or {}
+    by_clock = {}
+    all_starts = []
+    for ch in channels.values():
+        ts = getattr(ch, 'timestamps', None)
+        if ts is None or len(ts) == 0:
+            continue
+        try:
+            first = float(ts[0])
+        except (TypeError, ValueError):
+            continue
+        if not math.isfinite(first):
+            continue
+        key = (getattr(ch, 'time_source', None), getattr(ch, 'clock', None))
+        by_clock.setdefault(key, []).append(first)
+        if key[0] in {'acquisition', 'container'}:
+            all_starts.append(first)
+    if not all_starts:
+        all_starts = [v for vals in by_clock.values() for v in vals]
+    unique_clocks = {k for k in by_clock if k[0] in {'acquisition', 'container'}}
+    global_start = min(all_starts) if all_starts and len(unique_clocks) <= 1 else None
+
+    for report in (raw if isinstance(raw, list) else [raw]):
+        if not isinstance(report, dict) or report.get('episode_start_s') is not None:
+            continue
+        ch_name = report.get('input_channel') or report.get('channel')
+        ch = channels.get(ch_name) if ch_name else None
+        if ch is not None:
+            key = (getattr(ch, 'time_source', None), getattr(ch, 'clock', None))
+            group = by_clock.get(key)
+            if group:
+                report['episode_start_s'] = min(group)
+                continue
+            ts = getattr(ch, 'timestamps', None)
+            if ts is not None and len(ts) > 0:
+                try:
+                    first = float(ts[0])
+                    if math.isfinite(first):
+                        report['episode_start_s'] = first
+                        continue
+                except (TypeError, ValueError):
+                    pass
+        if global_start is not None:
+            report['episode_start_s'] = global_start
+        elif len(by_clock) == 1:
+            report['episode_start_s'] = min(next(iter(by_clock.values())))
+
+
 class BuiltinAlgorithm(QualityAlgorithm):
     """内置算法的共同基类。和新算法一样有 spec、走同一套预检和注册；不同的是 run() 交回原方法的报告，
     由各自的 result.py 翻译成统一的 Item（原报告留作证据）。
@@ -259,7 +310,9 @@ class BuiltinAlgorithm(QualityAlgorithm):
         """The algorithm's own report(s), each with the common Item attached (data_quality/shared/verdicts.py)."""
         from edc.algorithms.data_quality.shared.verdicts import emit
         labels = (getattr(context.episode, 'profile', None) or {}).get('labels') or {}
-        raw = emit(self.spec.id, self._assess(context, params), labels)
+        assessed = self._assess(context, params)
+        _attach_episode_start(context.episode, assessed)
+        raw = emit(self.spec.id, assessed, labels)
         first = raw[0] if isinstance(raw, list) else raw
         gap = first.pop('unchecked', None) or ((getattr(context.episode, 'profile', None) or {}).get('unchecked') or {}).get(self.spec.id)
         if gap:  # 格子里写明没查什么、为什么

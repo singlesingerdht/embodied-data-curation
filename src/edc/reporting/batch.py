@@ -176,166 +176,602 @@ def _first_clause(text):
     return re.split(r'[；;。]', text, maxsplit=1)[0].strip()
 
 
-def _dq_cause(algo, result, names):
-    """Extract (severity_rank, short_text, category_label) for a non-PASS quality algorithm."""
+def _fmt_ms_dur(ms):
+    ms = float(ms)
+    return f'{ms / 1000:.1f} 秒' if ms >= 1000.0 else f'{ms:.0f} ms'
+
+
+def _fmt_cause_text(category, topic='', time_loc='', detail=''):
+    """Unified one-line format: 【问题分类】 topic（时间位置）：问题详情"""
+    head = f'【{category}】'
+    topic = (topic or '').strip()
+    time_loc = (time_loc or '').strip()
+    detail = (detail or '').strip().rstrip('。；;')
+    if topic == '—':
+        topic = ''
+    if time_loc == '—':
+        time_loc = ''
+    loc = ''
+    if topic and time_loc:
+        loc = f'{topic}（{time_loc}）'
+    elif topic:
+        loc = topic
+    elif time_loc:
+        loc = f'（{time_loc}）'
+    if loc and detail:
+        return f'{head} {loc}：{detail}'
+    if loc:
+        return f'{head} {loc}'
+    if detail:
+        return f'{head} {detail}'
+    return head
+
+
+def _make_cause(level, category, *, topic='', time_loc='', detail='', tag=None):
+    rank = _PROBLEM_RANK[level]
+    topic = (topic or '').strip()
+    time_loc = (time_loc or '').strip()
+    detail = (detail or '').strip().rstrip('。；;')
+    return {
+        'rank': rank,
+        'level': level,
+        'category': category,
+        'tag': tag or category,
+        'topic': topic,
+        'time': time_loc,
+        'detail': detail,
+        'text': _fmt_cause_text(category, topic, time_loc, detail),
+    }
+
+
+def _strip_inner_parens(text):
+    """Turn '第 5.0 秒（第 250 条起，共 2 条）' into '第 5.0 秒，第 250 条起' to avoid nested parens."""
+    text = re.sub(r'（([^（）]+)）', r'，\1', str(text or ''))
+    text = re.sub(r'，\s*，', '，', text)
+    return text.strip('，；; ')
+
+
+def _extract_time_fallback(text):
+    """Extract a concise relative-time or clock-time location from free text if present."""
+    text = str(text or '')
+    m = re.search(r'第\s*[\d.]+\s*[–-]\s*[\d.]+\s*秒(?:（[^）]{1,24}）)?', text)
+    if m:
+        return _strip_inner_parens(m.group(0))
+    m = re.search(r'(?:第\s*[\d.]+\s*秒|\d{2}:\d{2}:\d{2}(?:\.\d+)?)\s*起\s*[\d.]+\s*(?:毫秒|ms|秒)', text)
+    if m:
+        return m.group(0).strip()
+    m = re.search(r'第\s*[\d.]+\s*秒(?:处|附近)?', text)
+    if m:
+        return m.group(0).strip()
+    return ''
+
+
+def _numeric_item_causes(target, item_level, reason, algo_name):
+    """Parse one Numeric_Check item into one or more structured causes with topic + start/duration."""
+    reason = clean_reason(reason or '')
+    topic = target if target and target != '本条' else ''
+    out = []
+
+    if '全臂长时静止' in reason or '长时静止' in reason:
+        idle_topic = '双臂与夹爪' if ('双臂' in reason or '双臂' in (target or '')) else '机械臂与夹爪'
+        m_span = re.search(r'第\s*([\d.]+)\s*[–-]\s*([\d.]+)\s*秒', reason)
+        m_pos = re.search(r'（(任务中途|开头|结尾|首尾)）', reason)
+        m_dur = re.search(r'连续静止\s*([\d.]+)\s*秒', reason)
+        m_gap = re.search(r'已扣除\s*([\d.]+)\s*秒停录空档', reason)
+        m_lim = re.search(r'超过\s*([\d.]+)\s*秒上限', reason)
+        m_more = re.search(r'另有\s*(\d+)\s*段', reason)
+        time_parts = []
+        if m_span:
+            time_parts.append(f'第 {m_span.group(1)}–{m_span.group(2)} 秒')
+        if m_dur:
+            time_parts.append(f'有效 {m_dur.group(1)} 秒' if m_gap else f'持续 {m_dur.group(1)} 秒')
+        time_loc = '，'.join(time_parts)
+        if m_more and time_loc:
+            time_loc += f' 等 {int(m_more.group(1)) + 1} 段'
+        pos_txt = m_pos.group(1) if m_pos else ''
+        lim_txt = f'连续静止超 {m_lim.group(1)} 秒上限' if m_lim else '连续静止超限'
+        gap_txt = f'（已扣除 {m_gap.group(1)} 秒停录空档）' if m_gap else ''
+        detail = f'{pos_txt}{lim_txt}{gap_txt}'
+        out.append(_make_cause(item_level, '长时静止', topic=idle_topic, time_loc=time_loc, detail=detail))
+        return out
+
+    if 'NaN' in reason or 'Inf' in reason:
+        m_row = re.search(r'最早出现在(第\s*\d+\s*行)', reason)
+        time_loc = f'最早{m_row.group(1)}' if m_row else ''
+        detail = _clip(re.sub(r'，最早出现在第\s*\d+\s*行', '', _first_clause(reason)), 72)
+        out.append(_make_cause(item_level, '数值含 NaN/Inf', topic=topic, time_loc=time_loc, detail=detail))
+
+    if '超出 yaml 写的范围' in reason:
+        out.append(_make_cause(item_level, '数值超范围', topic=topic, time_loc='', detail=_clip(_first_clause(reason), 72)))
+
+    if '关节读数卡住' in reason:
+        m_s = re.search(
+            r'(第\s*[\d.]+\s*秒|\d{2}:\d{2}:\d{2}(?:\.\d+)?)\s*起\s*([\d.]+)\s*秒读数不变',
+            reason,
+        )
+        m_mv = re.search(r'最远\s*([\d.]+\s*cm)', reason)
+        time_loc = f'{m_s.group(1)}起，持续 {m_s.group(2)} 秒' if m_s else ''
+        detail = f'关节读数不变但末端在动（最远 {m_mv.group(1)}）' if m_mv else '关节读数不变但末端在动'
+        out.append(_make_cause(item_level, '关节读数卡住', topic=topic, time_loc=time_loc, detail=detail))
+
+    if '速度超过' in reason:
+        m_cnt = re.search(r'(\d+)\s*段速度超过\s*([^：]+)：', reason)
+        m_evt = re.search(
+            r'(第\s*\d+\s*关节)(?:\s*(第\s*[\d.]+\s*秒|\d{2}:\d{2}:\d{2}(?:\.\d+)?)\s*起\s*([\d.]+)\s*秒)?，峰值\s*([\d.]+)',
+            reason,
+        )
+        time_loc = ''
+        if m_evt and m_evt.group(2) and m_evt.group(3):
+            time_loc = f'{m_evt.group(2)}起，持续 {m_evt.group(3)} 秒'
+        if m_cnt and int(m_cnt.group(1)) > 1 and time_loc:
+            time_loc += f' 等 {m_cnt.group(1)} 段'
+        if m_evt:
+            lim = f'（上限 {m_cnt.group(2).strip()}）' if m_cnt else ''
+            detail = f'{m_evt.group(1)}峰值 {m_evt.group(4)} rad/s{lim}'
+            if m_cnt and int(m_cnt.group(1)) > 1 and not time_loc:
+                detail += f'，共 {m_cnt.group(1)} 段'
+        else:
+            detail = _clip(_first_clause(reason), 72)
+        out.append(_make_cause(item_level, '关节速度超限', topic=topic, time_loc=time_loc, detail=detail))
+
+    if '动过之后数值连续不变' in reason:
+        m_cnt = re.search(r'(\d+)\s*处“动过之后数值连续不变”', reason)
+        m_evt = re.search(
+            r'(第\s*\d+\s*(?:关节|分量))\s*(第\s*[\d.]+\s*秒|\d{2}:\d{2}:\d{2}(?:\.\d+)?)\s*起\s*([\d.]+)\s*毫秒(?:（(\d+\s*个样本)）)?',
+            reason,
+        )
+        if m_evt:
+            part, start_txt, dur_ms, samples = m_evt.group(1), m_evt.group(2), float(m_evt.group(3)), m_evt.group(4)
+            sep_s = ' ' if start_txt and start_txt[-1].isascii() else ''
+            time_loc = f'{start_txt}{sep_s}起，持续 {_fmt_ms_dur(dur_ms)}'
+            if m_cnt and int(m_cnt.group(1)) > 1:
+                time_loc += f' 等 {m_cnt.group(1)} 处'
+            samp_txt = f'（{samples}）' if samples else ''
+            detail = f'{part}连续不变{samp_txt}'
+        else:
+            ms_vals = [float(x) for x in re.findall(r'([\d.]+)\s*毫秒', reason)]
+            time_loc = f'最长 {_fmt_ms_dur(max(ms_vals))}' if ms_vals else ''
+            detail = _clip(_first_clause(reason), 72)
+        out.append(_make_cause(item_level, '疑似数值冻结', topic=topic, time_loc=time_loc, detail=detail))
+
+    if not out:
+        if '超出关节限位' in reason:
+            out.append(_make_cause(item_level, '关节超限位', topic=topic, detail=_clip(_first_clause(reason), 72)))
+        elif '末端位姿连续多帧读数完全不变' in reason:
+            out.append(_make_cause(item_level, '末端位姿冻结', topic=topic, detail=_clip(_first_clause(reason), 72)))
+        elif '相邻帧' in reason and '跳变' in reason:
+            m_cnt = re.search(r'超阈值\s*(\d+)\s*处', reason)
+            m_evt = re.search(
+                r'(第\s*\d+\s*关节)\s*(第\s*[\d.]+\s*秒|\d{2}:\d{2}:\d{2}(?:\.\d+)?|第\s*\d+\s*行)(?:（([^）]+)）)?',
+                reason,
+            )
+            if m_evt:
+                joint_txt, loc_txt, extra = m_evt.group(1), m_evt.group(2), m_evt.group(3) or ''
+                m_diff = re.search(r'跳变\s*([\d.]+\s*rad)', extra)
+                m_row = re.search(r'(第\s*\d+\s*行)', extra)
+                time_loc = f'{loc_txt}，{m_row.group(1)}' if (m_row and loc_txt != m_row.group(1)) else loc_txt
+                cnt = int(m_cnt.group(1)) if m_cnt else 1
+                if cnt > 1:
+                    time_loc += f' 等 {cnt} 处'
+                diff_part = f'相邻帧跳变 {m_diff.group(1)}' if m_diff else '相邻帧位置跳变超阈值'
+                detail = f'{joint_txt}{diff_part}' + (f'（共 {cnt} 处）' if cnt > 1 else '')
+                out.append(_make_cause(item_level, '关节数值跳变', topic=topic, time_loc=time_loc, detail=detail))
+            else:
+                out.append(_make_cause(item_level, '关节数值跳变', topic=topic, detail=_clip(_first_clause(reason), 72)))
+        else:
+            out.append(_make_cause(
+                item_level, f'{algo_name}{LEVEL[item_level][0]}',
+                topic=topic, time_loc=_extract_time_fallback(reason), detail=_clip(_first_clause(reason), 72),
+            ))
+    return out
+
+
+def _dedup_item_cause(target, item_level, reason):
+    """Parse one Dedup_Check item into a structured cause with topic + occurrence location."""
+    reason = clean_reason(reason or '')
+    topic = target if target and target != '本条' else ''
+    is_seq_only = ('序列号重复' in reason and '时间戳重复' not in reason)
+    cat = '序列号重复' if is_seq_only else '时间戳重复'
+
+    time_loc = ''
+    m_loc = re.search(r'主要出现在\s*([^。]+)', reason)
+    if m_loc:
+        loc_raw = m_loc.group(1).strip()
+        m_more = re.search(r'等\s*(\d+)\s*处$', loc_raw)
+        first_loc = loc_raw.split('、', 1)[0].strip()
+        first_loc = re.sub(r'\s*等\s*\d+\s*处$', '', first_loc)
+        # Turn '第 5.0 秒（第 250 条起，共 2 条）' into '第 5.0 秒，第 250 条起'
+        m_fl = re.match(r'(第\s*[\d.]+\s*秒)（(第\s*\d+\s*条起)(?:，共\s*\d+\s*条)?）', first_loc)
+        if m_fl:
+            time_loc = f'{m_fl.group(1)}，{m_fl.group(2)}'
+        else:
+            time_loc = _strip_inner_parens(first_loc)
+        if m_more:
+            time_loc += f' 等 {m_more.group(1)} 处'
+        elif '、' in loc_raw:
+            n_listed = len(loc_raw.split('、'))
+            time_loc += f' 等 {n_listed} 处'
+    else:
+        time_loc = _extract_time_fallback(reason)
+
+    m_cnt = re.search(r'发现\s*(\d+)\s*次时间戳重复（占\s*([^，）]+)', reason)
+    if m_cnt:
+        parts = [f'重复 {m_cnt.group(1)} 次（占 {m_cnt.group(2)}）']
+        m_adj = re.search(r'最长连续\s*(\d+)\s*条', reason)
+        if m_adj:
+            parts.append(f'相邻最长连 {m_adj.group(1)} 条')
+        m_nonadj = re.search(r'非相邻回跳/复用\s*(\d+)\s*次', reason)
+        if m_nonadj:
+            parts.append(f'非相邻复用 {m_nonadj.group(1)} 次')
+        detail = '，'.join(parts)
+    else:
+        detail = _clip(_first_clause(reason), 72)
+
+    return _make_cause(item_level, cat, topic=topic, time_loc=time_loc, detail=detail)
+
+
+def _dq_causes(algo, result, names):
+    """Extract a list of structured cause dicts for a non-PASS quality algorithm."""
     level = result['level']
     if level not in _PROBLEM_RANK:
-        return None
-    rank = _PROBLEM_RANK[level]
+        return []
     algo_name = names.get(algo, algo)
     note = short_note(result)
     found = [(w, v, r) for w, v, r in problems(result) if v in _PROBLEM_RANK]
     found.sort(key=lambda item: _PROBLEM_RANK[item[1]])
 
     if level == 'failed':
-        return rank, f'{algo_name}未跑完', f'{algo_name}未跑完'
+        detail = _clip(_first_clause(found[0][2]), 72) if found and found[0][2] else '执行未完成，见下方日志'
+        topic = found[0][0] if found and found[0][0] and found[0][0] != '本条' else ''
+        return [_make_cause(level, f'{algo_name}未跑完', topic=topic, detail=detail)]
 
     if algo == 'Structure_Check':
-        if note:
-            first = _first_clause(note)
-            cat = '数据太短' if first.startswith('数据太短') else _clip(first, 28)
-            return rank, _clip(note, 52), cat
-        if found:
-            first = _first_clause(found[0][2])
-            cat = '数据太短' if first.startswith('数据太短') else _clip(first, 28)
-            return rank, _clip(first, 52), cat
+        reason = clean_reason(found[0][2]) if found else (note or '')
+        first = _first_clause(reason)
+        if '数据太短' in reason:
+            m_s = re.search(r'只有\s*([\d.]+)\s*秒', reason)
+            m_min = re.search(r'至少\s*([\d.]+)\s*秒', reason)
+            time_loc = f'总长 {m_s.group(1)} 秒' if m_s else ''
+            detail = f'低于机型要求（至少 {m_min.group(1)} 秒）' if m_min else _clip(first, 64)
+            return [_make_cause(level, '数据太短', topic='整条数据', time_loc=time_loc, detail=detail)]
+        m_cam = re.search(r'缺少必需相机：([^；。]+)', reason)
+        if m_cam:
+            tag = _clip(_first_clause(note), 28) if note else '缺少必需相机'
+            return [_make_cause(level, '缺少必需相机', topic=_clip(m_cam.group(1), 64), detail='必需相机缺失', tag=tag)]
+        m_top = re.search(r'缺少必需通道：([^；。]+)', reason)
+        if m_top:
+            tag = _clip(_first_clause(note), 28) if note else '缺少必需通道'
+            return [_make_cause(level, '缺少必需通道', topic=_clip(m_top.group(1), 64), detail='必需通道缺失', tag=tag)]
+        cat = _clip(_first_clause(note or first), 28) or f'{algo_name}{LEVEL[level][0]}'
+        return [_make_cause(level, cat, detail=_clip(first or note, 72), tag=cat)]
 
-    if algo == 'Root_Cause':
-        if note and '周期性丢帧' in note:
-            return rank, _clip(note, 56), '周期性丢帧'
-        if note and '断流超' in note:
-            return rank, _clip(f'{algo_name}：{note}', 60), '通道断流超限'
-        if note and '单路中断' in note:
-            return rank, _clip(note, 56), '单路数据中断'
-        if found:
-            first = _first_clause(found[0][2])
-            if '周期性丢帧' in first or '周期性间隔' in first:
-                return rank, _clip(first, 56), '周期性丢帧'
-            if '断流超' in first:
-                return rank, _clip(first, 60), '通道断流超限'
-            if '只有一路中断' in first or '单路中断' in first:
-                return rank, _clip(first, 56), '单路数据中断'
-            if '跨通道' in first or '多路' in first:
-                m_gap = re.search(
-                    r'(?:跨通道长间隔|多路[^（(：:]*长间隔)[^0-9]*?(\d+)\s*次[^最大]*?最大\s*([\d.]+\s*(?:ms|秒))',
-                    first,
-                )
-                if m_gap:
-                    dur_txt = m_gap.group(2).strip()
-                    if dur_txt.endswith('ms') and not dur_txt.endswith(' ms'):
-                        dur_txt = dur_txt[:-2].strip() + ' ms'
-                    m_inv = re.search(r'涉及\s*([^），；;。]+(?:（[^）]*）)?)', first)
-                    inv_txt = f'，涉及 {m_inv.group(1).strip()}' if m_inv else ''
-                    return rank, _clip(f'跨通道长间隔（{m_gap.group(1)} 次，最大 {dur_txt}{inv_txt}）', 60), '跨通道长间隔'
-                return rank, _clip(first, 56), '跨通道长间隔'
-            return rank, _clip(first, 56), f'{algo_name}{LEVEL[level][0]}'
+    if algo == 'Root_Cause' and (found or note):
+        reason = clean_reason(found[0][2]) if found else (note or '')
+        if '周期性丢帧' in reason or '周期性间隔' in reason or (note and '周期性丢帧' in note):
+            m_ch = re.search(
+                r'周期性丢帧(?:（[^）]*）)?[：:]\s*([^：；。]+?)[：:]\s*未解释\s*([\d/]+)\s*次，中位间隔\s*([\d.]+\s*ms)，最大间隔\s*([\d.]+\s*ms)',
+                reason,
+            )
+            m_n = re.search(r'周期性丢帧（共\s*(\d+)\s*路', reason)
+            if m_ch:
+                ch = m_ch.group(1).strip()
+                if m_n and int(m_n.group(1)) > 1:
+                    ch = f'{ch} 等 {m_n.group(1)} 路'
+                return [_make_cause(
+                    level, '周期性丢帧', topic=ch,
+                    time_loc=f'周期性出现，最大间隔 {m_ch.group(4)}',
+                    detail=f'未解释 {m_ch.group(2)} 次，中位间隔 {m_ch.group(3)}',
+                )]
+            return [_make_cause(level, '周期性丢帧', detail=_clip(note or _first_clause(reason), 72))]
+        if '断流超' in reason or '超过 3 秒上限' in reason or (note and '断流超' in note):
+            m_span = re.search(r'发生于：([^；。]+)', reason)
+            time_loc = _strip_inner_parens(m_span.group(1).split('、', 1)[0]) if m_span else _extract_time_fallback(reason)
+            m_all = re.search(r'(全部\s*\d+\s*路同时中断(?:，最长为\s*\S+\s*[\d.]+\s*秒)?)', reason)
+            topics = re.findall(r'(?<![A-Za-z0-9_])/[A-Za-z][A-Za-z0-9_./-]*', reason)
+            if m_all and topics:
+                n_all = re.search(r'全部\s*(\d+)\s*路', m_all.group(1))
+                topic = f'{topics[0]} 等全部 {n_all.group(1)} 路' if n_all else topics[0]
+            elif topics:
+                uniq = list(dict.fromkeys(topics))
+                topic = f'{uniq[0]} 等 {len(uniq)} 路' if len(uniq) > 1 else uniq[0]
+            else:
+                topic = '多路通道'
+            detail = _clip(note or _first_clause(reason), 72)
+            return [_make_cause(level, '通道断流超限', topic=topic, time_loc=time_loc, detail=detail)]
+        if '单路中断' in reason or '单路断档' in reason or '只有一路中断' in reason or (note and '单路中断' in note):
+            m_one = re.search(
+                r'(/\S+|[^\s：；，]+)\s+(第\s*[\d.]+–[\d.]+\s*秒)（断\s*([^，）]+)(?:，共\s*(\d+)\s*处)?）',
+                reason,
+            )
+            m_n = re.search(r'共\s*(\d+)\s*路', reason)
+            if m_one:
+                ch = m_one.group(1)
+                if m_n and int(m_n.group(1)) > 1:
+                    ch = f'{ch} 等 {m_n.group(1)} 路'
+                time_loc = f'{m_one.group(2)}，断 {m_one.group(3)}'
+                cnt_txt = f'，共 {m_one.group(4)} 处' if m_one.group(4) else ''
+                return [_make_cause(level, '单路数据中断', topic=ch, time_loc=time_loc, detail=f'其余通道未同时中断{cnt_txt}')]
+            return [_make_cause(level, '单路数据中断', time_loc=_extract_time_fallback(reason), detail=_clip(note or _first_clause(reason), 72))]
+        if '跨通道' in reason or '多路' in reason:
+            m_gap = re.search(
+                r'(?:跨通道长间隔|多路[^（(：:]*长间隔)[^0-9]*?(\d+)\s*次[^最大]*?最大\s*([\d.]+\s*(?:ms|秒))',
+                reason,
+            )
+            m_inv = re.search(r'涉及\s*([^），；;。]+(?:（[^）]*）)?)', reason)
+            if m_inv:
+                inv_raw = m_inv.group(1).strip().rstrip('）')
+                inv_topics = list(dict.fromkeys(re.findall(r'(?<![A-Za-z0-9_])/[A-Za-z][A-Za-z0-9_./-]*', inv_raw)))
+                m_cnt_ch = re.match(r'(\d+(?:/\d+)?\s*路)', inv_raw)
+                if inv_topics and m_cnt_ch:
+                    topic = f'{inv_topics[0]} 等 {m_cnt_ch.group(1)}'
+                elif inv_topics:
+                    topic = f'{inv_topics[0]} 等 {len(inv_topics)} 路' if len(inv_topics) > 1 else inv_topics[0]
+                else:
+                    topic = inv_raw
+            else:
+                topic = '多路同步'
+            m_span = re.search(r'(?:最长\s*\d+\s*处|发生于)：([^；。]+)', reason)
+            if m_span:
+                first_span = _strip_inner_parens(m_span.group(1).split('、', 1)[0])
+                time_loc = first_span
+            else:
+                time_loc = _extract_time_fallback(reason)
+            if m_gap:
+                dur_txt = m_gap.group(2).strip()
+                if dur_txt.endswith('ms') and not dur_txt.endswith(' ms'):
+                    dur_txt = dur_txt[:-2].strip() + ' ms'
+                detail = f'共 {m_gap.group(1)} 次，最大 {dur_txt}'
+                if '非良性' in reason or '区间之外' in reason:
+                    detail += '（非良性停顿，疑似卡顿/丢帧）'
+                return [_make_cause(level, '跨通道长间隔', topic=topic, time_loc=time_loc, detail=detail)]
+            return [_make_cause(level, '跨通道长间隔', topic=topic, time_loc=time_loc, detail=_clip(_first_clause(reason), 72))]
 
     if algo == 'Check_Timestamp' and found:
         reason = clean_reason(found[0][2])
         if '子任务切换跳帧' in reason:
-            return rank, _clip(_first_clause(reason), 56), '子任务切换跳帧'
+            m_j = re.search(r'(第\s*[\d.]+\s*秒)处相机空档（([\d.]+)\s*毫秒）(.+?)(?:；|。|$)', reason)
+            m_n = re.search(r'共\s*(\d+)\s*处', reason)
+            n_jumps = int(m_n.group(1)) if m_n else len(re.findall(r'相机空档（', reason))
+            if m_j:
+                t_txt, gap_ms, body = m_j.group(1), float(m_j.group(2)), m_j.group(3)
+                time_loc = f'{t_txt}处，空档 {_fmt_ms_dur(gap_ms)}'
+                if n_jumps > 1:
+                    time_loc += f' 等 {n_jumps} 处'
+                m_cam = re.search(r'（(/[^，）]+)，([^）]+)）', body)
+                if m_cam:
+                    topic = m_cam.group(1)
+                    detail = f'空档前后画面显著变化（{m_cam.group(2)}）'
+                else:
+                    m_side = re.search(r'([左右]臂|\S+)末端位移\s*([\d.]+\s*厘米)', body)
+                    topic = m_side.group(1) if m_side else '相机/机械臂'
+                    detail = f'空档期间末端位移 {m_side.group(2)}' if m_side else _clip(body, 64)
+                return [_make_cause(level, '子任务切换跳帧', topic=topic, time_loc=time_loc, detail=detail)]
+            return [_make_cause(level, '子任务切换跳帧', time_loc=_extract_time_fallback(reason), detail=_clip(_first_clause(reason), 72))]
         if '断流超' in reason or (note and '断流超' in note):
-            if note and '断流超' in note:
-                return rank, _clip(f'{algo_name}：{note}', 60), '通道断流超限'
-            return rank, _clip(f'{algo_name}：{_first_clause(reason)}', 60), '通道断流超限'
+            m_t = re.search(r'(第\s*[\d.]+\s*秒)处', reason)
+            m_d = re.search(r'中断\s*([\d.]+)\s*秒', reason)
+            time_loc = ''
+            if m_t and m_d:
+                time_loc = f'{m_t.group(1)}起，中断 {m_d.group(1)} 秒'
+            elif m_t:
+                time_loc = f'{m_t.group(1)}处'
+            topics = list(dict.fromkeys(re.findall(r'(?<![A-Za-z0-9_])/[A-Za-z][A-Za-z0-9_./-]*', reason)))
+            m_all = re.search(r'全部\s*(\d+)\s*路', reason)
+            if m_all and topics:
+                topic = f'{topics[0]} 等全部 {m_all.group(1)} 路'
+            elif m_all:
+                topic = m_all.group(0)
+            elif topics:
+                topic = f'{topics[0]} 等 {len(topics)} 路' if len(topics) > 1 else topics[0]
+            else:
+                topic = '多路通道'
+            detail = _clip(note or _first_clause(reason), 72)
+            return [_make_cause(level, '通道断流超限', topic=topic, time_loc=time_loc, detail=detail)]
+        if '画面跳帧未完成检查' in reason:
+            m_u = re.search(r'画面跳帧未完成检查（([^：]+)：([^）]+)）', reason)
+            topic = m_u.group(1) if m_u else ''
+            detail = m_u.group(2) if m_u else _clip(_first_clause(reason), 72)
+            return [_make_cause(level, '画面跳帧未查', topic=topic, detail=detail)]
         if '画面和动作配不上' in reason:
-            return rank, _clip(_first_clause(reason), 56), '画面动作时间不重合'
+            return [_make_cause(level, '画面动作时间不重合', topic='跨模态时间轴', time_loc='全程', detail=_clip(_first_clause(reason), 72))]
         m_mean = re.search(r'(\d+)\s*路平均\s*([\d.]+)\s*分', reason)
         if m_mean:
             n_ch, avg = m_mean.group(1), m_mean.group(2)
             m_worst = re.search(
-                r'分数最低的：([^（：:\s]+?)(?:（[^）]*）)?(?:是对照相机|和[^，：:\s]+对比)[^：:。]*?(\d+)\s*分',
+                r'分数最低的：([^（：:\s]+?)(?:（([^）]*)）)?\s*(?:是对照相机|和\s*[^，：:\s]+\s*对比)[^：:。]*?(\d+)\s*分[：:]([^。]+)',
                 reason,
             )
             if m_worst:
-                w_name, w_score = m_worst.group(1), m_worst.group(2)
-                sep = ' ' if w_name and w_name[-1].isascii() else ''
-                text = f'{algo_name} {avg} 分（{n_ch} 路平均，{w_name}{sep}最差 {w_score} 分）'
+                w_name, w_topic, w_score, w_body = m_worst.group(1), m_worst.group(2), m_worst.group(3), m_worst.group(4)
+                topic = w_topic if (w_topic and w_topic.startswith('/')) else w_name
+                cues = []
+                m_maxg = re.search(r'最长一次隔了\s*([\d.]+)\s*毫秒', w_body)
+                if m_maxg:
+                    cues.append(f'最长间隔 {_fmt_ms_dur(float(m_maxg.group(1)))}')
+                m_p99 = re.search(r'最差的 1% (?:帧|画面)[^0-9]*?差\s*([\d.]+)\s*毫秒', w_body)
+                if m_p99:
+                    cues.append(f'P99 误差 {_fmt_ms_dur(float(m_p99.group(1)))}')
+                m_cov = re.search(r'只有\s*([\d.]+%)\s*的帧找到了', w_body)
+                if m_cov:
+                    cues.append(f'覆盖率 {m_cov.group(1)}')
+                m_iou = re.search(r'录制时间段只重合\s*([\d.]+%)', w_body)
+                if m_iou:
+                    cues.append(f'时段重合 {m_iou.group(1)}')
+                elif '录制时间段完全不重合' in w_body:
+                    cues.append('时段完全不重合')
+                cue_txt = f'（{"，".join(cues[:2])}）' if cues else ''
+                detail = f'{n_ch} 路平均 {avg} 分，最差 {w_score} 分{cue_txt}'
             else:
-                text = f'{algo_name} {avg} 分（{n_ch} 路平均）'
-            return rank, _clip(text, 56), f'{algo_name}{LEVEL[level][0]}'
+                topic = f'共 {n_ch} 路'
+                detail = f'{n_ch} 路平均 {avg} 分'
+            return [_make_cause(level, f'{algo_name}{LEVEL[level][0]}', topic=topic, time_loc='全程', detail=detail)]
         m_shared = re.search(r'只查有没有跳帧：(.+?)(?:。|$)', reason)
         if m_shared:
-            return rank, f'{algo_name}：{_clip(m_shared.group(1), 44)}', '画面动作跳帧'
+            m_g = re.search(r'(第\s*[\d.]+\s*秒)（空\s*([\d.]+)\s*秒）', m_shared.group(1))
+            time_loc = f'{m_g.group(1)}处，空档 {m_g.group(2)} 秒' if m_g else ''
+            return [_make_cause(level, '画面动作跳帧', topic='共用时间轴', time_loc=time_loc, detail=_clip(m_shared.group(1), 64))]
 
     if algo == 'Numeric_Check' and found:
-        target, worst_level, reason = found[0]
-        clean_t = re.sub(r'\s+[a-z_]+$', '', target or '').strip() or target
-        more = f'等 {len(found)} 项' if len(found) > 1 else ''
-        prefix = f'{clean_t}{more}' if clean_t and clean_t != '本条' else algo_name
-        if '全臂长时静止' in reason or '长时静止' in reason:
-            sec_vals = [float(x) for x in re.findall(r'连续静止\s*([\d.]+)\s*秒', reason)]
-            dur = f'（最长 {max(sec_vals):.1f} 秒）' if sec_vals else ''
-            return rank, f'{prefix}{dur}', '长时静止'
-        if '动过之后数值连续不变' in reason:
-            ms_vals = [float(x) for x in re.findall(r'([\d.]+)\s*毫秒', reason)]
-            dur = f'（最长 {max(ms_vals) / 1000:.1f} 秒）' if ms_vals else ''
-            return rank, f'{prefix}疑似数值冻结{dur}', '疑似数值冻结'
-        if '关节读数卡住' in reason:
-            return rank, f'{prefix}关节读数卡住（末端在动）', '关节读数卡住'
-        if '速度超过' in reason:
-            return rank, f'{prefix}速度超限', '关节速度超限'
-        if '超出 yaml 写的范围' in reason:
-            return rank, f'{prefix}数值超范围', '数值超范围'
+        causes = []
+        for target, worst_level, reason in found:
+            causes.extend(_numeric_item_causes(target, worst_level, reason, algo_name))
+        return causes
+
+    if algo == 'Dedup_Check':
+        if found:
+            return [_dedup_item_cause(target, worst_level, reason) for target, worst_level, reason in found]
+        if note:
+            return [_make_cause(level, '时间戳重复', detail=_clip(note, 72))]
+
+    if algo == 'Video_Integrity' and found:
+        causes = []
+        for target, worst_level, reason in found:
+            reason = clean_reason(reason)
+            topic = target if target and target != '本条' else ''
+            cat = '镜头污渍' if '镜头污渍' in reason else '画面冻结' if '画面冻结' in reason else '画面质量异常'
+            m_loc = re.search(r'（出现在\s*([^）]+)）', reason)
+            time_loc = _strip_inner_parens(m_loc.group(1)) if m_loc else '全程抽检'
+            detail = _clip(re.sub(r'（出现在\s*[^）]+）', '', _first_clause(reason)), 72)
+            causes.append(_make_cause(worst_level, cat, topic=topic, time_loc=time_loc, detail=detail))
+        return causes
+
+    if algo == 'Action_Smoothness' and found:
+        causes = []
+        for target, worst_level, reason in found:
+            reason = clean_reason(reason)
+            topic = target if target and target != '本条' else ''
+            m_frz = re.search(r'(第\s*[\d.]+\s*秒)起位置读数完全不变\s*([\d.]+)\s*秒', reason)
+            if m_frz:
+                causes.append(_make_cause(
+                    worst_level, '末端位姿冻结', topic=topic,
+                    time_loc=f'{m_frz.group(1)}起，持续 {m_frz.group(2)} 秒',
+                    detail='运动中末端位置读数突然不变',
+                ))
+                continue
+            m_w = re.search(r'最抖在(第\s*[\d.]+\s*秒附近)', reason)
+            m_still = re.search(r'停住时（([\d.]+\s*秒)）', reason)
+            time_loc = m_w.group(1) if m_w else (f'停住共 {m_still.group(1)}' if m_still else '')
+            m_acc = re.search(r'抖动加速度\s*([\d.]+\s*米/秒²（复核线\s*[^）]+）)', reason)
+            detail = f'停住时抖动加速度 {m_acc.group(1)}' if m_acc else _clip(_first_clause(reason), 72)
+            causes.append(_make_cause(worst_level, '动作抖动', topic=topic, time_loc=time_loc, detail=detail))
+        return causes
+
+    if algo == 'Reset_Detection' and found:
+        causes = []
+        for target, worst_level, reason in found:
+            reason = clean_reason(reason)
+            m_side = re.match(r'([左右]臂|/\S+)(开头|结尾)', reason)
+            topic = m_side.group(1) if m_side else (target if target and target != '本条' else '')
+            pos = m_side.group(2) if m_side else ''
+            m_t = re.search(r'(第\s*[\d.]+\s*秒)', reason)
+            time_loc = f'{pos}，{m_t.group(1)}' if (pos and m_t) else (pos or (m_t.group(1) if m_t else ''))
+            causes.append(_make_cause(worst_level, '首尾未复位', topic=topic, time_loc=time_loc, detail=_clip(_first_clause(reason), 72)))
+        return causes
 
     if algo == 'Sync_Check':
-        if note and '时钟差' in note:
+        reason = clean_reason(found[0][2]) if found else (note or '')
+        topics = list(dict.fromkeys(re.findall(r'(?<![A-Za-z0-9_])/[A-Za-z][A-Za-z0-9_./-]*', reason or note or '')))
+        topic = (f'{topics[0]} 等 {len(topics)} 路' if len(topics) > 1 else topics[0]) if topics else '多路时钟'
+        if (note and '时钟差' in note) or '时钟差' in reason:
             cat = '设备时钟未对准（可救）' if level == 'SALVAGE' else '设备时钟未对准'
-            return rank, _clip(note, 52), cat
-        if found:
-            first = _first_clause(found[0][2])
-            return rank, _clip(first, 52), '设备时钟未对准' if '时钟' in first else f'{algo_name}{LEVEL[level][0]}'
+            return [_make_cause(level, cat, topic=topic, time_loc='全程偏移', detail=_clip(note or _first_clause(reason), 72))]
+        if (note and '时钟漂移' in note) or '时钟漂移' in reason:
+            return [_make_cause(level, '时钟漂移', topic=topic, time_loc='录制中途', detail=_clip(note or _first_clause(reason), 72))]
+        if (note and '共同时段' in note) or '晚开始' in reason or '早结束' in reason:
+            return [_make_cause(level, '采集时段未对齐', topic=topic, time_loc='起止时段', detail=_clip(note or _first_clause(reason), 72))]
+        return [_make_cause(level, f'{algo_name}{LEVEL[level][0]}', topic=topic, detail=_clip(_first_clause(reason) or note, 72))]
 
     if found:
-        target, worst_level, reason = found[0]
-        first = _first_clause(reason)
-        sep = ' ' if target and target[-1].isascii() and target[-1].isalnum() else ''
-        more = f'{sep}等 {len(found)} 项' if len(found) > 1 else ''
-        if target and target != '本条':
-            detail = _clip(first, 32)
-            text = f'{algo_name}（{target}{more}）：{detail}' if detail else f'{algo_name}（{target}{more}）{LEVEL[worst_level][0]}'
-        else:
-            detail = _clip(first, 40)
-            text = f'{algo_name}：{detail}' if detail else f'{algo_name}{LEVEL[worst_level][0]}'
-        return rank, text, f'{algo_name}{LEVEL[level][0]}'
+        causes = []
+        for target, worst_level, reason in found:
+            reason = clean_reason(reason)
+            topic = target if target and target != '本条' else ''
+            causes.append(_make_cause(
+                worst_level, f'{algo_name}{LEVEL[worst_level][0]}',
+                topic=topic, time_loc=_extract_time_fallback(reason), detail=_clip(_first_clause(reason), 72),
+            ))
+        return causes
 
     if note:
-        return rank, f'{algo_name}：{_clip(note, 38)}', f'{algo_name}{LEVEL[level][0]}'
-    return rank, f'{algo_name}{LEVEL[level][0]}', f'{algo_name}{LEVEL[level][0]}'
+        return [_make_cause(level, f'{algo_name}{LEVEL[level][0]}', detail=_clip(note, 72))]
+    return [_make_cause(level, f'{algo_name}{LEVEL[level][0]}')]
+
+
+def _dq_cause(algo, result, names):
+    """Return the highest-priority (severity_rank, unified_text, category_label) for a quality algorithm."""
+    causes = _dq_causes(algo, result, names)
+    if not causes:
+        return None
+    top = min(causes, key=lambda c: c['rank'])
+    return top['rank'], top['text'], top['category']
+
+
+def _tv_cause(valgo, vinfo, names):
+    """Convert one non-PASS task_value summary entry into a structured cause dict."""
+    vlevel = _TV_LEVEL.get(vinfo.get('decision'), 'failed')
+    if vlevel not in _PROBLEM_RANK:
+        return None
+    vname = names.get(valgo, valgo)
+    raw_reason = clean_reason(vinfo.get('reason') or '')
+    first = _first_clause(raw_reason)
+    if vlevel == 'failed':
+        return _make_cause(vlevel, f'{vname}未跑完', detail=_clip(first or '执行未完成，见下方详情', 72))
+    if valgo == 'Initial_Placement_Assessment':
+        if '目标不唯一' in first:
+            cat = f'{vname}：目标不唯一'
+            detail = re.sub(r'^目标不唯一[：:]\s*', '', first)
+        elif '位置和 SOP 不符' in first:
+            cat = f'{vname}：位置不符'
+            detail = re.sub(r'^位置和 SOP 不符[：:]\s*', '', first)
+        elif '没找到' in first:
+            cat = f'{vname}：物体未检出'
+            detail = first
+        else:
+            cat = f'{vname}{LEVEL[vlevel][0]}'
+            detail = first
+        return _make_cause(
+            vlevel, cat, topic='头部相机首帧', time_loc='首帧，第 0.0 秒',
+            detail=_clip(detail or first, 72),
+        )
+    if valgo == 'Hand_Intervention':
+        spans = re.findall(r'([\d.]+)-([\d.]+)s', raw_reason)
+        if spans:
+            time_loc = f'第 {spans[0][0]}–{spans[0][1]} 秒'
+            if len(spans) > 1:
+                time_loc += f' 等 {len(spans)} 处'
+            detail = re.sub(r'^[\d.]+-[\d.]+s\s*', '', first)
+        else:
+            time_loc = _extract_time_fallback(raw_reason)
+            detail = first
+        cat = '人手介入' if vlevel == 'EXCLUDE' else ('疑似人手入镜' if '人手' in raw_reason else f'{vname}{LEVEL[vlevel][0]}')
+        return _make_cause(vlevel, cat, topic='多视角相机', time_loc=time_loc, detail=_clip(detail or first, 72))
+    return _make_cause(
+        vlevel, f'{vname}{LEVEL[vlevel][0]}',
+        time_loc=_extract_time_fallback(raw_reason), detail=_clip(first, 72),
+    )
 
 
 def _episode_causes(bag, algos, value_algos, names):
-    """Collect sorted [(rank, short_text, category)] across data_quality and task_value."""
+    """Collect sorted structured cause dicts across data_quality and task_value."""
     causes = []
     for algo in algos:
         res = bag['algos'].get(algo)
         if res is not None:
-            entry = _dq_cause(algo, res, names)
-            if entry is not None:
-                causes.append(entry)
+            causes.extend(_dq_causes(algo, res, names))
     tv_map = bag.get('task_value') or {}
     for valgo in value_algos:
         vinfo = tv_map.get(valgo)
         if not vinfo:
             continue
-        vlevel = _TV_LEVEL.get(vinfo.get('decision'), 'failed')
-        if vlevel not in _PROBLEM_RANK:
-            continue
-        vname = names.get(valgo, valgo)
-        vreason = _first_clause(vinfo.get('reason') or '')
-        if vlevel == 'failed':
-            text = f'{vname}未跑完'
-            cat = f'{vname}未跑完'
-        else:
-            text = f'{vname}：{_clip(vreason, 52)}' if vreason else f'{vname}{LEVEL[vlevel][0]}'
-            cat = f'{vname}{LEVEL[vlevel][0]}'
-        causes.append((_PROBLEM_RANK[vlevel], text, cat))
-    causes.sort(key=lambda c: c[0])
+        entry = _tv_cause(valgo, vinfo, names)
+        if entry is not None:
+            causes.append(entry)
+    causes.sort(key=lambda c: c['rank'])
     return causes
 
 
 def _episode_one_liner(bag, causes):
-    """Short plain-language reason for one episode, focusing on the deciding issues."""
+    """Short unified-format reason for one episode, focusing on the deciding issues."""
     dec = bag['decision']
     if dec == 'keep':
         return '各项检查通过，可直接使用'
@@ -343,24 +779,67 @@ def _episode_one_liner(bag, causes):
         return '运行失败，请展开下方详情查看日志'
     if not causes:
         return DECISION.get(dec, ('', '', '见下方详情'))[2]
-    primary_rank = causes[0][0]
-    primary = [c for c in causes if c[0] == primary_rank]
+    primary_rank = causes[0]['rank']
+    primary = [c for c in causes if c['rank'] == primary_rank]
     shown = primary[:2] if len(primary) >= 2 else causes[:2]
-    text = '；'.join(c[1] for c in shown)
+    text = '；'.join(c['text'] for c in shown)
     if len(causes) > len(shown):
         text += f'（等共 {len(causes)} 项）'
     return text
 
 
 def _episode_brief_html(bag, causes):
-    """Render concise vertical numbered list when an episode has >=2 issues, plain text otherwise."""
+    """Render unified-format vertical list when an episode has >=2 issues, single unified line otherwise."""
     dec = bag['decision']
     if dec in ('keep', 'failed') or len(causes) <= 1:
         return esc(_episode_one_liner(bag, causes))
-    shown = causes[:3]
-    items_html = ''.join(f'<li>{esc(c[1])}</li>' for c in shown)
+    shown = causes[:4]
+    items_html = ''.join(f'<li>{esc(c["text"])}</li>' for c in shown)
     more = f'<div class="muted">其余 {len(causes) - len(shown)} 项见下方详情</div>' if len(causes) > len(shown) else ''
     return f'<ol class="cause-list">{items_html}</ol>{more}'
+
+
+def _format_topic_cell(topic):
+    """Wrap ROS-like topic/channel paths in <code> while keeping Chinese labels and fractions plain."""
+    if not topic or topic == '—':
+        return '<span class="muted">—</span>'
+    parts = re.split(r'((?<![A-Za-z0-9_])/[A-Za-z][A-Za-z0-9_./-]*)', topic)
+    if len(parts) == 1:
+        return esc(topic)
+    rendered = []
+    for p in parts:
+        if not p:
+            continue
+        rendered.append(f'<code>{esc(p)}</code>' if p.startswith('/') else esc(p))
+    return ''.join(rendered)
+
+
+def _render_summary_table(causes, *, limit=8):
+    """Structured localization table for single-episode Summary card."""
+    shown = causes[:limit]
+    rows_html = []
+    for c in shown:
+        topic_html = _format_topic_cell(c['topic'])
+        time_html = esc(c['time']) if c['time'] else '<span class="muted">—</span>'
+        detail_html = esc(c['detail']) if c['detail'] else '<span class="muted">—</span>'
+        rows_html.append(
+            '<tr>'
+            f'<td class="lvl-cell">{chip(c["level"])}</td>'
+            f'<td class="cat-cell">{esc(c["category"])}</td>'
+            f'<td class="topic-cell">{topic_html}</td>'
+            f'<td class="time-cell">{time_html}</td>'
+            f'<td class="detail-cell">{detail_html}</td>'
+            '</tr>'
+        )
+    more = (
+        f'<p class="muted" style="margin:6px 0 0">其余 {len(causes) - len(shown)} 项见下方逐条详情</p>'
+        if len(causes) > len(shown) else ''
+    )
+    return (
+        '<div class="summary-table-wrap"><table class="summary-table">'
+        '<thead><tr><th>级别</th><th>问题分类</th><th>涉及通道 / Topic</th><th>时间位置</th><th>问题详情</th></tr></thead>'
+        f'<tbody>{"".join(rows_html)}</tbody></table></div>{more}'
+    )
 
 
 def _build_summary_html(bags, decisions, episode_causes, has_value):
@@ -372,18 +851,15 @@ def _build_summary_html(bags, decisions, episode_causes, has_value):
         word, tone, _ = DECISION.get(dec, (str(dec), 'na', ''))
         causes = episode_causes[0]
         one_liner = _episode_one_liner(b, causes)
-        bullets = ''
-        if dec not in ('keep', 'failed') and len(causes) >= 2:
+        table_html = ''
+        if dec not in ('keep', 'failed') and causes:
             lead = {
                 'exclude': f'这条数据建议排除，共发现 {len(causes)} 项问题：',
                 'salvage': f'这条数据可修复后使用，共发现 {len(causes)} 项问题：',
                 'review': f'这条数据需要人工复核，共发现 {len(causes)} 项问题：',
                 'unassessed': f'这条数据尚未完整评估，共发现 {len(causes)} 项问题：',
             }.get(dec, f'{word}，共发现 {len(causes)} 项问题：')
-            shown = causes[:6]
-            items_html = ''.join(f'<li>{esc(c[1])}</li>' for c in shown)
-            more = f'<p class="muted" style="margin:4px 0 0">其余 {len(causes) - len(shown)} 项见下方详情</p>' if len(causes) > len(shown) else ''
-            bullets = f'<ol class="summary-points">{items_html}</ol>{more}'
+            table_html = _render_summary_table(causes)
         else:
             lead = {
                 'keep': '这条数据通过全部检查，可以直接使用。',
@@ -406,7 +882,7 @@ def _build_summary_html(bags, decisions, episode_causes, has_value):
             f'<div class="summary-head"><span class="chip {tone}">{esc(word)}</span>'
             f'<span class="summary-ep">{esc(b["name"])}</span></div>'
             f'<p class="summary-lead">{esc(lead)}</p>'
-            f'{layers}{bullets}'
+            f'{layers}{table_html}'
             '</section>'
         )
 
@@ -425,8 +901,8 @@ def _build_summary_html(bags, decisions, episode_causes, has_value):
     for b, causes in zip(bags, episode_causes):
         if b['decision'] == 'keep':
             continue
-        primary_rank = causes[0][0] if causes else None
-        ep_cats = {c[2] for c in causes if c[0] == primary_rank} if primary_rank is not None else set()
+        primary_rank = causes[0]['rank'] if causes else None
+        ep_cats = {c['tag'] for c in causes if c['rank'] == primary_rank} if primary_rank is not None else set()
         for cat in ep_cats:
             cat_counts[cat] += 1
     top_issues_html = ''
@@ -538,8 +1014,7 @@ def page(bags, info, *, algorithm_ids=None, title='批量质检报告', extra_na
                 note = vreason or (vverdict if vlevel != 'PASS' else '')
                 v_tds.append(f'<td title="{esc(vreason or vverdict)}">{chip(vlevel)}<small>{esc(note)}</small></td>')
                 v_lines.append(
-                    f'<tr><td>{esc(names.get(valgo, valgo))}</td><td>{chip(vlevel)} '
-                    f'<span class="muted">{esc(vverdict)}</span>'
+                    f'<tr><td>{esc(names.get(valgo, valgo))}</td><td>{chip(vlevel)}'
                     + (f'<ul><li>{esc(vreason)}</li></ul>' if vreason else '') + '</td></tr>'
                 )
             value_rows.append(f'<tr><th>{name}</th>' + ''.join(v_tds) + '</tr>')
@@ -567,7 +1042,13 @@ def page(bags, info, *, algorithm_ids=None, title='批量质检报告', extra_na
         if without_verdict:
             summary_parts.append(f'{without_verdict} 条原因见详情')
         summary = '，'.join(summary_parts) or '没有排除、可救或复核项'
-        body = ''.join(f'<li><a href="#bag{i}">{esc(b["name"])}</a> {chip(c["level"])} <span class="muted">{esc(short_note(c))}</span><ul>'
+        def _section_note(res):
+            txt = short_note(res)
+            if not txt or re.fullmatch(r'\d+\s*项：.*', txt):
+                return ''
+            return f' <span class="muted">{esc(txt)}</span>'
+
+        body = ''.join(f'<li><a href="#bag{i}">{esc(b["name"])}</a> {chip(c["level"])}{_section_note(c)}<ul>'
                        + ''.join(f'<li><b>{esc(w)}</b> {esc(r)}</li>' for w, v, r in problems(c) if v in PROBLEM) + '</ul></li>'
                        for i, b, c in found)
         has_review = any(
@@ -598,7 +1079,7 @@ def page(bags, info, *, algorithm_ids=None, title='批量质检报告', extra_na
         brief_layer_head = '<th>数据质量层</th><th>任务价值层</th>' if has_value else ''
         brief_section = (
             '<h2>逐条结论清单 <span class="muted">按严重度排序，点击数据名跳转下方完整详情</span></h2>'
-            f'<div class="brief-wrap"><table class="brief-table"><thead><tr><th>数据</th><th>结论</th>{brief_layer_head}<th>一句话说明</th></tr></thead>'
+            f'<div class="brief-wrap"><table class="brief-table"><thead><tr><th>数据</th><th>结论</th>{brief_layer_head}<th>问题定位摘要</th></tr></thead>'
             f'<tbody>{"".join(brief_rows)}</tbody></table></div>'
         )
 
@@ -649,6 +1130,17 @@ main{{max-width:1400px;margin:24px auto;padding:0 16px}}h1{{margin:0 0 4px}}h2{{
 .summary-ep{{font-weight:600;font-size:15px}}
 .summary-lead{{margin:0;font-size:16px;font-weight:600;color:#142533}}
 .summary-layers{{margin:8px 0 0}}.summary-points{{margin:8px 0 0;padding-left:20px}}.summary-points li{{margin:4px 0;font-size:14px;color:#192d3d}}
+.summary-table-wrap{{margin-top:10px;overflow-x:auto;border:1px solid #e3eaef;border-radius:8px}}
+.summary-table{{width:100%;border-collapse:collapse;font-size:13px}}
+.summary-table thead th{{background:#f3f7fa;color:#415667;font-weight:600;white-space:nowrap;position:static}}
+.summary-table td{{padding:7px 10px;border-bottom:1px solid #edf2f6;vertical-align:middle}}
+.summary-table tbody tr:last-child td{{border-bottom:none}}
+.summary-table .lvl-cell,.summary-table .cat-cell{{white-space:nowrap;width:1%}}
+.summary-table .cat-cell{{font-weight:600;color:#142533}}
+.summary-table .topic-cell{{word-break:break-all;min-width:140px}}
+.summary-table .topic-cell code{{background:#f1f5f9;color:#155f83;padding:1px 6px;border-radius:4px;font-size:12px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}}
+.summary-table .time-cell{{white-space:nowrap;font-variant-numeric:tabular-nums;color:#2c4254}}
+.summary-table .detail-cell{{white-space:normal;word-break:break-word;color:#2b3e4f}}
 .cause-list{{margin:0;padding-left:18px}}.cause-list li{{margin:2px 0}}
 .summary-issues{{margin:10px 0 12px;display:flex;flex-wrap:wrap;align-items:center;gap:6px}}
 .issue-tag{{display:inline-block;background:#f1f5f8;border:1px solid #d9e2ea;border-radius:6px;padding:2px 8px;font-size:13px}}
