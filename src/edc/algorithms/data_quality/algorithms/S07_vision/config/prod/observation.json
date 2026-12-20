@@ -1,0 +1,10 @@
+{
+  "look_back_s": 11,
+  "look_ahead_s": 8,
+  "result_s": 2.8,
+  "join_s": 0.28,
+  "normal_budget": 26,
+  "complex_budget": 36,
+  "wrist_edge": 544,
+  "head_edge": 704
+}

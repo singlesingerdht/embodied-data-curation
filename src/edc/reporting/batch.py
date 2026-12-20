@@ -5,7 +5,8 @@ from pathlib import Path
 
 from edc.algorithms.base import AlgorithmResult, decide
 from edc.algorithms.data_quality.adapters.cpu import ORDER
-from edc.algorithms.data_quality.adapters.results import guide
+from edc.algorithms.data_quality.adapters.results import guide, quality_frame_coverage
+from edc.execution.completeness import frame_coverage_complete
 from edc.reporting.text import algorithm_names, clean_reason, esc
 
 # Worst first: (word, colour, meaning).
@@ -17,9 +18,9 @@ LEVEL = {'EXCLUDE': ('排除', 'bad', '算法认为这一项的数据不能用')
          'not_applicable': ('不适用', 'na', '这条数据没有这项可查（例如没有原始采集时间、yaml 没写复位位置、数据太短），见原因')}
 DECISION = {'exclude': ('含建议排除项', 'bad', '至少一项算法判为“排除”'),
             'salvage': ('可救', 'fix', '没有排除项，但有“可救”的问题：修好后可用'),
-            'unassessed': ('未评估完', 'info', '没有排除和可救项，但有算法没跑完，框架不下结论'),
+            'unassessed': ('未评估完', 'info', '检查范围不足或有项目未完成，无法判定整条轨迹'),
             'review': ('建议复核', 'warn', '没有排除项，但有需要人看的项'),
-            'keep': ('建议保留', 'ok', '全部通过（“不适用”的项不影响）'),
+            'keep': ('建议保留', 'ok', '已检查项通过，未发现范围缺口'),
             'failed': ('运行失败', 'bad', 'edc run 没有正常结束，见该条详情里的日志')}
 PROBLEM = ('EXCLUDE', 'SALVAGE', 'failed', 'REVIEW')
 
@@ -44,10 +45,51 @@ def summarize(output):
                 or any(not isinstance(i.target, str) or not isinstance(i.reason, str) for i in result.items)):
             raise ValueError('quality.json 的算法结果不完整或不一致')
         algos[result.algorithm] = raw
-    if episode['decision'] != 'failed' and episode['decision'] != decide(
-            [AlgorithmResult.from_dict(r) for r in algos.values()]):
+    # Old quality.json may lack frame metadata even when native reports have it.
+    # Recover only from the same run and episode. Never reinterpret Item evidence.
+    saved = episode['decision']
+    derived = decide(AlgorithmResult.from_dict(r) for r in algos.values())
+    if saved in ('keep', 'unassessed') and derived == 'keep' and episode.get('episode'):
+        for path in runs[-1].glob('*/records.jsonl'):
+            raw = algos.get(path.parent.name)
+            if raw is None or 'frame_coverage' in raw:
+                continue
+            records = [json.loads(line) for line in path.read_text(encoding='utf-8').splitlines() if line]
+            coverage = quality_frame_coverage([r for r in records if r['object']['id'] == episode['episode']])
+            if coverage is not None:
+                raw['frame_coverage'] = coverage
+        derived = decide(AlgorithmResult.from_dict(r) for r in algos.values())
+        if derived == 'unassessed':
+            saved = derived
+        elif saved == 'unassessed' and all('frame_coverage' not in r for r in algos.values()):
+            # No original coverage record remains. Do not upgrade a withheld decision.
+            return {'decision': saved, 'algos': algos}
+    if saved != 'failed' and saved != derived:
         raise ValueError('quality.json 的轨迹结论与算法结果不一致')
-    return {'decision': episode['decision'], 'algos': algos}
+    return {'decision': saved, 'algos': algos}
+
+
+def frame_details(result):
+    """Display half-open source ranges without filling holes between samples."""
+    coverage = result.get('frame_coverage')
+    if coverage is None:
+        return ''
+    ranges = []
+    if not isinstance(coverage, dict) or not isinstance(coverage.get('assessment_scopes'), list):
+        return '<p>原始帧范围声明无效，请核对运行记录。</p>'
+    for scope in coverage['assessment_scopes']:
+        count = scope.get('source_frame_count') if isinstance(scope, dict) else None
+        bounds = scope.get('original_frame_range') if isinstance(scope, dict) else None
+        if not (type(count) is int and count > 0 and isinstance(bounds, list) and len(bounds) == 2
+                and all(type(i) is int for i in bounds) and 0 <= bounds[0] <= bounds[1] <= count):
+            return '<p>原始帧范围声明无效，请核对运行记录。</p>'
+        if bounds[0] != bounds[1]:
+            ranges.append(f'[{bounds[0]}, {bounds[1]}) / {count}')
+    if not ranges:
+        return '<p>没有已评估的原始帧，不能判定整条轨迹。</p>'
+    label = '整条轨迹已覆盖' if frame_coverage_complete(coverage) else '仅对已评估范围给出结论，整条轨迹未评估完'
+    return (f'<details><summary>{label} · 原始帧范围</summary>'
+            f'<p>从 0 开始，含起点、不含终点。区间后为原始帧总数。</p>{" · ".join(ranges)}</details>')
 
 
 def problems(result):
@@ -126,7 +168,7 @@ def page(bags, info, *, algorithm_ids=None, title='批量质检报告'):
             reasons = ''.join(f'<li>{chip(v)} <b>{esc(w)}</b> {esc(r)}</li>' for w, v, r in found)
             lines.append(f'<tr><td>{esc(names.get(algo, algo))}</td><td>{chip(c["level"])} '
                          f'<span class="muted">{esc(short_note(c))}</span>' + (f'<ul>{reasons}</ul>' if reasons else '')
-                         + '</td></tr>')
+                         + frame_details(c) + '</td></tr>')
         rows.append(f'<tr><th>{name}</th>' + ''.join(tds) + '</tr>')
         extra = f'<table class="detail">{"".join(lines)}</table>' if b['algos'] else ''
         if b.get('log') or b['decision'] == 'failed':
@@ -180,7 +222,7 @@ pre{{white-space:pre-wrap;background:#f4f6f8;padding:10px;font-size:12px}}
 <div class="box"><b>结论怎么读</b><ul>{legend}</ul>
 <span class="muted">每个算法对每一项（一条手臂、一路相机、一个字段）给出 通过／复核／可救／排除 之一，没法检查的写明原因。
 表格格子显示该算法最差的一项。整条的结论：有“排除”就是“含建议排除项”；否则有“可救”就是“可救”；
-否则有“复核”就是“建议复核”；其余是“建议保留”。“不适用”不影响结论。</span></div>
+运行失败或有检查未完成时不放行。局部复核项仍显示“建议复核”，局部通过不代表整条轨迹通过。</span></div>
 <h2>整体结论</h2><div class="cards">{cards}</div>
 <h2>逐条一览 <span class="muted">点名字看该条详情，鼠标停在格子上看原因</span></h2>
 <div class="scroll"><table><thead><tr><th>数据</th>{head}</tr></thead><tbody>{''.join(rows)}</tbody></table></div>

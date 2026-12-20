@@ -1,0 +1,3 @@
+# Synthetic template. Enabling this sends data to a paid third-party service.
+S07_vision:
+  allow_external_inference: false

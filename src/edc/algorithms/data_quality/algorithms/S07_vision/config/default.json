@@ -1,0 +1,9 @@
+{
+  "config_version": "1.0",
+  "trigger_scores": [1, 2],
+  "merge_gap_s": 0.25,
+  "normal_gap_policy": "bridge",
+  "duration_tolerance_s": 0.001,
+  "context_window_s": 5.0,
+  "parameter_note": "0.25 s is an engineering test parameter; it has not been experimentally optimized. bridge joins candidate envelopes only and preserves normal/unknown gaps as evidence."
+}

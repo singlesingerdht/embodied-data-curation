@@ -72,6 +72,8 @@ payload = AlgorithmResult('team_example__joint_jump', items).to_dict()
 
 执行器将范围写入统一记录的 `input_scope.assessment_scopes`，片段记录的 `scope_complete` 为 `false`，但执行成功仍可为 `status: completed`，原生分数与判定保留。工作流不会将它计入整轨迹的已完成估值集合；HTML 标注片段范围和整轨迹未完成。声明整轨迹时使用 `whole_episode: true` 和 `[0, source_frame_count]`。读取历史记录也检查原生范围，不会仅凭旧记录的 `scope_complete: true` 将片段当作整轨迹完成。
 
+声明原始帧范围的质检在 `quality.json` 的对应算法结果中保存可选 `frame_coverage`，其中 `assessment_scopes` 保留分离区间，`scope_complete` 表示整集是否完成。框架从记录和原生范围计算这些字段，插件的 `Item.evidence` 仅供查证。局部 REVIEW 保留复核提示，整集放行另查 `selection.json`。旧汇总缺少范围时可从同一运行的记录复核，若原生记录也缺失则无法还原未记录的区间。
+
 ### 输出格式与兼容范围
 
 EDC 使用 `edc_*_v1` 标识输出格式，读取时校验受支持的版本。

@@ -1,6 +1,6 @@
 """工作流里数据能不能进下一阶段（质量关卡），和算法原来的分数、旧的筛选方式分开。"""
 from .reviews import subject_id
-from edc.execution.completeness import report_complete
+from edc.execution.completeness import frame_coverage, report_complete
 
 
 def has_review_candidate(report):
@@ -33,10 +33,24 @@ def quality_gate(records, episode_ids, run_id, reviews=(), required_algorithms=N
             if record['status'] != 'completed' or not (record.get('result') or {}).get('reports'):
                 if state != 'exclude': state = 'unassessed'
                 reasons.append(record.get('reason') or record['status']); continue
-            if not record.get('scope_complete', True):
+            coverage = frame_coverage(record)
+            if coverage is not None and not coverage['scope_complete']:
+                if state != 'exclude': state = 'unassessed'
+                reasons.append('Original frame coverage incomplete')
+            elif not record.get('scope_complete', True):
                 if state != 'exclude': state = 'unassessed'
                 reasons.append('Declared arm coverage incomplete: ' + str(record.get('input_scope', {})))
-            for index, result in enumerate(record['result']['reports']):
+            reports = record['result']['reports']
+            # A checked window can have several disjoint ranges but only one judgment.
+            # Do not skip standalone native reports, failures or review candidates.
+            windows = {r['window'] for r in reports if isinstance(r.get('window'), str)
+                       and 'assessment_scope' in r and r.get('edc_item', {}).get('status') == 'checked'}
+            for index, result in enumerate(reports):
+                if (coverage is not None and not coverage['scope_complete']
+                        and set(result) == {'window', 'assessment_scope', 'assessment_complete'}
+                        and result['assessment_complete'] is True and isinstance(result['window'], str)
+                        and result['window'] in windows):
+                    continue
                 if 'edc_item' in result:
                     from edc.algorithms.base import Item
                     items = [Item(**result['edc_item'])]

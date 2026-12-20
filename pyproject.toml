@@ -15,6 +15,10 @@ lerobot = ["lerobot[dataset]==0.6.1; python_version >= '3.12'", "h5py>=3.8; pyth
 formats = ["h5py>=3.8", "pyarrow>=14", "rosbags>=0.10", "mcap>=1.1", "protobuf>=4.25", "av>=12", "opencv-python-headless>=4.8", "scipy>=1.10", "xxhash>=3"]
 test = ["pytest>=7", "build>=1", "matplotlib>=3.7", "pydantic>=2", "Pillow>=10", "tqdm>=4", "httpx>=0.28,<1"]
 
+s07-vision = [
+    "numpy==1.26.4", "Pillow==10.4.0", "av==18.1.1", "aiohttp==3.10.5",
+    "mcap==1.7.0", "zstandard==0.26.0", "lz4==4.4.5", "PyYAML>=6.0.1,<7", "rosbags>=0.10",
+]
 initial-state = ["Pillow>=10"]
 value-inputs = ["Pillow>=10", "av>=12", "opencv-python-headless>=4.8", "scipy>=1.10"]
 
@@ -28,6 +32,7 @@ exclude = ["*.tests*", "*.reset_detection*", "*.examples*"]
 namespaces = true
 
 [tool.setuptools.package-data]
+"edc.algorithms.data_quality.algorithms.S07_vision" = ["SOURCE.json", "*.md", "config/*.json", "config/prod/*.json"]
 "edc.data" = ["channel_registry.yaml"]
 "edc.environments" = ["profiles.json"]
 "edc.algorithms.data_quality.algorithms.Projection_Alignment" = ["SOURCE.json", "*.md"]
