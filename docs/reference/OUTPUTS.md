@@ -72,6 +72,8 @@ Methods that assess only an episode fragment must return `assessment_scope` in t
 
 The executor copies the declarations to `input_scope.assessment_scopes` and sets `scope_complete: false` for fragments. Successful execution still has `status: completed`, with native scores and verdicts preserved. Workflows exclude these episodes from completed whole-episode valuation; HTML identifies the fragment and the incomplete whole-episode scope. Whole-episode declarations use `whole_episode: true` and `[0, source_frame_count]`. Historical records are also checked against their native scope, even if their envelope previously defaulted to `scope_complete: true`.
 
+For checks declaring original frame ranges, each algorithm result in `quality.json` may carry `frame_coverage`. Its `assessment_scopes` preserve separate intervals and `scope_complete` indicates whole-episode completion. The framework derives these fields from the record and native scopes. Plugin `Item.evidence` does not set coverage. A local REVIEW remains visible. Check `selection.json` for release of the whole episode. Older summaries can be checked against records from the same run. Missing ranges cannot be reconstructed without those records.
+
 ### Output formats and compatibility
 
 EDC identifies output formats with `edc_*_v1` and validates supported versions when reading.

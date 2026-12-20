@@ -34,9 +34,37 @@ def report_scope_complete(report):
             and all(type(i) is int for i in bounds) and bounds == [0, count])
 
 
+def frame_coverage_complete(coverage):
+    """Only a nonempty set of consistent, explicitly whole ranges covers a trajectory."""
+    if not isinstance(coverage, dict) or coverage.get('scope_complete') is not True:
+        return False
+    scopes = coverage.get('assessment_scopes')
+    return (isinstance(scopes, list) and bool(scopes)
+            and all(report_scope_complete({'assessment_scope': s}) for s in scopes)
+            and len({s['source_frame_count'] for s in scopes}) == 1)
+
+
+def frame_coverage(record):
+    """Read native and envelope declarations. None preserves legacy unscoped semantics."""
+    reports = (record.get('result') or {}).get('reports') or []
+    native = [r['assessment_scope'] for r in reports if 'assessment_scope' in r]
+    envelope = record.get('input_scope') or {}
+    if not native and 'assessment_scopes' not in envelope:
+        return None
+    declared = envelope.get('assessment_scopes', native)
+    scopes = native or (declared if isinstance(declared, list) else [])
+    coverage = {'assessment_scopes': scopes, 'scope_complete': record.get('scope_complete', True)}
+    # An explicit but contradictory envelope must not upgrade a native fragment.
+    coverage['scope_complete'] = (frame_coverage_complete(coverage)
+                                  and frame_coverage_complete({**coverage, 'assessment_scopes': declared})
+                                  and (not native or native == declared))
+    return coverage
+
+
 def record_complete(record):
     reports = (record.get('result') or {}).get('reports') or []
-    return bool(reports) and record.get('status') == 'completed' and (
-        record.get('scope_complete', True)) and all(
-        report_complete(report, record['algorithm']['id']) and report_scope_complete(report)
-        for report in reports)
+    coverage = frame_coverage(record)
+    return (bool(reports) and record.get('status') == 'completed'
+            and record.get('scope_complete', True) is True
+            and (coverage is None or coverage['scope_complete'])
+            and all(report_complete(report, record['algorithm']['id']) for report in reports))

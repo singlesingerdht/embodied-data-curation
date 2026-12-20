@@ -1,0 +1,21 @@
+{
+  "reference_camera": "head_front",
+  "alignment_mode": "strict",
+  "trigger_scores": [1, 2],
+  "cameras": ["head_front", "camera1", "camera3"],
+  "trigger_policy": "head_front_priority_low_score",
+  "score1_required_cameras": ["head_front", "camera1", "camera3"],
+  "score2_independent_trigger_enabled": false,
+  "core_window_rules_enabled": true,
+  "core_merge_gap_s": 0.2,
+  "min_core_window_duration_s": 0.5,
+  "review_context_before_s": 1.0,
+  "review_context_after_s": 1.0,
+  "score2_min_duration_s": 1.0,
+  "score2_action_ratio_threshold": 0.30,
+  "merge_gap_s": 0.25,
+  "min_review_duration_s": 0.25,
+  "max_review_duration_s": 12.0,
+  "context_window_s": 5.0,
+  "priority_rules": {"multiview_min_cameras": 2}
+}

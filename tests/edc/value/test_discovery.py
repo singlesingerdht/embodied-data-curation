@@ -38,7 +38,10 @@ def test_external_plugins_must_use_current_category_names(old, new):
 def test_only_implemented_assessment_layers_are_registered():
     registry = algorithms()
     owned = [plugin.spec for name, plugin in registry.plugins.items() if '__' not in name]
-    assert [s.category for s in owned] == ['data_quality'] * 10 + ['task_value'] * 4 + ['policy_value']
+    expected_quality = [p.spec.id for p in quality_builtins()] + ['Projection_Alignment', 'S07_vision']
+    assert [s.id for s in owned if s.category == 'data_quality'] == expected_quality
+    assert [s.category for s in owned] == ['data_quality'] * 11 + ['task_value'] * 4 + ['policy_value']
+    assert not registry.plugins['S07_vision'].spec.presets
     assert 'Projection_Alignment' in registry.plugins
     assert 'quality_cpu' not in registry.plugins['Projection_Alignment'].spec.presets
     assert 'quality' in registry.plugins['Projection_Alignment'].spec.presets

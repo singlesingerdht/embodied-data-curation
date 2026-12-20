@@ -1,0 +1,37 @@
+{
+  "algorithm_id": "S07_vision",
+  "category": "data_quality",
+  "granularity": "episode",
+  "version": "1.1.7.post1",
+  "interface_version": 1,
+  "origin": {
+    "authors": [
+      "S07_vision contributors"
+    ],
+    "method": "S07 Vision",
+    "previous_edc_id": null,
+    "source_sha256": "63b896937b7d05f804ddf1f96ab1fc3016430c3df6b339164574cd92f20e97ad",
+    "license": "No license grant supplied. Confirm code and prompt redistribution rights before publication."
+  },
+  "integration": "EDC channel and episode binding, isolated work directory, explicit inference consent and scoped quality reporting.",
+  "third_party": {
+    "numpy": "BSD-3-Clause and bundled notices",
+    "Pillow": "HPND",
+    "av": "BSD-3-Clause, check linked FFmpeg and codecs separately",
+    "aiohttp": "Apache-2.0",
+    "mcap": "MIT",
+    "rosbags": "Apache-2.0",
+    "lz4": "BSD",
+    "zstandard": "BSD-3-Clause",
+    "PyYAML": "MIT"
+  },
+  "external_models": [
+    {
+      "name": "qwen3.8-27b",
+      "provider": "MoRouter",
+      "weights_bundled": false,
+      "terms": "External service access, data transfer and model terms require separate authorization."
+    }
+  ],
+  "data": "Only synthetic fixture generators and configuration templates supplied. Recording and FLORA output permissions are the operator's responsibility."
+}

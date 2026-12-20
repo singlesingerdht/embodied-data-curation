@@ -104,10 +104,12 @@ def recommend_episode(episode, plugins, params=None, selected=None):
             if scope.get('error'):
                 row.update(status='missing_input', availability='unavailable', reason=scope['error'])
             elif not row['scope_complete'] and row['status'] == 'runnable':
-                row.update(availability='partial', reason=(row.get('reason', '') +
-                    '; missing declared inputs: ' + ', '.join(scope['scope'].get('missing_arms', []) +
-                        scope['scope'].get('missing_channels', []) +
-                        scope['scope'].get('missing_ownership', []))).strip('; '))
+                row['availability'] = 'partial'
+                missing = (scope['scope'].get('missing_arms', []) + scope['scope'].get('missing_channels', [])
+                           + scope['scope'].get('missing_ownership', []))
+                if missing:
+                    row['reason'] = (row.get('reason', '') + '; missing declared inputs: '
+                                     + ', '.join(missing)).strip('; ')
             rows.append(row)
         entry = dict(rows[0])
         runnable = [r for r in rows if r['status'] == 'runnable']

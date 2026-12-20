@@ -1,0 +1,25 @@
+# Synthetic declarations only. Replace all bindings and confirm the recording protocol before use.
+schema_version: 1
+version: "1"
+id: synthetic_dual
+declared_only: true
+channels:
+  /camera_head_front/color/image_raw/compressed: {modality: rgb, time_source: acquisition, clock: capture}
+  /left_gripper_controller/commands: {modality: joint_space, fields: [data], dimensions: [1], source_kind: command, side: left, unit: unknown, time_source: container, clock: capture}
+  /left_gripper/joint_states: {modality: joint_space, fields: [position], dimensions: [1], source_kind: feedback, side: left, unit: unknown, time_source: acquisition, clock: capture}
+  /left_arm/joint_states: {modality: joint_space, fields: [position], dimensions: [6], source_kind: feedback, side: left, unit: rad, time_source: acquisition, clock: capture}
+  /left_arm/end_pose: {modality: pose, fields: [position], dimensions: [3], source_kind: feedback, side: left, unit: m, coordinate_frame: base, time_source: acquisition, clock: capture}
+  /right_gripper_controller/commands: {modality: joint_space, fields: [data], dimensions: [1], source_kind: command, side: right, unit: unknown, time_source: container, clock: capture}
+  /right_gripper/joint_states: {modality: joint_space, fields: [position], dimensions: [1], source_kind: feedback, side: right, unit: unknown, time_source: acquisition, clock: capture}
+  /right_arm/joint_states: {modality: joint_space, fields: [position], dimensions: [6], source_kind: feedback, side: right, unit: rad, time_source: acquisition, clock: capture}
+  /right_arm/end_pose: {modality: pose, fields: [position], dimensions: [3], source_kind: feedback, side: right, unit: m, coordinate_frame: base, time_source: acquisition, clock: capture}
+calibration:
+  S07_vision:
+    status: pending
+    topics:
+      head_front: /camera_head_front/color/image_raw/compressed
+      left: {command: /left_gripper_controller/commands, gripper: /left_gripper/joint_states, joints: /left_arm/joint_states, pose: /left_arm/end_pose}
+      right: {command: /right_gripper_controller/commands, gripper: /right_gripper/joint_states, joints: /right_arm/joint_states, pose: /right_arm/end_pose}
+    gripper_polarity:
+      left: {command: 1, gripper: 1}
+      right: {command: 1, gripper: 1}

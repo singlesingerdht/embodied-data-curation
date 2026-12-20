@@ -6,6 +6,8 @@
 """
 from dataclasses import dataclass, field, asdict
 
+from edc.execution.completeness import frame_coverage_complete
+
 PASS, REVIEW, SALVAGE, EXCLUDE = 'PASS', 'REVIEW', 'SALVAGE', 'EXCLUDE'
 VERDICTS = {PASS: '通过', REVIEW: '复核', SALVAGE: '可救', EXCLUDE: '排除'}
 # Why an item has no verdict.
@@ -45,6 +47,7 @@ class AlgorithmResult:
     algorithm: str
     items: list
     note: str = ''                  # short text for the report cell
+    frame_coverage: dict | None = None  # derived by the framework, never from Item.evidence
 
     @property
     def level(self):
@@ -53,17 +56,23 @@ class AlgorithmResult:
         return min(levels, key=WORST_FIRST.index)
 
     def to_dict(self):
-        return {'algorithm': self.algorithm, 'level': self.level, 'note': self.note,
+        data = {'algorithm': self.algorithm, 'level': self.level, 'note': self.note,
                 'items': [asdict(i) for i in self.items]}
+        if self.frame_coverage is not None:
+            data['frame_coverage'] = self.frame_coverage
+        return data
 
     @classmethod
     def from_dict(cls, data):
-        return cls(data['algorithm'], [Item(**i) for i in data['items']], data.get('note', ''))
+        return cls(data['algorithm'], [Item(**i) for i in data['items']], data.get('note', ''),
+                   data.get('frame_coverage'))
 
 
 def decide(results):
     """Episode decision: any EXCLUDE -> exclude; else any SALVAGE -> salvage; else anything that should have
-    run but did not -> unassessed; else any REVIEW -> review; else keep. Not applicable never blocks."""
+    run but did not -> unassessed; else any REVIEW -> review; else keep for full coverage.
+    An explicit partial frame scope blocks keep even when no window was applicable."""
+    results = list(results)
     levels = {r.level for r in results}
     if EXCLUDE in levels:
         return 'exclude'
@@ -73,6 +82,9 @@ def decide(results):
         return 'unassessed'
     if REVIEW in levels:
         return 'review'
+    # A local PASS or empty visual scope cannot release the unseen frames.
+    if any(r.frame_coverage is not None and not frame_coverage_complete(r.frame_coverage) for r in results):
+        return 'unassessed'
     return 'keep'
 
 

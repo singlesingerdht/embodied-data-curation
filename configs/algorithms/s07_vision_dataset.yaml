@@ -1,0 +1,27 @@
+# Synthetic example. All side files are relative to capture.mcap.
+episodes:
+- format: mcap
+  id: episode_synthetic
+  metadata:
+    S07_vision:
+      mcap: capture.mcap
+      parts:
+      - annotation:
+          camera1: episode_synthetic/camera1.annotation.json
+          camera3: episode_synthetic/camera3.annotation.json
+          head_front: episode_synthetic/head_front.annotation.json
+        dense:
+          camera1: episode_synthetic/camera1.dense.jsonl
+          camera3: episode_synthetic/camera3.dense.jsonl
+          head_front: episode_synthetic/head_front.dense.jsonl
+        first_frame: 0
+        offset_s: 0.0
+        unit: episode_synthetic
+        videos:
+          camera1: episode_synthetic/camera1.mp4
+          camera3: episode_synthetic/camera3.mp4
+          head_front: episode_synthetic/head_front.mp4
+      playback_origin: shared_zero
+      yaml: metadata.yaml
+  path: capture.mcap
+schema_version: 1

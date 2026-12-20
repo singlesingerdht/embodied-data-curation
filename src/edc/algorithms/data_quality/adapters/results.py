@@ -11,6 +11,7 @@ from edc.algorithms.base import Item, AlgorithmResult, NOT_APPLICABLE, FAILED, d
 from edc.algorithms.data_quality.adapters.cpu import ORDER
 from edc.algorithms.data_quality.shared.verdicts import plain_reason, result_module
 from edc.reporting.text import reports
+from edc.execution.completeness import frame_coverage, record_complete
 
 
 def guide(algo):
@@ -38,6 +39,15 @@ def _unavailable_item(algo, record, report=None, notes=None):
     return Item(target, NOT_APPLICABLE if status in ('missing_input', 'needs_calibration') else FAILED,
                 reason=plain_reason(algo, status, reason, notes),
                 evidence=item.get('evidence', []), metrics=item.get('metrics', {}))
+
+
+def quality_frame_coverage(records):
+    """Carry only explicit frame coverage across the quality.json round trip."""
+    scoped = [(r, c) for r in records if (c := frame_coverage(r)) is not None]
+    if not scoped:
+        return None
+    return {'assessment_scopes': [s for _, c in scoped for s in c['assessment_scopes']],
+            'scope_complete': all(record_complete(r) for r, _ in scoped)}
 
 
 def to_result(algo, records, notes=None):
@@ -92,7 +102,7 @@ def to_result(algo, records, notes=None):
         text = '本次未检查：' + '；'.join(dict.fromkeys(
             f"{x['channel']}（{reasons.get(x['reason'], x['reason'])}）" for x in excluded))
         note = (note + '；' if note else '') + text
-    return AlgorithmResult(algo, items, note)
+    return AlgorithmResult(algo, items, note, quality_frame_coverage(records))
 
 
 def episode_results(run_dir, episode=None, notes=None):
