@@ -5,7 +5,7 @@
 - 在统一 10 Hz 时间网格上，对本机全部已声明机械臂的反馈关节角（无则回退末端位置）与夹爪反馈通道
   使用 O(N·D) 单调队列双指针求“全段极差受限（bounded-excursion）”的最大连续静止片段；
 - 只有全部机械臂与夹爪同时静止才计入，避免单手干活、原地转腕、缓慢精细操作被误杀；
-- 判定：任务中途连续静止 > max_idle_s（默认 3.0 秒）判 DO_NOT_USE；
+- 判定：任务中途连续静止 > max_idle_s（默认 3.35 秒）判 DO_NOT_USE；
   首尾段（距开头/结尾 <= edge_margin_s，默认 0.5 秒）放宽至 > edge_max_idle_s（默认 5.0 秒）。
 """
 from collections import deque
@@ -19,7 +19,7 @@ from edc.robots.scope import numeric_fields
 
 IDLE_DEFAULTS: dict[str, Any] = {
     'enabled': True,
-    'max_idle_s': 3.0,
+    'max_idle_s': 3.35,
     'edge_max_idle_s': 5.0,
     'edge_margin_s': 0.5,
     'grid_hz': 10.0,

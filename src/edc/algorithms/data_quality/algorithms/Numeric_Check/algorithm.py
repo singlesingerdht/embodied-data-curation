@@ -45,7 +45,7 @@ class Algorithm(BuiltinAlgorithm):
             'description': '{“通道.字段”: {range: [最小, 最大], unit}}：机器人 yaml 写了 range 的项，超出范围判排除（由 yaml 自动生成）'},
         'idle_check': {'type': 'object',
             'description': '整机级全臂长时静止检查参数（可配 enabled/max_idle_s/edge_max_idle_s/edge_margin_s/joint_tol_rad/pose_tol_m/gripper_tol_ratio/min_segment_s）；'
-                           '要求全部已声明机械臂与夹爪同时在微抖动容差内静止，中途 > 3 秒或首尾 > 5 秒判排除'}}
+                           '要求全部已声明机械臂与夹爪同时在微抖动容差内静止，中途 > 3.35 秒或首尾 > 5 秒判排除'}}
 
     def available(self, episode, params):
         from edc.algorithms.data_quality.algorithms.Numeric_Check.review import numeric_review, numeric_field_status, channel_settings

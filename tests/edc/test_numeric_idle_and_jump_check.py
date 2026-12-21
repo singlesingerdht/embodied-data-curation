@@ -130,7 +130,35 @@ def test_whole_arm_idle_mid_violation_with_micro_jitter():
     assert rep['whole_arm_idle']['longest_mid_idle_s'] >= 3.4
     assert num_result.target(rep, {}) == '双臂长时静止'
     msg = num_result.explain(rep, {})
-    assert '全臂长时静止' in msg and '任务中途' in msg and '超过 3 秒上限' in msg
+    assert '全臂长时静止' in msg and '任务中途' in msg and '超过 3.35 秒上限' in msg
+
+
+# 1b. 默认阈值边界验证（max_idle_s = 3.35s）：3.3s 放行，3.4s 排除
+def test_whole_arm_idle_threshold_boundary_3_3s_pass_3_4s_fail():
+    def freeze_exact(duration_s):
+        def fn(t):
+            # 高频大幅运动确保非静止帧不会落入静止窗口的 0.02 rad 容差内
+            base = np.column_stack([2.0 * np.sin(5.0 * t + k * 0.5) for k in range(6)])
+            return _freeze_window(base, t, 3.0 - 1e-9, 3.0 + duration_s + 1e-9, jitter=0.0)
+        return fn
+
+    ep_pass = _dual_arm_episode(dur_s=12.0, left_fn=freeze_exact(3.3), right_fn=freeze_exact(3.3))
+    rep_pass = assess_whole_arm_idle(ep_pass)
+    assert rep_pass is not None
+    assert rep_pass['whole_arm_idle']['thresholds']['max_idle_s'] == 3.35
+    assert rep_pass['whole_arm_idle']['longest_mid_idle_s'] == pytest.approx(3.3, abs=0.01)
+    assert rep_pass['verdict'] == 'ACCEPTABLE'
+    assert rep_pass['passed'] is True
+    assert not rep_pass['whole_arm_idle']['violations']
+
+    ep_fail = _dual_arm_episode(dur_s=12.0, left_fn=freeze_exact(3.4), right_fn=freeze_exact(3.4))
+    rep_fail = assess_whole_arm_idle(ep_fail)
+    assert rep_fail is not None
+    assert rep_fail['whole_arm_idle']['longest_mid_idle_s'] == pytest.approx(3.4, abs=0.01)
+    assert rep_fail['verdict'] == 'DO_NOT_USE'
+    assert rep_fail['passed'] is False
+    assert len(rep_fail['whole_arm_idle']['violations']) == 1
+    assert '超过 3.35 秒上限' in num_result.explain(rep_fail, {})
 
 
 # 2. 单臂等待不误杀
@@ -218,11 +246,11 @@ def test_whole_arm_idle_edge_relaxation_4_2s_pass_5_6s_fail():
     assert '超过 5 秒上限' in num_result.explain(rep_bad, {})
 
 
-# 6. 跨越短切换停录空档串联并扣除空档时长（切前 2.0s + 0.5s 空档 + 切后 1.2s -> 有效 3.2s > 3.0s，不切碎漏检）
+# 6. 跨越短切换停录空档串联并扣除空档时长（切前 2.0s + 0.5s 空档 + 切后 1.5s -> 有效 3.5s > 3.35s，不切碎漏检）
 def test_whole_arm_idle_merges_across_short_pause_gap():
     def pause_around_gap(t):
         base = np.column_stack([0.5 * np.sin(1.4 * t + k * 0.2) for k in range(6)])
-        return _freeze_window(base, t, 3.0, 6.7, jitter=0.003)
+        return _freeze_window(base, t, 3.0, 7.0, jitter=0.003)
 
     ep = _dual_arm_episode(
         dur_s=12.0,
@@ -233,16 +261,16 @@ def test_whole_arm_idle_merges_across_short_pause_gap():
     rep = assess_whole_arm_idle(ep)
     assert rep['verdict'] == 'DO_NOT_USE'
     info = rep['whole_arm_idle']
-    assert info['longest_mid_idle_s'] == pytest.approx(3.2, abs=0.15)
+    assert info['longest_mid_idle_s'] == pytest.approx(3.5, abs=0.15)
     v = info['violations'][0]
-    assert v['wall_duration_s'] >= 3.5
+    assert v['wall_duration_s'] >= 3.8
     assert v['pause_gap_s'] == pytest.approx(0.5, abs=0.05)
     assert v['duration_s'] == pytest.approx(v['wall_duration_s'] - v['pause_gap_s'], abs=0.01)
 
 
-# 6b. 录制暂停空档扣除：3.5s 静止含 0.7s 空档 -> 有效 2.8s（PASS，不误杀）；3.8s 含 0.6s 空档 -> 有效 3.2s（DO_NOT_USE）
+# 6b. 录制暂停空档扣除：3.5s 静止含 0.7s 空档 -> 有效 2.8s（PASS，不误杀）；4.1s 含 0.6s 空档 -> 有效 3.5s（DO_NOT_USE）
 def test_whole_arm_idle_deducts_recording_pause_gap_pass_and_fail():
-    # Case 1: 3.5s wall idle (3.0 -> 6.5) with 0.7s pause gap (4.4 -> 5.1) => effective 2.8s < 3.0s -> PASS
+    # Case 1: 3.5s wall idle (3.0 -> 6.5) with 0.7s pause gap (4.4 -> 5.1) => effective 2.8s < 3.35s -> PASS
     def freeze_3_5s(t):
         base = np.column_stack([0.5 * np.sin(1.4 * t + k * 0.2) for k in range(6)])
         return _freeze_window(base, t, 3.0 - 1e-9, 6.5 + 1e-9, jitter=0.002)
@@ -264,30 +292,30 @@ def test_whole_arm_idle_deducts_recording_pause_gap_pass_and_fail():
     assert seg_pass['pause_gap_s'] == pytest.approx(0.7, abs=0.02)
     assert seg_pass['duration_s'] == pytest.approx(2.8, abs=0.05)
 
-    # Case 2: 3.8s wall idle (3.0 -> 6.8) with 0.6s pause gap (4.6 -> 5.2) => effective 3.2s > 3.0s -> DO_NOT_USE
-    def freeze_3_8s(t):
+    # Case 2: 4.1s wall idle (3.0 -> 7.1) with 0.6s pause gap (4.6 -> 5.2) => effective 3.5s > 3.35s -> DO_NOT_USE
+    def freeze_4_1s(t):
         base = np.column_stack([0.5 * np.sin(1.4 * t + k * 0.2) for k in range(6)])
-        return _freeze_window(base, t, 3.0 - 1e-9, 6.8 + 1e-9, jitter=0.002)
+        return _freeze_window(base, t, 3.0 - 1e-9, 7.1 + 1e-9, jitter=0.002)
 
     ep_fail = _dual_arm_episode(
         dur_s=12.0,
-        left_fn=freeze_3_8s,
-        right_fn=freeze_3_8s,
+        left_fn=freeze_4_1s,
+        right_fn=freeze_4_1s,
         gap_window=(4.6 + 1e-9, 5.2 - 1e-9),
     )
     rep_fail = assess_whole_arm_idle(ep_fail)
     assert rep_fail is not None
     assert rep_fail['verdict'] == 'DO_NOT_USE'
     assert rep_fail['passed'] is False
-    assert rep_fail['whole_arm_idle']['longest_mid_idle_s'] == pytest.approx(3.2, abs=0.05)
+    assert rep_fail['whole_arm_idle']['longest_mid_idle_s'] == pytest.approx(3.5, abs=0.05)
     v = rep_fail['whole_arm_idle']['violations'][0]
-    assert v['wall_duration_s'] == pytest.approx(3.8, abs=0.05)
+    assert v['wall_duration_s'] == pytest.approx(4.1, abs=0.05)
     assert v['pause_gap_s'] == pytest.approx(0.6, abs=0.02)
-    assert v['duration_s'] == pytest.approx(3.2, abs=0.05)
+    assert v['duration_s'] == pytest.approx(3.5, abs=0.05)
     msg_fail = num_result.explain(rep_fail, {})
     assert '已扣除 0.6 秒停录空档' in msg_fail
-    assert '连续静止 3.2 秒' in msg_fail
-    assert '超过 3 秒上限' in msg_fail
+    assert '连续静止 3.5 秒' in msg_fail
+    assert '超过 3.35 秒上限' in msg_fail
 
 
 # 6c. 夹爪通道筛选：排除主臂 /master_*_gripper（即使 source_kind=unknown）和已被派生视图覆盖的原始 topic
