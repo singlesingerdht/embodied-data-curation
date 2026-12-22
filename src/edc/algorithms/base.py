@@ -46,6 +46,8 @@ class AlgorithmResult:
     items: list
     note: str = ''                  # short text for the report cell
 
+    assessment_complete: bool | None = None
+
     @property
     def level(self):
         """Worst item: EXCLUDE, SALVAGE, failed, REVIEW, PASS, not_applicable."""
@@ -54,22 +56,25 @@ class AlgorithmResult:
 
     def to_dict(self):
         return {'algorithm': self.algorithm, 'level': self.level, 'note': self.note,
-                'items': [asdict(i) for i in self.items]}
+                'items': [asdict(i) for i in self.items],
+                **({'assessment_complete': self.assessment_complete} if self.assessment_complete is not None else {})}
 
     @classmethod
     def from_dict(cls, data):
-        return cls(data['algorithm'], [Item(**i) for i in data['items']], data.get('note', ''))
+        return cls(data['algorithm'], [Item(**i) for i in data['items']], data.get('note', ''),
+                   assessment_complete=data.get('assessment_complete'))
 
 
 def decide(results):
     """Episode decision: any EXCLUDE -> exclude; else any SALVAGE -> salvage; else anything that should have
-    run but did not -> unassessed; else any REVIEW -> review; else keep. Not applicable never blocks."""
+    run but did not -> unassessed; else any REVIEW -> review; else keep. Not applicable alone is neutral unless the plugin explicitly requires complete coverage."""
+    results = list(results)
     levels = {r.level for r in results}
     if EXCLUDE in levels:
         return 'exclude'
     if SALVAGE in levels:
         return 'salvage'
-    if FAILED in levels or not results:
+    if FAILED in levels or not results or any(getattr(r, "assessment_complete", None) is False for r in results):
         return 'unassessed'
     if REVIEW in levels:
         return 'review'

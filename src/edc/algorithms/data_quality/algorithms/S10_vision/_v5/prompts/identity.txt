@@ -1,0 +1,8 @@
+Compare the two highlighted atomic claims about a synchronized workcell. First establish physical event identity, before resolving any disagreement. Look for the same distinctive object, manipulation transition, attempt and context. Coincidence, a shared tool, or nearby times alone are insufficient. An atom can be part of a longer original caption; compare only its highlighted action.
+Choose SAME for one identifiable manipulation occurrence, even if witnesses disagree about one detail. Choose STAGES for linked, separable steps (lifting then holding, release after transport). Choose DIFFERENT for independent concurrent operations or distinguishable different attempts. Choose UNKNOWN for ambiguous event identity. Do not select a preferred camera.
+
+Apply the following distinctions before answering. SAME refers to an atomic occurrence, not an entire task. If one claim describes a transition and the other describes its subsequent maintained state, answer STAGES, even if the object and manipulator match. If both explicitly refer to the unique identical marked occurrence, a disagreement about the effector is NOT grounds for two separate events; keep SAME and let the separate semantic test judge the side. Conversely, different actions on different patients can coexist and should be DIFFERENT.
+Examples:
+A raises the workpiece. B keeps it aloft after the raise. -> STAGES
+A says the east actuator performs the only marked latch closure. B says the west actuator performs that closure. -> SAME
+A transports a tray. B turns an independent valve. -> DIFFERENT

@@ -1,6 +1,6 @@
 """工作流里数据能不能进下一阶段（质量关卡），和算法原来的分数、旧的筛选方式分开。"""
 from .reviews import subject_id
-from edc.execution.completeness import report_complete
+from edc.execution.completeness import report_complete, report_scope_complete
 
 
 def has_review_candidate(report):
@@ -33,9 +33,12 @@ def quality_gate(records, episode_ids, run_id, reviews=(), required_algorithms=N
             if record['status'] != 'completed' or not (record.get('result') or {}).get('reports'):
                 if state != 'exclude': state = 'unassessed'
                 reasons.append(record.get('reason') or record['status']); continue
-            if not record.get('scope_complete', True):
+            if not record.get('scope_complete', True) or (
+                    record.get('require_complete_assessment') and any(
+                        not report_scope_complete(r) for r in record['result']['reports'])):
                 if state != 'exclude': state = 'unassessed'
-                reasons.append('Declared arm coverage incomplete: ' + str(record.get('input_scope', {})))
+                reasons.append('Partial assessment scope' if record.get('require_complete_assessment') else
+                               'Declared arm coverage incomplete: ' + str(record.get('input_scope', {})))
             for index, result in enumerate(record['result']['reports']):
                 if 'edc_item' in result:
                     from edc.algorithms.base import Item

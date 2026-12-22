@@ -2,7 +2,7 @@
 
 [Home](../../README.md) · [简体中文](ALGORITHMS.zh-CN.md) · [Recommend, select, and run](../how-to/RUN_AND_SELECT.md)
 
-This page describes the **inputs, parameters, outputs, and limits** of the built-in data quality algorithms (nine default CPU checks plus optional GPU `Projection_Alignment`). It is for lookup and does not cover running them.
+This page describes the **inputs, parameters, outputs, and limits** of the built-in data quality algorithms (nine default CPU checks plus optional projection alignment and annotation verification). It is for lookup and does not cover running them.
 To inspect inputs, choose algorithms, execute them, and read the report, see [Run Algorithms](../how-to/RUN_AND_SELECT.md); output fields are in the [output objects and interface reference](OUTPUTS.md).
 
 Installed metadata and source define all parameters; example thresholds are not universal device calibration. Items are PASS, REVIEW, SALVAGE, or EXCLUDE; inapplicability and execution failure are distinct from quality judgments.
@@ -103,6 +103,10 @@ Use `Video_Integrity` to invoke the smudge check. Existing `View_Coverage` confi
 - **Limits:** Excluded from the default CPU `quality_cpu` preset; invoke explicitly with `--algorithm Projection_Alignment` or `--preset quality`. Requires CUDA, local offline SAM 2.1/SAM 3 weights, and confirmed calibration. `coverage_only` fallback, command/joint pose substitution, and implicit image scaling are forbidden; timestamp pairing does not prove acquisition synchronization.
 - [Method and invocation](../../src/edc/algorithms/data_quality/algorithms/Projection_Alignment/README.md)
 
+
+## S10_vision
+
+Use FLORA rows, Head and wrist recordings and certified mappings to trace candidates and field evidence. Explicit ID only. Planning is offline by default. External inference requires consent and may incur charges. Local text or field support cannot release a whole episode. [S10_vision](../../src/edc/algorithms/data_quality/algorithms/S10_vision/README.md)
 
 ## Related pages
 

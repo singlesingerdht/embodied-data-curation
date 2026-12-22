@@ -92,7 +92,13 @@ def to_result(algo, records, notes=None):
         text = '本次未检查：' + '；'.join(dict.fromkeys(
             f"{x['channel']}（{reasons.get(x['reason'], x['reason'])}）" for x in excluded))
         note = (note + '；' if note else '') + text
-    return AlgorithmResult(algo, items, note)
+    # Explicitly required checks must not release a skipped or partial episode.
+    # Existing plugins retain their not_applicable and decision semantics.
+    complete = None
+    if any(r.get('require_complete_assessment') for r in records):
+        from edc.execution.completeness import record_complete
+        complete = all(record_complete(r) for r in records) and all(i.status == 'checked' for i in items)
+    return AlgorithmResult(algo, items, note, assessment_complete=complete)
 
 
 def episode_results(run_dir, episode=None, notes=None):

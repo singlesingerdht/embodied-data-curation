@@ -15,6 +15,10 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: pip install '.[formats,test]' ./examples/plugins/algorithm
       - run: PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python -m pytest tests/edc -q
+      - name: Check opt-in annotation verification offline
+        run: |
+          pip install '.[s10-vision]'
+          PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python -m pytest tests/edc/test_s10_vision.py -q
       - run: python -m build
       - name: Check framework release contents
         run: python scripts/check_release_contents.py --dist dist
@@ -28,4 +32,4 @@ jobs:
           python -m venv /tmp/edc-base
           /tmp/edc-base/bin/pip install dist/*.whl
           cd /tmp
-          /tmp/edc-base/bin/python -c "import sys; from edc.algorithms.registry import algorithms; r=algorithms(); assert not r.discovery_errors; assert sum(p.spec.category=='data_quality' for p in r.plugins.values())==10; assert 'Projection_Alignment' in r.plugins; assert [p.spec.id for p in r.plugins.values() if p.spec.category=='task_value']==['Hand_Intervention','Initial_Placement_Assessment','Initial_State_Distribution','Progress_Stagnation_Attribution']; assert [p.spec.id for p in r.plugins.values() if p.spec.category=='policy_value']==['RoboDrop']; assert not ({'torch','transformers','sam2','sam3','cv2','PIL','dqs'} & set(sys.modules))"
+          /tmp/edc-base/bin/python -c "import sys; from edc.algorithms.registry import algorithms; r=algorithms(); assert not r.discovery_errors; assert sum(p.spec.category=='data_quality' for p in r.plugins.values())==11; assert list(r.plugins)[9:11]==['Projection_Alignment','S10_vision']; assert not r.plugins['S10_vision'].spec.presets; assert 'Projection_Alignment' in r.plugins; assert [p.spec.id for p in r.plugins.values() if p.spec.category=='task_value']==['Hand_Intervention','Initial_Placement_Assessment','Initial_State_Distribution','Progress_Stagnation_Attribution']; assert [p.spec.id for p in r.plugins.values() if p.spec.category=='policy_value']==['RoboDrop']; assert not ({'torch','transformers','sam2','sam3','cv2','PIL','av','requests','dqs'} & set(sys.modules))"

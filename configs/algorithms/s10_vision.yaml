@@ -1,0 +1,4 @@
+S10_vision:
+  manifest: s10.json
+  mode: offline
+  allow_external_inference: false

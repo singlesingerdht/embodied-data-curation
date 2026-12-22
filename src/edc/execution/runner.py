@@ -142,7 +142,8 @@ def run(dataset, preset="quality_cpu", output="results", algorithm_ids=None, par
                     if method_select and plugin.spec.id in method_select and episode.id not in method_select[plugin.spec.id]:
                         continue
                     entry = next((e for e in pool['algorithms'] if e['algorithm']['id'] == plugin.spec.id), None) if open_error is None else None
-                    if entry and selection_policy == 'runnable' and entry['availability'] == 'unavailable':
+                    if (entry and selection_policy == 'runnable' and entry['availability'] == 'unavailable'
+                            and not getattr(plugin, 'require_complete_assessment', False)):
                         continue
                     for instance in (entry.get('instances', [entry]) if entry else [None]):
                         jobs.append((plugin, instance))
@@ -157,6 +158,8 @@ def run(dataset, preset="quality_cpu", output="results", algorithm_ids=None, par
                         "instance_id": instance.get('instance_id', 'episode') if instance else 'episode',
                         "input_scope": instance.get('input_scope', {}) if instance else {},
                         "scope_complete": instance.get('scope_complete', True) if instance else True}
+                    if getattr(plugin, "require_complete_assessment", False):
+                        record["require_complete_assessment"] = True
                     work = root / ident
                     identity = episode.id if record['instance_id'] == 'episode' else episode.id + '@' + record['instance_id']
                     key = hashlib.sha256(identity.encode()).hexdigest()[:20]

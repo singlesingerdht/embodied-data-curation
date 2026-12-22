@@ -2,7 +2,7 @@
 
 [返回主页](../../README.zh-CN.md) · [English](ALGORITHMS.md) · [算法运行](../how-to/RUN_AND_SELECT.zh-CN.md)
 
-本页逐项说明内置数据质量算法（默认 9 项 CPU 检查及可选 GPU 项 `Projection_Alignment`）的**输入条件、参数、输出与判断、适用边界**，用于查询，不包含运行步骤。
+本页逐项说明内置数据质量算法（默认 9 项 CPU 检查及可选的投影对齐、动作标注核验）的**输入条件、参数、输出与判断、适用边界**，用于查询，不包含运行步骤。
 如何确认输入、选择算法、执行并阅读报告，见[算法运行](../how-to/RUN_AND_SELECT.zh-CN.md)；输出对象的字段见[接口与输出参考](OUTPUTS.zh-CN.md)。
 
 所有参数以安装版算法元数据及源码为准，示例参数不作为跨设备通用标定。共同结果表示为通过、复核、可救、排除；没有检查条件和执行失败与质量判断分开。
@@ -103,6 +103,10 @@
 - **边界：** 不加入默认 CPU `quality_cpu` 预设，需通过 `--algorithm Projection_Alignment` 或 `--preset quality` 显式调用。依赖 CUDA、本地离线 SAM 2.1/SAM 3 权重与已确认标定；禁止 `coverage_only` 降级、禁止用指令或关节值替代反馈位姿、禁止隐式缩放图像；时间匹配不证明硬件采集同步。
 - [方法与调用说明](../../src/edc/algorithms/data_quality/algorithms/Projection_Alignment/README.zh-CN.md)
 
+
+## S10_vision
+
+使用 FLORA 动作行、Head 与腕部视频、认证时间映射生成可追溯的候选和字段证据。仅按 ID 运行，默认离线。外发需要显式授权，可能产生费用。局部文字或字段支持不能证明整集通过。 [S10_vision](../../src/edc/algorithms/data_quality/algorithms/S10_vision/README.zh-CN.md)
 
 ## 相关页面
 

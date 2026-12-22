@@ -93,6 +93,8 @@ EDC 使用 `edc_*_v1` 标识输出格式，读取时校验受支持的版本。
 与[算法接入与内化](../how-to/ALGORITHM_INTEGRATION.zh-CN.md)。
 
 <a id="readers"></a>
+逐轨迹质量插件可声明 `require_complete_assessment = True`。被选中后即使缺输入也保留状态，quality.json 的对应结果写入 assessment_complete。范围未完成或存在未检查项时，单独运行该插件得到 unassessed。默认插件与历史结果保持原有判断。
+
 ## 读取器接口
 
 读取器插件注册到 `edc.readers`，须满足：
