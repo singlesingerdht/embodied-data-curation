@@ -15,6 +15,7 @@ lerobot = ["lerobot[dataset]==0.6.1; python_version >= '3.12'", "h5py>=3.8; pyth
 formats = ["h5py>=3.8", "pyarrow>=14", "rosbags>=0.10", "mcap>=1.1", "protobuf>=4.25", "av>=12", "opencv-python-headless>=4.8", "scipy>=1.10", "xxhash>=3"]
 test = ["pytest>=7", "build>=1", "matplotlib>=3.7", "pydantic>=2", "Pillow>=10", "tqdm>=4", "httpx>=0.28,<1"]
 
+s10-vision = ["av>=16", "Pillow>=10.1", "requests>=2.31,<3", "urllib3>=2,<3"]
 initial-state = ["Pillow>=10"]
 value-inputs = ["Pillow>=10", "av>=12", "opencv-python-headless>=4.8", "scipy>=1.10"]
 
@@ -30,6 +31,7 @@ namespaces = true
 [tool.setuptools.package-data]
 "edc.data" = ["channel_registry.yaml"]
 "edc.environments" = ["profiles.json"]
+"edc.algorithms.data_quality.algorithms.S10_vision" = ["SOURCE.json", "*.md", "_v5/runtime.json", "_v5/prompts/*.txt"]
 "edc.algorithms.data_quality.algorithms.Projection_Alignment" = ["SOURCE.json", "*.md"]
 "edc.algorithms.policy_value.algorithms.RoboDrop" = ["SOURCE.json", "*.md", "LICENSE*"]
 

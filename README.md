@@ -23,7 +23,7 @@ Across these three levels, the framework pursues two further advantages:
 - **Automation | Learn to assess from experience; improve choices through feedback.** Learn assessment criteria from expert demonstrations and use data and training feedback to guide selection, progressively reducing manual assessment, rule adjustment, and method selection. [Mechanisms and research evidence](https://singlesingerdht.github.io/embodied-data-curation/explanation/QUALITY_VALIDATION.html#quality-validation-automation)
 - **Evidence | Trace the basis of each choice and test its effects.** Connect selection to quality evidence, task progress, and model learning signals; record processing steps and validate choices with independent feedback. [Verifying choices](https://singlesingerdht.github.io/embodied-data-curation/explanation/QUALITY_VALIDATION.html#quality-validation-evidence)
 
-> EDC provides 9 data quality algorithms and 4 task value algorithms, with reports, evidence and selected-data export. See [model setup](docs/reference/MODEL_ENVIRONMENTS.md) for value algorithm environments and weights.
+> EDC provides 11 data quality algorithms (9 by default) and 4 task value algorithms, with reports, evidence and selected-data export. See [model setup](docs/reference/MODEL_ENVIRONMENTS.md) for value algorithm environments and weights.
 
 > **Long-term goal: you set the objective; the framework keeps exploring autonomously—which data to keep, which experience to learn from, and what to improve next.**
 
@@ -66,6 +66,7 @@ The default CPU quality collection has nine checks; `Projection_Alignment` is an
 | `Reset_Detection` | Distance from Home at the start and end | Position feedback, Home, and tolerances | [Reset](https://singlesingerdht.github.io/embodied-data-curation/reference/ALGORITHMS.html#algorithms-reset-detection) |
 | `Video_Integrity` | Image content, lens smudges and video integrity | Decodable frames or video | [Images and video](https://singlesingerdht.github.io/embodied-data-curation/reference/ALGORITHMS.html#algorithms-video-integrity) |
 | `Projection_Alignment` *(optional GPU)* | Calibrated EEF projection vs SAM 3/SAM 2.1 tracked arm masks | Calibrated RGB camera, feedback EEF pose (m), confirmed transforms, local SAM2/SAM3 & CUDA | [Projection alignment](src/edc/algorithms/data_quality/algorithms/Projection_Alignment/README.md) |
+| `S10_vision` | Action annotations and video consistency (opt-in) | FLORA annotations, Head and wrist videos, certified clocks | [Offline plans and consent](src/edc/algorithms/data_quality/algorithms/S10_vision/README.md) |
 
 ### Layer 2 · Task value (`task_value`)
 
@@ -107,7 +108,7 @@ edc run /path/to/libero_10 --backend compat --algorithm RoboDrop \
 
 ```text
 src/edc/algorithms/
-├── data_quality/algorithms/      # 9 data quality checks
+├── data_quality/algorithms/      # 9 default checks and 2 optional checks
 ├── task_value/algorithms/
 │   ├── Initial_Placement_Assessment/
 │   ├── Initial_State_Distribution/

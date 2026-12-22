@@ -1,6 +1,7 @@
 include README.md README.zh-CN.md CONTRIBUTING.md AGENTS.md
 recursive-include src/edc *.py *.yaml *.md SOURCE.json LICENSE*
 include src/edc/environments/profiles.json
+include src/edc/algorithms/data_quality/algorithms/S10_vision/_v5/runtime.json src/edc/algorithms/data_quality/algorithms/S10_vision/_v5/prompts/*.txt
 include src/edc/algorithms/augmentation/algorithms/.gitkeep
 include src/edc/algorithms/editing/algorithms/.gitkeep
 recursive-include configs *.yaml *.json *.urdf

@@ -38,9 +38,13 @@ def test_external_plugins_must_use_current_category_names(old, new):
 def test_only_implemented_assessment_layers_are_registered():
     registry = algorithms()
     owned = [plugin.spec for name, plugin in registry.plugins.items() if '__' not in name]
-    assert [s.category for s in owned] == ['data_quality'] * 10 + ['task_value'] * 4 + ['policy_value']
+    assert [s.category for s in owned] == ['data_quality'] * 11 + ['task_value'] * 4 + ['policy_value']
     assert 'Projection_Alignment' in registry.plugins
     assert 'quality_cpu' not in registry.plugins['Projection_Alignment'].spec.presets
     assert 'quality' in registry.plugins['Projection_Alignment'].spec.presets
+    assert [s.id for s in owned[:11]] == [p.spec.id for p in quality_builtins()] + [
+        'Projection_Alignment', 'S10_vision']
+    assert [s.id for s in owned].count('S10_vision') == 1
+    assert registry.plugins['S10_vision'].spec.presets == ()
     assert owned[-1].id == 'RoboDrop'
     assert 'OpenPI_Episode_Shapley' not in registry.plugins

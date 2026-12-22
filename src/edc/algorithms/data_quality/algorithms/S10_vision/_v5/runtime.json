@@ -1,0 +1,11 @@
+{
+  "group_size": 5,
+  "frames_per_second": 4,
+  "min_frames": 8,
+  "max_frames_per_clip": 28,
+  "image_edge": 448,
+  "padding_s": 0.6,
+  "max_video_views": 4,
+  "max_video_members": 6,
+  "text_batch_size": 8
+}

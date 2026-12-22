@@ -1,0 +1,27 @@
+{
+  "algorithm_id": "S10_vision",
+  "category": "data_quality",
+  "version": "5.0.0",
+  "interface_version": 1,
+  "method": "s10.head-boundary.v5",
+  "vision_protocol": "s10.fields.v4",
+  "origin": {
+    "authors": ["S10 contributors"],
+    "source_path": "s10/morouter/workload.py, s10/src, s10/batch and s10_api/wire.py",
+    "source_sha256": "f4e201cee5ad401aa56075eba919ce1007a362963d9f74ebf41396eff463013c",
+    "revision": "V5 final continuation, no Git metadata",
+    "license": "Internal use only. No public redistribution grant confirmed."
+  },
+  "prompts": {
+    "origin": "S10 V5, same authorization boundary as the implementation",
+    "resources": ["_v5/prompts/identity.txt", "_v5/prompts/meaning.txt", "_v5/prompts/video_question.txt", "_v5/morouter/protocol4.py"]
+  },
+  "external_models": [
+    {"name": "qwen3.8-flash", "endpoint": "https://api.morouter.com/v1/chat/completions",
+     "license_note": "Hosted service subject to provider terms. No model distributed."}
+  ],
+  "runtime": "_v5/runtime.json",
+  "dependencies": ["numpy", "PyYAML", "av", "Pillow", "requests", "urllib3"],
+  "third_party": "Installed separately from their Python distributions under upstream terms. No bundled wheels or FFmpeg executable.",
+  "data": "Synthetic example only. Users must authorize any external transfer of their own data."
+}

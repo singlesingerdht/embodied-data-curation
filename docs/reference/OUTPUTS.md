@@ -95,6 +95,8 @@ Constants are maintained in `edc.schemas`. For custom value algorithms, see
 [algorithm integration](../how-to/ALGORITHM_INTEGRATION.md).
 
 <a id="readers"></a>
+An episode quality plugin can set `require_complete_assessment = True`. Selected checks then retain unavailable records. Their quality.json results include assessment_complete. Missing coverage or unchecked items yield unassessed when the plugin runs alone. Existing plugins and historical results retain their behavior.
+
 ## Reader interface
 
 Reader plugins register under `edc.readers` and must:
