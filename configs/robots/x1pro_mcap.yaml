@@ -4,15 +4,18 @@
 robot:
   name: x1pro_mcap
   confirmed_by: zhangjiayan
-  signature: 746600bd13f12b44
+  signature: 5c4c4c17b7e40460
 
-# ROS 消息自带 header 时间；仅声明可选的分段/停顿标记话题（无有效标记或仅 drop 时自动走兜底路径）
+# ROS 消息自带 header 时间；声明可选的分段/停顿标记话题与本机型标定有效性检查
 data:
   pause_markers:
     source: /distribute_data
     format: suffix_01
     separator: "|"
     ignore: [drop]
+  calibration_check:
+    source: /calibration_params
+    required_true: [intrinsics_valid, extrinsic_valid]
 
 arms:
   left:

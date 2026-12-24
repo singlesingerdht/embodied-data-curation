@@ -10,10 +10,10 @@ Installed metadata and source define all parameters; example thresholds are not 
 <a id="structure-check"></a>
 ## Structure_Check
 
-- **Input:** Channel catalog, declared camera requirements, duration, and robot parts.
-- **Parameters:** Card `data.min_duration_s` defaults to 3 seconds; configuration defines required content.
-- **Output/rules:** Structure score, missing content, and duration findings. Required missing content or short episodes affect decisions; very short episodes may block subsequent checks.
-- **Limits:** Checks structural conditions: channels, cameras, and duration.
+- **Input:** Channel catalog, declared camera requirements, duration, robot parts, and optional calibration message validity rule (`data.calibration_check`).
+- **Parameters:** Card `data.min_duration_s` defaults to 3 seconds; required content and calibration boolean flags are defined by robot configuration.
+- **Output/rules:** Structure score, missing content, calibration validity, and duration findings. Missing required content, invalid/missing calibration, or short episodes affect decisions; very short episodes may block subsequent checks.
+- **Limits:** Checks structural conditions: channels, cameras, duration, and configured calibration validity.
 - [Implementation](../../src/edc/algorithms/data_quality/algorithms/Structure_Check/)
 
 <a id="numeric-check"></a>

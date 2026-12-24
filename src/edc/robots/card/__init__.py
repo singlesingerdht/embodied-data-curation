@@ -21,12 +21,14 @@ from .common import CardError, Builder, edc_command, indices, number
 from .sensors import add_cameras, add_imu, add_other
 from .urdf import urdf_chain, urdf_route
 
-__all__ = ['CardError', 'card_digest', 'compile_card', 'edc_command', 'indices', 'is_card', 'normalize_pause_markers', 'number', 'urdf_chain', 'urdf_route']
+__all__ = ['CardError', 'card_digest', 'compile_card', 'edc_command', 'indices', 'is_card',
+           'normalize_calibration_check', 'normalize_pause_markers', 'number', 'urdf_chain', 'urdf_route']
 TOP_KEYS = {'robot', 'data', 'arms', 'cameras', 'imu', 'other', 'checks'}
 ROBOT_KEYS = {'name', 'confirmed_by', 'signature', 'version'}
-DATA_KEYS = {'time', 'time_note', 'min_duration_s', 'video_frame_time', 'episode_group', 'pause_markers'}
+DATA_KEYS = {'time', 'time_note', 'min_duration_s', 'video_frame_time', 'episode_group', 'pause_markers', 'calibration_check'}
 PAUSE_MARKER_KEYS = {'source', 'field', 'format', 'separator', 'ignore'}
 PAUSE_MARKER_FORMATS = {'suffix_01'}
+CALIBRATION_CHECK_KEYS = {'source', 'required_true'}
 _ENV_REF = re.compile(r'\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}')
 _MODEL_PLACEHOLDER = '/path/to/models/'
 
@@ -169,6 +171,27 @@ def normalize_pause_markers(spec):
     return normalized
 
 
+def normalize_calibration_check(spec):
+    """校验并规范化可选的 data.calibration_check 配置（标定消息布尔有效性声明）。"""
+    if not isinstance(spec, dict):
+        raise CardError('data.calibration_check 必须是映射，如 {source: /topic, required_true: [field1, field2]}')
+    unknown = set(spec) - CALIBRATION_CHECK_KEYS
+    if unknown:
+        raise CardError(f'data.calibration_check 里不认识的项：{", ".join(sorted(unknown))}'
+                        f'（可用：{", ".join(sorted(CALIBRATION_CHECK_KEYS))}）')
+    source = spec.get('source')
+    if not isinstance(source, str) or not source.strip():
+        raise CardError('data.calibration_check.source 必填且为非空字符串')
+    required_true = spec.get('required_true')
+    if (not isinstance(required_true, list) or not required_true
+            or any(not isinstance(item, str) or not item.strip() for item in required_true)):
+        raise CardError('data.calibration_check.required_true 必填且为非空字段名列表')
+    fields = [item.strip() for item in required_true]
+    if len(set(fields)) != len(fields):
+        raise CardError('data.calibration_check.required_true 不能有重复字段名')
+    return {'source': source.strip(), 'required_true': fields}
+
+
 def add_data(profile, data):
     time = data.get('time')
     profile['time_declared'] = time is not None or data.get('time_note') is not None
@@ -191,6 +214,8 @@ def add_data(profile, data):
         profile['video_frame_time'] = 'rows'
     if data.get('pause_markers') is not None:
         profile['pause_markers'] = normalize_pause_markers(data['pause_markers'])
+    if data.get('calibration_check') is not None:
+        profile['calibration_check'] = normalize_calibration_check(data['calibration_check'])
 
 
 def add_numeric(build, numeric):

@@ -25,7 +25,7 @@ try:
 except ImportError:
     _HAS_ROSBAGS = False
 
-from .ros_metadata import parse_pause_markers
+from .ros_metadata import CalibrationCheckCollector, parse_pause_markers
 
 _NUMERIC_MODALITIES = {MODALITY_IMU, MODALITY_JOINT_STATE, MODALITY_CMD, MODALITY_POSE, 'odometry'}
 
@@ -56,6 +56,9 @@ class McapReader(DataReader):
         marker_topic = marker_spec.get("source") if isinstance(marker_spec, dict) else None
         marker_field = (marker_spec.get("field") or "data") if isinstance(marker_spec, dict) else "data"
         marker_events = []
+        cal_spec = self.hints.get("calibration_check") if isinstance(self.hints, dict) else None
+        cal_collector = CalibrationCheckCollector(cal_spec) if isinstance(cal_spec, dict) else None
+        cal_topic = cal_collector.source if cal_collector is not None else None
         with open(p, "rb") as f:
             reader = make_reader(f)
             # One pass works with and without MCAP summary/index records.
@@ -96,6 +99,7 @@ class McapReader(DataReader):
                 ti = topics[ch.topic]
                 raw_container[ch.topic].append(int(msg.log_time))
                 stamp = None
+                cal_recorded = False
                 if ch.message_encoding in {'cdr', 'ros1'} and _HAS_ROSBAGS and schema:
                     try:
                         if ch.topic not in ros_stores:
@@ -115,8 +119,26 @@ class McapReader(DataReader):
                             text = getattr(decoded, marker_field, None)
                             if isinstance(text, str):
                                 marker_events.append((msg.log_time * 1e-9, text))
+                        if cal_collector is not None and ch.topic == cal_topic:
+                            cal_collector.record_message(decoded, timestamp=msg.log_time * 1e-9)
+                            cal_recorded = True
                     except Exception as exc:
                         errors.setdefault(ch.topic + ':header', str(exc))
+                        if cal_collector is not None and ch.topic == cal_topic:
+                            cal_collector.record_decode_error(exc, timestamp=msg.log_time * 1e-9)
+                            cal_recorded = True
+                if cal_collector is not None and ch.topic == cal_topic and not cal_recorded:
+                    if ch.topic in self._protobuf_classes:
+                        try:
+                            pb_msg = self._protobuf_classes[ch.topic].FromString(msg.data)
+                            cal_collector.record_message(pb_msg, timestamp=msg.log_time * 1e-9)
+                        except Exception as exc:
+                            cal_collector.record_decode_error(exc, timestamp=msg.log_time * 1e-9)
+                    else:
+                        reason = errors.get(ch.topic) or (
+                            f"无法解码标定消息（encoding={ch.message_encoding!r}，schema={'有' if schema else '无'}）"
+                        )
+                        cal_collector.record_decode_error(reason, timestamp=msg.log_time * 1e-9)
                 raw_header[ch.topic].append(stamp)
                 if ch.topic in self._protobuf_values:
                     from .protobuf import numeric_values
@@ -132,6 +154,13 @@ class McapReader(DataReader):
                 ti.timestamps.append(seconds)
                 global_start = min(global_start, seconds)
                 global_end = max(global_end, seconds)
+            if cal_collector is not None and not cal_collector.topic_present:
+                try:
+                    summary = reader.get_summary()
+                    if summary and any(c.topic == cal_topic for c in (summary.channels or {}).values()):
+                        cal_collector.mark_topic_present()
+                except Exception:
+                    pass
 
         from .timeline import set_recorded_timelines
         for name, topic in topics.items():
@@ -144,6 +173,11 @@ class McapReader(DataReader):
             declared_windows = parse_pause_markers(marker_events, marker_spec)
             if declared_windows is not None:
                 extra["declared_pause_windows"] = declared_windows
+        if cal_collector is not None:
+            extra["calibration_check"] = cal_collector.finalize()
+            cal_params = cal_collector.finalize_params()
+            if cal_params is not None:
+                extra["calibration"] = cal_params
         self._info = DataInfo(
             path=self._path, format=FORMAT_MCAP, duration=duration,
             start_time=global_start if global_start < float("inf") else 0.0,

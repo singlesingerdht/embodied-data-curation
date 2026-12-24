@@ -90,8 +90,12 @@ class Episode:
                 from edc.data.readers.structured import open_structured
                 reader, info = open_structured(self)
             else:
-                reader_hints = {"pause_markers": self.profile["pause_markers"]} if self.profile.get("pause_markers") else None
-                reader = base.DataReader.create(str(self.path), hints=reader_hints)
+                reader_hints = {}
+                if self.profile.get("pause_markers"):
+                    reader_hints["pause_markers"] = self.profile["pause_markers"]
+                if self.profile.get("calibration_check"):
+                    reader_hints["calibration_check"] = self.profile["calibration_check"]
+                reader = base.DataReader.create(str(self.path), hints=reader_hints or None)
                 info = reader.open(str(self.path))
             from edc.robots.mapping import add_selected_topics
             add_selected_topics(info, self.profile)
@@ -221,6 +225,10 @@ class Episode:
             info.extra["edc_profile"] = self.profile
             if "declared_pause_windows" in info.extra and "declared_pause_windows" not in self.metadata:
                 self.metadata["declared_pause_windows"] = copy.deepcopy(info.extra["declared_pause_windows"])
+            if "calibration_check" in info.extra and "calibration_check" not in self.metadata:
+                self.metadata["calibration_check"] = copy.deepcopy(info.extra["calibration_check"])
+            if "calibration" in info.extra and "calibration" not in self.metadata:
+                self.metadata["calibration"] = copy.deepcopy(info.extra["calibration"])
             self._reader, self._info, self.channels = reader, info, channels
             if self.selector.get('edc_channels') is not None:
                 from edc.algorithms.channel_names import resolve_channel_parameters

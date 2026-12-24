@@ -28,7 +28,9 @@ class Algorithm(BuiltinAlgorithm):
         try:
             result = module.assess(str(ep.path), topics, required_topics=ep.profile.get("required_channels"),
                 camera_requirements=ep.profile.get("camera_requirements"),
-                channel_config=ep.profile.get("channels", {}), **params)
+                channel_config=ep.profile.get("channels", {}),
+                calibration_spec=ep.profile.get("calibration_check"),
+                calibration_data=(ep.metadata or {}).get("calibration_check"), **params)
         finally:
             module.check_structure = check
         if short:

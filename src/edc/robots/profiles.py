@@ -33,6 +33,9 @@ def load_profile(value=None, *, base=None):
     if profile.get("pause_markers") is not None:
         from edc.robots.card import normalize_pause_markers
         profile["pause_markers"] = normalize_pause_markers(profile["pause_markers"])
+    if profile.get("calibration_check") is not None:
+        from edc.robots.card import normalize_calibration_check
+        profile["calibration_check"] = normalize_calibration_check(profile["calibration_check"])
     from edc.algorithms.data_quality.algorithms.Numeric_Check.review import numeric_review
     numeric_review(profile)  # Validate editable thresholds and confirmation structure.
     for name, channel in profile.get("channels", {}).items():

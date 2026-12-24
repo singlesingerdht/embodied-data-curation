@@ -62,12 +62,19 @@ class RosBagReader(DataReader):
         marker_topic = marker_spec.get('source') if isinstance(marker_spec, dict) else None
         marker_field = (marker_spec.get('field') or 'data') if isinstance(marker_spec, dict) else 'data'
         marker_events = []
+        cal_spec = self.hints.get('calibration_check') if isinstance(self.hints, dict) else None
         # Every message is already deserialized here for its header; keep numeric rows of
         # non-image topics so channel_values() never rescans the (image-dominated) bag.
         values, uncached = {}, set()
-        from .ros_metadata import parse_pause_markers, record_odometry_frames
+        from .ros_metadata import CalibrationCheckCollector, parse_pause_markers, record_odometry_frames
+        cal_collector = CalibrationCheckCollector(cal_spec) if isinstance(cal_spec, dict) else None
+        cal_topic = cal_collector.source if cal_collector is not None else None
         from .timeline import header_nanoseconds, set_recorded_timelines
         with _reader(path) as reader:
+            if cal_collector is not None and any(
+                c.topic == cal_topic for c in (getattr(reader, 'connections', None) or ())
+            ):
+                cal_collector.mark_topic_present()
             for connection, timestamp, raw in reader.messages():
                 name = connection.topic
                 if name not in topics:
@@ -91,9 +98,13 @@ class RosBagReader(DataReader):
                         text = getattr(message, marker_field, None)
                         if isinstance(text, str):
                             marker_events.append((timestamp * 1e-9, text))
+                    if cal_collector is not None and name == cal_topic:
+                        cal_collector.record_message(message, timestamp=timestamp * 1e-9)
                     acquired[name].append(header_nanoseconds(message))
                     sequences[name].append(getattr(getattr(message, 'header', None), 'seq', None))
-                except Exception:
+                except Exception as exc:
+                    if cal_collector is not None and name == cal_topic:
+                        cal_collector.record_decode_error(exc, timestamp=timestamp * 1e-9)
                     acquired[name].append(None)
                     sequences[name].append(None)
                     uncached.add(name)
@@ -122,6 +133,11 @@ class RosBagReader(DataReader):
             declared_windows = parse_pause_markers(marker_events, marker_spec)
             if declared_windows is not None:
                 extra['declared_pause_windows'] = declared_windows
+        if cal_collector is not None:
+            extra['calibration_check'] = cal_collector.finalize()
+            cal_params = cal_collector.finalize_params()
+            if cal_params is not None:
+                extra['calibration'] = cal_params
         self._info = DataInfo(path=str(path), format=fmt, topics=topics,
             start_time=min(times), end_time=max(times), duration=max(times)-min(times),
             extra=extra)

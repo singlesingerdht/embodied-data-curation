@@ -47,6 +47,9 @@ data:                          # 表格数据（LeRobot、JSON、HDF5、Parquet�
   #   写了之后 source 写子组里面的名字（obs/robot0_joint_pos），不带 data/demo_0/（例：franka_panda.yaml）
   # min_duration_s: 3.0
   #   最短时长（秒），默认 3；短于它的数据判排除，其余检查不做
+  # calibration_check: {source: /calibration_params, required_true: [intrinsics_valid, extrinsic_valid]}
+  #   选填（ROS bag / MCAP）：要求标定话题存在、可解码且所有消息里指定布尔字段均为 true，否则结构完整性判排除；
+  #   同时把解析后的标定参数挂到 episode.metadata['calibration'] 供下游算法调用（例：x1pro_mcap.yaml）
 
 arms:                          # 必填，至少一条手臂
   left:                        # 手臂名：双臂用 left / right；单臂随便起名（如 main）

@@ -5,6 +5,7 @@
   - 通道完整性: 必需通道存在 + 消息数非零
   - 相机配对: 每个 image topic 有对应 camera_info
   - 相机配置: 显式 sensor_id 对应的必需模态存在且非空
+  - 标定有效性 (按机器人配置可选): 声明的标定话题存在、可解码且所有消息中要求字段均为 true
 """
 import os
 from pathlib import Path
@@ -145,10 +146,119 @@ def check_camera_configuration(topics, requirements=None, channel_config=None):
             "scope": "explicit required modalities per sensor; no symmetry inference"}
 
 
+def _calibration_field_label(field: str) -> str:
+    """将常见标定布尔字段名映射为通俗中文名称，未知字段保持原名。"""
+    low = str(field).lower()
+    if "intrinsic" in low:
+        return "内参"
+    if "extrinsic" in low:
+        return "外参"
+    return str(field)
+
+
+def _format_calibration_false(field: str, false_count: int, msg_count: int) -> str:
+    label = _calibration_field_label(field)
+    count_part = "" if msg_count == 1 else f"，{false_count}/{msg_count} 条"
+    return f"{label}未标定（{field}=false{count_part}）"
+
+
+def check_calibration(calibration_spec=None, calibration_data=None) -> dict:
+    """按机器人配置检查标定消息中的必需布尔字段是否全部为 true。"""
+    if not calibration_spec:
+        return {
+            "configured": False,
+            "evaluated": False,
+            "severity": "not_applicable",
+            "status": "not_configured",
+            "reason": "未配置标定检查",
+        }
+    source = str(calibration_spec["source"])
+    required_true = [str(f) for f in calibration_spec["required_true"]]
+    base = {
+        "configured": True,
+        "evaluated": True,
+        "source": source,
+        "required_true": required_true,
+        "topic_present": False,
+        "message_count": 0,
+        "valid_message_count": 0,
+        "invalid_message_count": 0,
+        "decode_error_count": 0,
+        "failed_fields": [],
+        "missing_fields": [],
+        "invalid_type_fields": [],
+        "field_stats": {},
+        "invalid_samples": [],
+        "decode_errors": [],
+    }
+    if not isinstance(calibration_data, dict) or not calibration_data.get("topic_present"):
+        return {**base, "status": "missing_topic", "severity": "error", "passed": False,
+                "reason": f"缺少标定话题：{source}"}
+
+    msg_count = int(calibration_data.get("message_count", 0) or 0)
+    valid_count = int(calibration_data.get("valid_message_count", 0) or 0)
+    invalid_count = int(calibration_data.get("invalid_message_count", 0) or 0)
+    decode_err_count = int(calibration_data.get("decode_error_count", 0) or 0)
+    field_stats = calibration_data.get("field_stats") or {}
+    invalid_samples = list(calibration_data.get("invalid_samples") or [])
+    decode_errors = list(calibration_data.get("decode_errors") or [])
+
+    failed_fields = [f for f in required_true if int((field_stats.get(f) or {}).get("false_count", 0) or 0) > 0]
+    missing_fields = [f for f in required_true if int((field_stats.get(f) or {}).get("missing_count", 0) or 0) > 0]
+    invalid_type_fields = [
+        f for f in required_true if int((field_stats.get(f) or {}).get("invalid_type_count", 0) or 0) > 0
+    ]
+    base.update(
+        topic_present=True,
+        message_count=msg_count,
+        valid_message_count=valid_count,
+        invalid_message_count=invalid_count,
+        decode_error_count=decode_err_count,
+        failed_fields=failed_fields,
+        missing_fields=missing_fields,
+        invalid_type_fields=invalid_type_fields,
+        field_stats=field_stats,
+        invalid_samples=invalid_samples,
+        decode_errors=decode_errors,
+    )
+    if msg_count == 0:
+        return {**base, "status": "empty", "severity": "error", "passed": False,
+                "reason": f"标定话题无消息：{source}"}
+
+    parts = []
+    for f in required_true:
+        st = field_stats.get(f) or {}
+        fc = int(st.get("false_count", 0) or 0)
+        mc = int(st.get("missing_count", 0) or 0)
+        tc = int(st.get("invalid_type_count", 0) or 0)
+        if fc > 0:
+            parts.append(_format_calibration_false(f, fc, msg_count))
+        if mc > 0:
+            parts.append(f"缺少字段 {f}" if msg_count == 1 else f"缺少字段 {f}（{mc}/{msg_count} 条）")
+        if tc > 0:
+            parts.append(f"{f} 类型非布尔值" if msg_count == 1 else f"{f} 类型非布尔值（{tc}/{msg_count} 条）")
+    detail = "、".join(parts)
+
+    if decode_err_count > 0:
+        reason = f"标定消息解码失败（{source}）：{decode_err_count}/{msg_count} 条解码失败"
+        if detail:
+            reason += f"；另含 {detail}"
+        return {**base, "status": "decode_error", "severity": "error", "passed": False, "reason": reason}
+
+    if invalid_count > 0 or detail:
+        reason = f"标定无效（{source}）：{detail or f'{invalid_count}/{msg_count} 条不满足要求'}"
+        return {**base, "status": "invalid", "severity": "error", "passed": False, "reason": reason}
+
+    flags = "、".join(f"{f}=true" for f in required_true)
+    return {**base, "status": "valid", "severity": "pass", "passed": True,
+            "reason": f"{source} 标定有效（{flags}，共 {msg_count} 条）"}
+
+
 def check_structure(path: str,
                     topics: Optional[Dict[str, TopicInfo]] = None,
                     required_topics: Optional[List[str]] = None,
-                    camera_requirements=None, channel_config=None) -> dict:
+                    camera_requirements=None, channel_config=None,
+                    calibration_spec=None, calibration_data=None) -> dict:
     """一站式结构检查"""
     fi = check_file_integrity(path)
     if fi["severity"] == "error":
@@ -157,11 +267,13 @@ def check_structure(path: str,
     tp = check_topics(topics, required_topics) if topics else {"severity": "pass"}
     cp = check_camera_pairs(topics) if topics else {"severity": "pass"}
     cs = check_camera_configuration(topics, camera_requirements, channel_config)
+    cal = check_calibration(calibration_spec, calibration_data)
     rank = {"pass": 0, "warning": 1, "error": 2}
     sev = max(fi["severity"], tp.get("severity", "pass"),
               cp.get("severity", "pass"), cs.get("severity", "pass"),
+              cal.get("severity", "pass") if cal.get("configured") else "pass",
               key=lambda s: rank.get(s, 0))
-    return {
+    res = {
         "file_integrity": fi,
         "topics": tp,
         "camera_pairs": cp,
@@ -171,3 +283,6 @@ def check_structure(path: str,
         "severity": sev,
         "passed": sev == "pass",
     }
+    if cal.get("configured"):
+        res["calibration"] = cal
+    return res

@@ -5,6 +5,7 @@ from edc.algorithms.data_quality.algorithms.Structure_Check.structure_check impo
 
 S_DEFAULTS = {"文件存在": 0.20, "文件可读": 0.20, "格式支持": 0.15,
               "通道完整性": 0.20, "相机配对": 0.15, "相机对称": 0.10}
+_CALIBRATION_WEIGHT = 0.15
 
 _CAMERA_STATUS_LABELS = {
     "missing": "缺少",
@@ -43,11 +44,16 @@ def _sev_to_passed(sev: str) -> bool:
 
 
 def assess(path: str, topics: dict = None, required_topics: list = None,
-           weights: dict = None, camera_requirements=None, channel_config=None) -> dict:
-    s_weights, s_warns = normalize_weights(S_DEFAULTS, weights, "结构完整性")
-
+           weights: dict = None, camera_requirements=None, channel_config=None,
+           calibration_spec=None, calibration_data=None) -> dict:
     # 直接调用一站式检查
-    result = check_structure(path, topics, required_topics, camera_requirements, channel_config)
+    result = check_structure(
+        path, topics, required_topics, camera_requirements, channel_config,
+        calibration_spec=calibration_spec, calibration_data=calibration_data,
+    )
+    cal = result.get("calibration")
+    defaults = {**S_DEFAULTS, "标定有效性": _CALIBRATION_WEIGHT} if (cal and cal.get("configured")) else S_DEFAULTS
+    s_weights, s_warns = normalize_weights(defaults, weights, "结构完整性")
     fi = result["file_integrity"]
 
     subs = []
@@ -81,6 +87,9 @@ def assess(path: str, topics: dict = None, required_topics: list = None,
     cs = result.get("camera_configuration", {})
     atoms.append(("相机对称", cs.get("severity", "not_evaluated"), _camera_config_summary(cs)))
 
+    if cal and cal.get("configured"):
+        atoms.append(("标定有效性", cal.get("severity", "error"), cal.get("reason") or ""))
+
     s_any_zero = False
     for name, sev, raw_val in atoms:
         if sev == "not_evaluated":
@@ -112,7 +121,7 @@ def assess(path: str, topics: dict = None, required_topics: list = None,
         "name": "结构完整性", "module_key": "structure_check", "max_score": 100,
         "total_score": total, "passed": passed, "sub_indicators": subs,
         "warnings": s_warns, "grade": to_grade(total),
-        "threshold_profile": {"thresholds": dict(S_DEFAULTS)},
+        "threshold_profile": {"thresholds": dict(defaults)},
     }
     report = format_report(module, threshold=85.0)
     report["structure"] = result

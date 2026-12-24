@@ -2,7 +2,7 @@
 from edc.algorithms.base import EXCLUDE
 
 
-GUIDE = '缺少必需相机、必需通道或录制时长过短：请核对数据源是否完整录齐了对应话题，或确认数据是否未录完即中断。'  # Shown above this algorithm's problems in the report.
+GUIDE = '缺少必需相机、必需通道、标定无效或录制时长过短：请核对数据源是否完整录齐对应话题、标定参数是否有效，或确认数据是否未录完即中断。'  # Shown above this algorithm's problems in the report.
 
 
 def _camera_display(check, labels):
@@ -101,6 +101,34 @@ def _analyze_structure(report, labels):
         short_fatal.append('缺必需通道：' + _short_list(missing_topics, '个'))
     if empty_topics:
         nonfatal.append('空通道：' + '、'.join(empty_topics))
+
+    cal = structure.get('calibration') or {}
+    if cal.get('configured') and cal.get('severity') == 'error':
+        source = str(cal.get('source') or '标定话题')
+        status = cal.get('status')
+        if status == 'missing_topic':
+            fatal.append(cal.get('reason') or f'缺少标定话题：{source}')
+            short_fatal.append(f'缺标定话题（{source}）')
+        elif status == 'empty':
+            fatal.append(cal.get('reason') or f'标定话题无消息：{source}')
+            short_fatal.append(f'标定无消息（{source}）')
+        elif status == 'decode_error':
+            fatal.append(cal.get('reason') or f'标定消息解码失败（{source}）')
+            short_fatal.append(f'标定解码失败（{source}）')
+        else:
+            fatal.append(cal.get('reason') or f'标定无效（{source}）')
+            failed = list(cal.get('failed_fields') or [])
+            other_bad = list(dict.fromkeys([
+                *(cal.get('missing_fields') or []),
+                *(cal.get('invalid_type_fields') or []),
+            ]))
+            if failed and not other_bad:
+                from edc.algorithms.data_quality.algorithms.Structure_Check.structure_check import _calibration_field_label
+                names = list(dict.fromkeys(_calibration_field_label(f) for f in failed))
+                short_fatal.append(f'{"、".join(names)}未标定')
+            else:
+                bad_fields = list(dict.fromkeys([*failed, *other_bad]))
+                short_fatal.append(f'标定无效（{"、".join(bad_fields)}）' if bad_fields else f'标定无效（{source}）')
 
     pairing = _pairing_text(structure.get('camera_pairs'), mark_nonfatal=True)
     if pairing:

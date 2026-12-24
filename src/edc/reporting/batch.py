@@ -434,14 +434,41 @@ def _dq_causes(algo, result, names):
             time_loc = f'总长 {m_s.group(1)} 秒' if m_s else ''
             detail = f'低于机型要求（至少 {m_min.group(1)} 秒）' if m_min else _clip(first, 64)
             return [_make_cause(level, '数据太短', topic='整条数据', time_loc=time_loc, detail=detail)]
+        causes = []
         m_cam = re.search(r'缺少必需相机：([^；。]+)', reason)
         if m_cam:
             tag = _clip(_first_clause(note), 28) if note else '缺少必需相机'
-            return [_make_cause(level, '缺少必需相机', topic=_clip(m_cam.group(1), 64), detail='必需相机缺失', tag=tag)]
+            causes.append(_make_cause(level, '缺少必需相机', topic=_clip(m_cam.group(1), 64), detail='必需相机缺失', tag=tag))
         m_top = re.search(r'缺少必需通道：([^；。]+)', reason)
         if m_top:
             tag = _clip(_first_clause(note), 28) if note else '缺少必需通道'
-            return [_make_cause(level, '缺少必需通道', topic=_clip(m_top.group(1), 64), detail='必需通道缺失', tag=tag)]
+            causes.append(_make_cause(level, '缺少必需通道', topic=_clip(m_top.group(1), 64), detail='必需通道缺失', tag=tag))
+        m_cal_missing = re.search(r'缺少标定话题：([^；。]+)', reason)
+        if m_cal_missing:
+            causes.append(_make_cause(
+                level, '缺少标定话题', topic=m_cal_missing.group(1).strip(),
+                detail='标定话题缺失', tag='缺少标定话题',
+            ))
+        m_cal_empty = re.search(r'标定话题无消息：([^；。]+)', reason)
+        if m_cal_empty:
+            causes.append(_make_cause(
+                level, '标定无消息', topic=m_cal_empty.group(1).strip(),
+                detail='标定话题消息数为 0', tag='标定无消息',
+            ))
+        m_cal_dec = re.search(r'标定消息解码失败（([^）]+)）(?:：([^；。]+))?', reason)
+        if m_cal_dec:
+            causes.append(_make_cause(
+                level, '标定解码失败', topic=m_cal_dec.group(1).strip(),
+                detail=_clip(m_cal_dec.group(2) or '标定消息解码失败', 120), tag='标定解码失败',
+            ))
+        m_cal_inv = re.search(r'标定无效（([^）]+)）(?:：([^；。]+))?', reason)
+        if m_cal_inv:
+            causes.append(_make_cause(
+                level, '标定无效', topic=m_cal_inv.group(1).strip(),
+                detail=_clip(m_cal_inv.group(2) or '标定参数无效', 120), tag='标定无效',
+            ))
+        if causes:
+            return causes
         cat = _clip(_first_clause(note or first), 28) or f'{algo_name}{LEVEL[level][0]}'
         return [_make_cause(level, cat, detail=_clip(first or note, 72), tag=cat)]
 

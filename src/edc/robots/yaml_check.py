@@ -87,6 +87,17 @@ def check_yaml(robot, data, log=print):
                     f'{values.shape[1] if values.ndim > 1 else 1} 个数，范围 {span}' + (f'，{bad} 个 NaN/无穷大' if bad else '')
                     + (f'，yaml 写的范围 [{declared["range"][0]:g}, {declared["range"][1]:g}]' if declared else '')
                     + (f'，{outside} 个数超出' if outside else ''))
+        cal_spec = profile.get('calibration_check')
+        if cal_spec:
+            from edc.algorithms.data_quality.algorithms.Structure_Check.structure_check import check_calibration
+            cal = check_calibration(cal_spec, (raw.metadata or {}).get('calibration_check'))
+            schema_bad = cal['status'] in {'missing_topic', 'empty', 'decode_error'} or bool(
+                cal.get('missing_fields') or cal.get('invalid_type_fields')
+            )
+            problems += int(schema_bad)
+            mark = '✗' if schema_bad else '✓'
+            suffix = '（字段可正常读取，但该条数据标定值为 false）' if cal['status'] == 'invalid' and not schema_bad else ''
+            log(f'  {mark} 标定检查（{cal_spec["source"]}）：{cal["reason"]}{suffix}')
     log('核对完成：' + ('没有问题，可以跑 edc batch' if not problems else f'{problems} 处问题，见上面打 ✗ 的行'))
     log('请再看一眼每行的数值范围是否符合单位：关节角一般在 ±3.2 rad 内，末端位置一般在 ±2 m 内。')
     return problems
